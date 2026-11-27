@@ -34,7 +34,7 @@ On Linux or macOS, use `.venv/bin/python` in the second command.
 
 The second command also installs the project's own package, `src/epf`, in editable mode. It installs `torch` too, which runs the two foundation models. On Windows the wheel from PyPI is the CPU build.
 
-Run the tests with `.venv\Scripts\python -m pytest`. They use no network and no data files, and take about 70 seconds.
+Run the tests with `.venv\Scripts\python -m pytest`. They use no network and no data files, and take about 95 seconds.
 
 ## ENTSO-E token
 
@@ -147,7 +147,7 @@ Once the tables are built, this scores the seasonal naive forecast on the 60 val
 - One run covers the hourly table (experiment H) and the 15-minute table (experiment Q) for all seven zones. `--experiment H` or `--experiment Q` runs one of the two.
 - The seasonal naive forecast is the price at the same local time 7 days before (DECISIONS entry 52). It is the reference for relative MAE.
 - The command prints its checks per zone and experiment and stops with an error when one fails.
-- Results go to `reports/results/`, which is committed. Its three files cover all seven zones. `backtest_core.csv` holds one row per run, zone and experiment. Each row has the metrics, the config entry of the model, the seed, the run time, the peak memory and the hardware. The `features` section of the config is not in the row. `daily_core.csv` holds the losses per delivery day. `quantile_core.csv` holds the scores of the quantile forecasts (see "LightGBM" below).
+- Results go to `reports/results/`, which is committed. Its three CSV files cover all seven zones. `backtest_core.csv` holds one row per run, zone and experiment. Each row has the metrics, the config entry of the model, the seed, the run time, the peak memory and the hardware. The `features` section of the config is not in the row. `daily_core.csv` holds the losses per delivery day. `quantile_core.csv` holds the scores of the quantile forecasts (see "LightGBM" below). A fourth file, `comparison_core.md`, is written by the comparison command from `backtest_core.csv` (see "Model comparison" below).
 - A run adds rows to `backtest_core.csv`, so a second run shows as a second set of rows.
 - Forecasts per market time unit are saved under `data/forecasts/`, which git ignores.
 - `--split test` scores the 90 test days. It works only for a model listed under `backtest.test_models` in the config: the naive forecast, `mstl_182`, the statistical baseline, `lgbm_load_826_slow`, the LightGBM model, and the two zero-shot settings `chronos2_84` and `timesfm25_84` (DECISIONS entries 50, 58, 67, 90 and 101). Each of the five test runs was done once, between 24 and 27 Nov 2026. None of them is run again.
@@ -261,7 +261,7 @@ Relative MAE on the 90 test days. The LightGBM test run was done once, on 26 Nov
 | Q | `mstl_182` | 0.4901 | 0.5182 | 0.6181 | 0.6496 | 0.6466 | 0.5512 | 0.5101 | 0.5691 |
 | Q | `naive` | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
 
-- The test values are lower than the validation values because the naive forecast was much worse on the test days. On experiment H its mean MAE rose from 29.63 to 54.83 EUR/MWh, and that of the LightGBM model from 15.46 to 25.85.
+- The test means are lower than the validation means because the naive forecast was much worse on the test days. On experiment H its mean MAE rose from 29.63 to 54.83 EUR/MWh, and that of the LightGBM model from 15.46 to 25.85.
 - DE_LU on the test days is a little below a published value of about 0.42 for that zone (arXiv 2611.16657, per-hour LightGBM on 2025 hourly data). That value comes from another period and other inputs. The mean of the seven zones is inside the range of 0.42 to 0.48 that the same study gives for DE_LU and the four Swedish zones (DECISIONS entry 90).
 - SE4 has no usable solar forecast, and the solar features of all four Swedish zones are empty. SE1 and SE2 are near-duplicates.
 - 7 of the 90 ES test days, 6 to 12 Nov 2026, have no wind and no solar forecast. The ES test values include these days.
@@ -355,7 +355,7 @@ Relative MAE on the 90 test days. Each zero-shot test run was done once, on 27 N
 | Q | `naive` | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
 
 - The order of the four models is the same as on the validation days, on both experiments.
-- All test values are lower than the validation values because the naive forecast was much worse on the test days. On experiment H its mean MAE rose from 29.63 to 54.83 EUR/MWh, that of Chronos-2 from 16.17 to 27.28 and that of TimesFM from 18.34 to 29.07.
+- All test means are lower than the validation means because the naive forecast was much worse on the test days. On experiment H its mean MAE rose from 29.63 to 54.83 EUR/MWh, that of Chronos-2 from 16.17 to 27.28 and that of TimesFM from 18.34 to 29.07.
 - LightGBM is ahead of Chronos-2 by 0.0364 on H and by 0.0590 on Q. No bootstrap was run on the test days, so these gaps have no interval.
 - 7 of the 90 ES test days have no wind and no solar forecast. The two zero-shot models read prices only, so their ES values do not depend on them.
 
@@ -365,6 +365,133 @@ This prints how firm each choice is:
 .venv\Scripts\python -m epf.evaluation.firmness --winner chronos2_84 --models chronos2_84 chronos2_56 chronos2_28 chronos2_14 lgbm_load_826_slow mstl_182 --without SE_2
 .venv\Scripts\python -m epf.evaluation.firmness --winner timesfm25_84 --models timesfm25_84 timesfm25_56 timesfm25_28 timesfm25_14 chronos2_84 mstl_182 --without SE_2
 ```
+
+## Model comparison
+
+Five models were scored on the validation days and on the test days: the seasonal naive forecast, `mstl_182`, `lgbm_load_826_slow`, `chronos2_84` and `timesfm25_84`. The config lists them under `backtest.test_models`. Each has one setting for all seven zones. This command sets them side by side:
+
+```
+.venv\Scripts\python -m epf.evaluation.comparison
+```
+
+- It reads the saved rows of `backtest_core.csv` and writes `reports/results/comparison_core.md`, which is committed. The file holds the four tables below, the cost table and four notes. The command runs no model and takes about 2 seconds.
+- The file holds no date, so a second run on the same rows writes the same bytes.
+- Two tests compare the committed file with the saved rows. After a new backtest run of one of the five models they fail until this command is run again (DECISIONS entry 103).
+
+Each of the four tables is what the table command prints for these models:
+
+```
+.venv\Scripts\python -m epf.evaluation.tables --experiment H --split validation --models naive mstl_182 lgbm_load_826_slow chronos2_84 timesfm25_84
+```
+
+- `--models` shows the named models only. `--experiment` takes H or Q, and `--split` takes validation or test. The command takes about 2 seconds and writes no file.
+
+The relative MAE is the MAE of the model divided by the MAE of the seasonal naive forecast on the same days. Lower is better, and the naive forecast has 1.
+
+Relative MAE, experiment H, validation days, core zones
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| lgbm_load_826_slow | 0.4909 | 0.5548 | 0.5707 | 0.6235 | 0.5122 | 0.4890 | 0.4797 | 0.5316 |
+| chronos2_84 | 0.5874 | 0.5071 | 0.5463 | 0.6217 | 0.5893 | 0.5335 | 0.5006 | 0.5551 |
+| timesfm25_84 | 0.6398 | 0.6308 | 0.6763 | 0.6796 | 0.6525 | 0.5787 | 0.5508 | 0.6298 |
+| mstl_182 | 0.7106 | 0.6521 | 0.7165 | 0.7317 | 0.6666 | 0.6596 | 0.6837 | 0.6887 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+Relative MAE, experiment Q, validation days, core zones
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| lgbm_load_826_slow | 0.5304 | 0.5784 | 0.6227 | 0.6911 | 0.6059 | 0.5040 | 0.5152 | 0.5782 |
+| chronos2_84 | 0.6147 | 0.5272 | 0.5860 | 0.6436 | 0.6478 | 0.5550 | 0.5115 | 0.5837 |
+| timesfm25_84 | 0.6820 | 0.6716 | 0.6992 | 0.6544 | 0.6268 | 0.6172 | 0.5568 | 0.6440 |
+| mstl_182 | 0.6611 | 0.6528 | 0.7160 | 0.7267 | 0.6682 | 0.6617 | 0.6955 | 0.6831 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+Relative MAE, experiment H, test days, core zones
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| lgbm_load_826_slow | 0.4048 | 0.4854 | 0.5155 | 0.4752 | 0.4296 | 0.5061 | 0.4846 | 0.4716 |
+| chronos2_84 | 0.4568 | 0.4773 | 0.5446 | 0.5426 | 0.5496 | 0.5242 | 0.4608 | 0.5080 |
+| timesfm25_84 | 0.4807 | 0.5127 | 0.6070 | 0.5548 | 0.5563 | 0.5679 | 0.4936 | 0.5390 |
+| mstl_182 | 0.4831 | 0.5151 | 0.6137 | 0.6439 | 0.6486 | 0.5499 | 0.5116 | 0.5666 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+Relative MAE, experiment Q, test days, core zones
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| lgbm_load_826_slow | 0.4028 | 0.4789 | 0.5245 | 0.4936 | 0.4440 | 0.5030 | 0.5079 | 0.4792 |
+| chronos2_84 | 0.4718 | 0.4914 | 0.5889 | 0.5945 | 0.5946 | 0.5344 | 0.4920 | 0.5382 |
+| timesfm25_84 | 0.4915 | 0.5232 | 0.6433 | 0.5840 | 0.6008 | 0.5855 | 0.5236 | 0.5646 |
+| mstl_182 | 0.4901 | 0.5182 | 0.6181 | 0.6496 | 0.6466 | 0.5512 | 0.5101 | 0.5691 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+What the four tables show:
+
+- The order of the four models by their mean is the same in all four tables: `lgbm_load_826_slow`, `chronos2_84`, `timesfm25_84`, `mstl_182`. Every value of the four is below 1, so each is ahead of the naive forecast in every zone.
+- Chronos-2 and TimesFM read the price history only, as `mstl_182` does. Both have a lower mean than `mstl_182` in all four tables. The LightGBM model also reads the day-ahead load, wind and solar forecasts.
+- LightGBM is ahead of Chronos-2 in the mean by 0.0235 on H and by 0.0055 on Q on the validation days, and by 0.0364 and 0.0590 on the test days. Each of these numbers is the difference of two means of the tables. On the validation days of experiment H the bootstrap interval of this gap holds zero (DECISIONS entry 98), so the two are not settled there.
+- Chronos-2 is below LightGBM in single zones: in FR, ES and SE_1 on the validation days of H, in FR, ES, SE_1 and SE_4 on the validation days of Q, in FR and SE_4 on the test days of H, and in SE_4 on the test days of Q.
+- TimesFM is behind Chronos-2 in the mean in all four tables. It is ahead of `mstl_182` by 0.0589 and 0.0391 on the validation days and by 0.0276 and 0.0045 on the test days. On the test days of Q it is below `mstl_182` in SE_1 and SE_2 only.
+- The mean of every model is lower on the test days than on the validation days. The naive forecast was much worse on the test days (DECISIONS entries 67, 90 and 101), so the lower values do not show that the models became more accurate. Three zone values are higher on the test days: `lgbm_load_826_slow` in SE_3 and SE_4 on H, and `chronos2_84` in ES on Q.
+- No bootstrap was run on the test days, so a gap there has no interval. The test numbers are reported as they are. No setting was chosen with them.
+
+Two figures show these numbers and one week of forecasts:
+
+```
+.venv\Scripts\python -m epf.evaluation.comparison_figures
+```
+
+- It only reads, and it writes two PNG files to `reports/figures/`. It takes about 3 seconds.
+- The second figure reads the forecast files under `data/forecasts/`, which git ignores. So the test runs of the five models must have been made on the machine first. Both PNG files are committed.
+
+![Relative MAE by zone and model, four panels](reports/figures/results_relative_mae.png)
+
+The first figure holds the four tables: the validation days above and the test days below, experiment H left and experiment Q right. Each panel has the seven zones and the mean, with one marker per model. The grey line at 1 is the naive forecast. The four panels share the axis, and it does not start at 0.
+
+![Actual price and forecasts of one week of the test days, one row per zone](reports/figures/results_forecast_week.png)
+
+The second figure shows the actual price in black and the five forecasts from 2026-08-24 to 2026-08-30 on experiment H, one row per zone.
+
+- The week is the first whole week from Monday to Sunday inside the test days, the same days in all seven zones. The rule was fixed before any forecast file was opened, so no result picked the week (DECISIONS entry 105).
+- Every zone has its own price axis. Price levels are not compared between zones.
+- It is one week of the 90 test days. It is an example and not a summary.
+
+The cost of the runs, from the same rows:
+
+| Model | H validation, s | Q validation, s | H test, s | Q test, s | Peak memory, MB |
+|---|---|---|---|---|---|
+| naive | 2.1 | 1.0 | 3.0 | 1.3 | 161 |
+| mstl_182 | 565.9 | 10603.2 | 1047.6 | 15959.8 | 249 |
+| lgbm_load_826_slow | 436.8 | 215.3 | 694.5 | 472.2 | 340 |
+| chronos2_84 | 58.7 | 157.6 | 82.4 | 224.3 | 1064 |
+| timesfm25_84 | 153.8 | 389.0 | 243.8 | 599.2 | 2170 |
+
+- The seconds are the day loops of the seven zones added up, not the whole command. Reading the tables, scoring and writing the files are left out. For Chronos-2 and TimesFM the loop of the first zone of a command also holds the loading of the weights.
+- The memory is the highest peak of the whole process over the runs of a model. For Chronos-2 and TimesFM it holds `torch` and the loaded weights.
+- All runs were made on the CPU of the laptop named under "Environment". The run times are noisy, because other processes ran on the machine (DECISIONS entry 104).
+
+Limits of the comparison:
+
+- ES: 7 of the 90 test days, 6 to 12 Nov 2026, have no wind and no solar forecast. `lgbm_load_826_slow` reads these inputs, so its ES test values include these days. The other four models read prices only.
+- SE1 and SE2 give near-duplicate results. They are two zones, but not two independent pieces of evidence, and the mean counts the north of Sweden about twice.
+- SE4 has the most solar generation of the Swedish zones and no usable solar forecast.
+- The 60 validation days, 2026-06-23 to 2026-08-21, are one summer.
+
+## Architecture
+
+![Architecture: the commands, the modules they import and the files they read and write](docs/architecture.png)
+
+The diagram shows the commands, the modules they import and the files they read and write. [docs/architecture.md](docs/architecture.md) explains the boxes, holds the same diagram as Mermaid text and lists what the picture leaves out.
+
+```
+.venv\Scripts\python -m epf.architecture
+```
+
+- Both pictures come from one list, `NODES` and `EDGES` in `src/epf/architecture.py`, with 25 boxes and 28 arrows. The command writes the Mermaid block of `docs/architecture.md` and `docs/architecture.png`. It takes about 2 seconds, runs no model and opens no data file.
+- `tests/test_architecture.py` checks the list against the files of the repo (DECISIONS entry 106).
 
 ## Environment
 
@@ -379,5 +506,7 @@ This prints how firm each choice is:
 - [docs/PROJECT_CONTEXT.md](docs/PROJECT_CONTEXT.md): scope, forecast protocol, models, plan.
 - [docs/DECISIONS.md](docs/DECISIONS.md): numbered decisions with reasons.
 - [docs/DATA_NOTES.md](docs/DATA_NOTES.md): how the data is obtained and prepared.
-- [docs/MODEL_NOTES.md](docs/MODEL_NOTES.md): the measured results of each model, with settings, tables, run times and checks.
+- [docs/MODEL_NOTES.md](docs/MODEL_NOTES.md): the measured results of each model, with settings, tables, run times and checks, and the comparison of the five models.
+- [docs/architecture.md](docs/architecture.md): the architecture diagram, how to read it and what it leaves out.
+- [reports/results/comparison_core.md](reports/results/comparison_core.md): the comparison tables of the five models and their cost, written by a command.
 - [docs/PROGRESS.md](docs/PROGRESS.md): one row per working day.
