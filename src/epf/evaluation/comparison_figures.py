@@ -88,7 +88,8 @@ def week_frame(scored: Scored, models: list[str], zone_key: str, start: pd.Times
     Output: a frame with a UTC index, the column actual and one column per
         model, in EUR/MWh, with the market time units of the week only.
     Raises ValueError when the actual prices of the zone are not equal in
-        the files of all models.
+        the files of all models, or when the files hold no market time unit
+        of the week.
     """
     actual = scored[(models[0], zone_key)][ACTUAL]
     for model in models[1:]:
@@ -97,7 +98,10 @@ def week_frame(scored: Scored, models: list[str], zone_key: str, start: pd.Times
                              f"files of {models[0]} and {model}.")
     frame = pd.DataFrame({ACTUAL: actual,
                           **{model: scored[(model, zone_key)][FORECAST] for model in models}})
-    return frame[(frame.index >= start) & (frame.index < end)]
+    week = frame[(frame.index >= start) & (frame.index < end)]
+    if week.empty:
+        raise ValueError(f"The forecast files of {zone_key} hold no market time unit of the week.")
+    return week
 
 
 def week_summary(weeks: Weeks, market_tz: str) -> pd.DataFrame:
@@ -142,8 +146,9 @@ def read_week_frames(config: dict) -> Weeks:
     Output: core zone key to the frame of week_frame, for the week of
         week_of_test_days.
     Raises FileNotFoundError when a forecast file does not exist, and
-        ValueError when the test days hold no whole week or the actual
-        prices of a zone differ between the models.
+        ValueError when the test days hold no whole week, the actual
+        prices of a zone differ between the models, or the files of a zone
+        hold no market time unit of the week.
     """
     models = config["backtest"]["test_models"]
     zone_keys = core_zone_keys(config)

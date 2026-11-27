@@ -1,4 +1,4 @@
-"""The architecture diagram: one list of boxes and arrows, written as Mermaid text and as a PNG.
+"""The architecture diagram: the lists NODES and EDGES, written as Mermaid text and as a PNG.
 
 Usage, from the repo root:
     .venv\\Scripts\\python -m epf.architecture

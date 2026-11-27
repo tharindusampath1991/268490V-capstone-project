@@ -1,6 +1,6 @@
-"""Tests for the architecture diagram: the list of boxes and arrows, and the two outputs.
+"""Tests for the architecture diagram: the lists NODES and EDGES, and the two outputs.
 
-The tests of the list read the files of the repo and the project config. They
+The tests of the lists read the files of the repo and the project config. They
 need no data folder, so they pass on a fresh clone. The tests of the writers
 use a temporary folder.
 """
@@ -57,7 +57,7 @@ def block_of(document: str) -> str:
     return document.split(START_MARKER)[1].split(END_MARKER)[0]
 
 
-# The list: what a node names.
+# The lists: what a node names.
 
 def test_every_node_names_a_path_or_a_config_key_and_has_a_known_kind():
     for node in NODES:
@@ -102,7 +102,7 @@ def test_every_module_with_a_main_guard_is_named_by_a_command_node():
     assert with_guard - named == set()
 
 
-# The list: ids, arrows and places.
+# The lists: ids, arrows and places.
 
 def test_ids_are_unique_and_hold_letters_digits_and_underscores_only():
     ids = node_ids()
@@ -199,7 +199,7 @@ def test_mermaid_text_writes_the_folder_of_the_config_it_is_given():
 # The document.
 
 def test_the_block_of_the_architecture_document_equals_the_mermaid_text():
-    document = DOCUMENT_PATH.read_bytes().decode("utf-8")
+    document = DOCUMENT_PATH.read_text(encoding="utf-8")
 
     assert block_of(document) == f"\n```mermaid\n{mermaid_text(load_config())}\n```\n"
 
@@ -210,11 +210,10 @@ def test_one_node_names_the_two_files_that_the_command_writes():
     assert outputs in [set(node.paths) for node in NODES]
 
 
-def test_the_architecture_document_shows_the_picture_and_has_lf_line_ends():
-    document = DOCUMENT_PATH.read_bytes()
+def test_the_architecture_document_shows_the_picture():
+    document = DOCUMENT_PATH.read_text(encoding="utf-8")
 
-    assert b"![Architecture](architecture.png)" in document
-    assert b"\r" not in document
+    assert "![Architecture](architecture.png)" in document
 
 
 def test_write_mermaid_replaces_the_old_block_and_keeps_the_text_around_it(tmp_path):

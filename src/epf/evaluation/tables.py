@@ -130,7 +130,8 @@ def group_table(config: dict, group: str, zone_keys: list[str], experiment: str,
     path = results.results_path(REPO_ROOT / config["paths"]["results"], "backtest", group)
     rows = selected_rows(path, experiment, split, zone_keys)
     if models is not None:
-        missing = [name for name in models if name not in set(rows["model"])]
+        shown = set(rows["model"])
+        missing = [name for name in models if name not in shown]
         if missing:
             raise ValueError(f"{path} has no row of the models {missing} for experiment "
                              f"{experiment} and the {split} days of the zones {zone_keys}.")

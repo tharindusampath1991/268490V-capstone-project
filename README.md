@@ -432,7 +432,7 @@ What the four tables show:
 
 - The order of the four models by their mean is the same in all four tables: `lgbm_load_826_slow`, `chronos2_84`, `timesfm25_84`, `mstl_182`. Every value of the four is below 1, so each is ahead of the naive forecast in every zone.
 - Chronos-2 and TimesFM read the price history only, as `mstl_182` does. Both have a lower mean than `mstl_182` in all four tables. The LightGBM model also reads the day-ahead load, wind and solar forecasts.
-- LightGBM is ahead of Chronos-2 in the mean by 0.0235 on H and by 0.0055 on Q on the validation days, and by 0.0364 and 0.0590 on the test days. Each of these numbers is the difference of two means of the tables. On the validation days of experiment H the bootstrap interval of this gap holds zero (DECISIONS entry 98), so the two are not settled there.
+- LightGBM is ahead of Chronos-2 in the mean by 0.0235 on H and by 0.0055 on Q on the validation days, and by 0.0364 and 0.0590 on the test days. Each of these numbers is the difference of two means of the tables. On the validation days of experiment H the bootstrap interval of this gap holds zero (DECISIONS entry 98), so the two are not settled there. Entry 98 gives this gap as -0.0239, LightGBM minus Chronos-2. That is the mean of the 2000 bootstrap resamples, not the difference of the two table means.
 - Chronos-2 is below LightGBM in single zones: in FR, ES and SE_1 on the validation days of H, in FR, ES, SE_1 and SE_4 on the validation days of Q, in FR and SE_4 on the test days of H, and in SE_4 on the test days of Q.
 - TimesFM is behind Chronos-2 in the mean in all four tables. It is ahead of `mstl_182` by 0.0589 and 0.0391 on the validation days and by 0.0276 and 0.0045 on the test days. On the test days of Q it is below `mstl_182` in SE_1 and SE_2 only.
 - The mean of each of the four models is lower on the test days than on the validation days. The naive forecast was much worse on the test days (DECISIONS entries 67, 90 and 101), so the lower values do not show that the models became more accurate. Three zone values are higher on the test days: `lgbm_load_826_slow` in SE_3 and SE_4 on H, and `chronos2_84` in ES on Q.
@@ -469,8 +469,8 @@ The cost of the runs, from the same rows:
 | chronos2_84 | 58.7 | 157.6 | 82.4 | 224.3 | 1064 |
 | timesfm25_84 | 153.8 | 389.0 | 243.8 | 599.2 | 2170 |
 
-- The seconds are the day loops of the seven zones added up, not the whole command. Reading the tables, scoring and writing the files are left out. For Chronos-2 and TimesFM the loop of the first zone of a command also holds the loading of the weights.
-- The memory is the highest peak of the whole process over the runs of a model. For Chronos-2 and TimesFM it holds `torch` and the loaded weights.
+- The seconds are the day loops of the seven zones added up, not the whole command. Reading the tables, scoring and writing the files are left out. Chronos-2 and TimesFM load their weights once per command, on the first fit. So the loop of the first zone that a command runs also holds the loading of the weights.
+- The memory is the highest peak of the whole process over the rows of a model. It holds Python, the imported packages, the tables and what the model loads. For Chronos-2 and TimesFM these include `torch` and the loaded weights.
 - All runs were made on the CPU of the laptop named under "Environment". The run times are noisy, because other processes ran on the machine (DECISIONS entry 104).
 
 Limits of the comparison:
@@ -491,7 +491,7 @@ The diagram shows the commands, the modules they import and the files they read 
 ```
 
 - Both pictures come from the lists `NODES` and `EDGES` in `src/epf/architecture.py`, with 25 boxes and 28 arrows. The command writes the Mermaid block of `docs/architecture.md` and `docs/architecture.png`. It takes about 2 seconds, runs no model and opens no data file.
-- `tests/test_architecture.py` checks the lists against the files of the repo (DECISIONS entry 106).
+- `tests/test_architecture.py` checks the boxes of `NODES` against the files of the repo and the arrows of `EDGES` against the boxes (DECISIONS entry 106).
 
 ## Environment
 

@@ -65,7 +65,7 @@ flowchart LR
 ```
 <!-- diagram:end -->
 
-Both pictures come from one list: `NODES` and `EDGES` in `src/epf/architecture.py`. Neither picture is edited by hand. `tests/test_architecture.py` checks the list against the files of the repo, and it checks that the Mermaid block above is the one the list gives.
+Both pictures come from one source: the lists `NODES` and `EDGES` in `src/epf/architecture.py`. Neither picture is edited by hand. `tests/test_architecture.py` checks the boxes of `NODES` against the files of the repo and the arrows of `EDGES` against the boxes, and it checks that the Mermaid block above is the one the two lists give.
 
 ## How to read it
 
@@ -85,7 +85,7 @@ There are four kinds of box.
 
 A box can stand for several files of one step. Its label names each of them. A module path in a label is written from `src/epf/`.
 
-The four folders under `data/` are not in git. The list names each of them by its key under `paths` in the config, and the label shows the value of that key.
+The four folders under `data/` are not in git. `NODES` names each of them by its key under `paths` in the config, and the label shows the value of that key.
 
 The zones are not boxes. Every command takes the zones from the config and treats all seven alike.
 
@@ -121,7 +121,7 @@ An outside service is not a box either. The label of the box that calls it names
 
 ## What the picture leaves out
 
-The picture shows the main reads, writes and imports. It leaves these out, so that no arrow crosses a box:
+The picture shows the main reads, writes and imports. It leaves these out:
 
 - Every command reads the config. The arrow is drawn once, to the download commands.
 - `evaluation/firmness.py` also reads the price column of the modelling tables, to check the actual prices in the forecast files.
@@ -131,7 +131,7 @@ The picture shows the main reads, writes and imports. It leaves these out, so th
 - `features/builder.py` also imports `source_times` from `models/naive.py`. It lines up a lag with the same time some days before. This import runs against the drawn arrow from the feature builder to the models.
 - `evaluation/firmness.py` also imports `SeasonalNaive` from `models/naive.py`, for the name of the reference model.
 - The commands that read the results also import from the backtest and from each other. `tables.py` and `firmness.py` import from `backtest.py`. `firmness.py` imports from `tables.py`. `comparison.py` imports from `tables.py`, `backtest.py` and `firmness.py`. `comparison_figures.py` imports from these three and from `comparison.py`.
-- `features/build.py` also imports from `evaluation/backtest.py`: the functions that read a table, the weather table and the holiday dates.
+- `features/build.py` also imports from `evaluation/backtest.py`: the dictionary `EXPERIMENTS`, and the functions that read a table, the weather table and the holiday dates.
 - The two EDA commands and `evaluation/backtest.py` also import the table names from `data/validate.py`. The backtest imports the path of a table from it too.
 - `data/clean.py` also imports two names from `data/download_weather.py`: the name of the weather dataset and the name of its run column.
 - `scripts/check_coverage.py` downloads with the fetch functions of `data/download_prices.py` and `data/download_forecasts.py`. It reaches them through the helper module `data/coverage_gate.py`.

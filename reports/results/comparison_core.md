@@ -58,7 +58,9 @@ Relative MAE, experiment Q, test days, core zones
 | chronos2_84 | 58.7 | 157.6 | 82.4 | 224.3 | 1064 |
 | timesfm25_84 | 153.8 | 389.0 | 243.8 | 599.2 | 2170 |
 
-The seconds are the day loops of the zones added up, not the whole command.
+The seconds are the day loops of the zones added up, not the whole command. What a model loads on its first fit, such as weights, is loaded once per command and counts in the loop of the first zone that the command runs.
+
+The peak memory is the highest peak of the whole process over the rows of a model. It holds Python, the imported packages, the tables and what the model loads.
 
 Hardware: AMD64 Family 26 Model 36 Stepping 0, AuthenticAMD | 12 cores, 24 threads | 59.6 GB RAM | Windows 11.
 

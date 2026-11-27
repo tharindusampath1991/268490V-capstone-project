@@ -15,8 +15,10 @@ paths:
   # Approved columns and empty values per zone and table. Written when DATA_END is frozen.
   approved_gaps: config/approved_gaps.yaml
   coverage_report: docs/coverage_gate.md
-  figures: reports/figures   # written by the EDA commands, committed
-  results: reports/results   # written by the backtest command, committed
+  # Written by the EDA commands and the comparison figures command. Committed.
+  figures: reports/figures
+  # Written by the backtest, the quantiles and the comparison command. Committed.
+  results: reports/results
   # Forecasts per market time unit, with the actual prices beside them. Under data/, which
   # git ignores. The naive forecast is the ENTSO-E price of 7 days before. Never commit it.
   forecasts: data/forecasts
@@ -145,8 +147,9 @@ features:
   weather_hour_before: [shortwave_radiation]
 
 # Comparison of the models under backtest.test_models (docs/DECISIONS.md, entry 103).
-# The notes are printed under the tables of reports/results/comparison_{group}.md. They
-# stand here because they name zones, and no zone name stands in code.
+# The notes are printed under the tables of reports/results/comparison_{group}.md, the same
+# notes for every zone group that has zones. They name core zones. They stand here because
+# they name zones, and no zone name stands in code.
 comparison:
   notes:
     - "ES: 7 of the 90 test days, 2026-11-06 to 2026-11-12, have no wind forecast and no solar forecast. lgbm_load_826_slow reads these inputs. The other four models read prices only."

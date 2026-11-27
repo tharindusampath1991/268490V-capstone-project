@@ -221,6 +221,13 @@ def test_unequal_actual_prices_of_one_zone_are_refused():
     assert len(week_frame(scored, MODELS, "A", moment("2025-05-12"), moment("2025-05-19"))) == 168
 
 
+def test_forecast_files_that_do_not_hold_the_week_are_refused():
+    scored = scored_files(MODELS, ["A", "C"], moment("2025-05-08"), moment("2025-05-12"))
+
+    with pytest.raises(ValueError, match="forecast files of C hold no market time unit"):
+        week_frame(scored, MODELS, "C", moment("2025-05-12"), moment("2025-05-19"))
+
+
 def test_the_week_summary_gives_the_hours_the_first_and_last_hour_and_the_empty_values():
     scored = scored_files(MODELS, ["A", "C"], moment("2025-05-08"), moment("2025-05-26"))
     file = scored[("mstl", "C")]
@@ -369,6 +376,22 @@ def test_run_writes_no_figure_when_a_forecast_file_is_missing(tmp_path):
     with pytest.raises(SystemExit):
         run(config)
 
+    assert files_under(tmp_path) == before
+    assert list(tmp_path.rglob("*.png")) == []
+
+
+def test_run_ends_with_one_line_and_writes_no_figure_when_the_files_of_a_zone_lack_the_week(
+        tmp_path):
+    config = project_with_files(tmp_path)
+    before_the_week = scored_frame(moment("2025-05-08"), moment("2025-05-12"), 140.0, 2.0)
+    for model in MODELS:
+        write_forecasts(Path(config["paths"]["forecasts"]), model, "H", TEST, "C", before_the_week)
+    before = files_under(tmp_path)
+
+    with pytest.raises(SystemExit) as stopped:
+        run(config)
+
+    assert str(stopped.value) == "The forecast files of C hold no market time unit of the week."
     assert files_under(tmp_path) == before
     assert list(tmp_path.rglob("*.png")) == []
 

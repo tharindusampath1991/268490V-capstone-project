@@ -40,7 +40,12 @@ SECONDS_FORMAT = "{:.1f}"
 MEMORY_FORMAT = "{:.0f}"
 RELATIVE_MAE_NOTE = ("The relative MAE is the MAE of the model divided by the MAE of the seasonal "
                      "naive forecast on the same days, and lower is better.")
-SECONDS_NOTE = "The seconds are the day loops of the zones added up, not the whole command."
+SECONDS_NOTE = ("The seconds are the day loops of the zones added up, not the whole command. "
+                "What a model loads on its first fit, such as weights, is loaded once per command "
+                "and counts in the loop of the first zone that the command runs.")
+MEMORY_NOTE = ("The peak memory is the highest peak of the whole process over the rows of a "
+               "model. It holds Python, the imported packages, the tables and what the model "
+               "loads.")
 
 
 def written(value: float | None, number_format: str) -> str:
@@ -110,6 +115,7 @@ def comparison_text(config: dict, group: str, zone_keys: list[str]) -> str:
         "## Cost",
         tables.to_markdown(cost_table(rows, models)),
         SECONDS_NOTE,
+        MEMORY_NOTE,
         f"Hardware: {'; '.join(hardware)}.",
         "## Notes",
         "\n".join(f"- {note}" for note in config["comparison"]["notes"]),

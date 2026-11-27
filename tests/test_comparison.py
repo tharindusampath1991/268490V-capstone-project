@@ -199,6 +199,8 @@ def test_the_text_holds_the_cost_table_of_the_newest_rows_of_the_zones_of_the_gr
     assert "| naive | 2.0 | 2.0 | 2.0 | 2.0 | 100 |" in cost
     assert "| lgbm | 11.5 | 2.0 | 2.0 | 2.0 | 512 |" in cost
     assert "day loops of the zones added up" in cost
+    assert "loaded once per command" in cost
+    assert "highest peak of the whole process" in cost
 
 
 def test_the_text_names_every_hardware_of_the_rows_once(tmp_path):

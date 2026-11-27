@@ -244,7 +244,7 @@ All seven zones run every model. Hyperparameters, history length and context len
 │   │                         # comparison.py (the comparison file of the models scored on the test days,
 │   │                         # entries 103 and 104), comparison_plots.py and comparison_figures.py
 │   │                         # (the two comparison figures, entry 105)
-│   ├── architecture.py       # the architecture diagram: one list, written as Mermaid text and as a PNG (entry 106)
+│   ├── architecture.py       # the architecture diagram: the lists NODES and EDGES, written as Mermaid text and as a PNG (entry 106)
 │   ├── seed.py               # the one seed helper (entry 57)
 │   └── dashboard/            # Streamlit app (M3)
 ├── scripts/                  # check_coverage.py (day-1 gate)
