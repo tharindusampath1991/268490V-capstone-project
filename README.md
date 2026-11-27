@@ -375,7 +375,7 @@ Five models were scored on the validation days and on the test days: the seasona
 ```
 
 - It reads the saved rows of `backtest_core.csv` and writes `reports/results/comparison_core.md`, which is committed. The file holds the four tables below, the cost table and four notes. The command runs no model and takes about 2 seconds.
-- The file holds no date, so a second run on the same rows writes the same bytes.
+- The file holds no date or time of a run, so a second run on the same rows writes the same bytes.
 - Two tests compare the committed file with the saved rows. After a new backtest run of one of the five models they fail until this command is run again (DECISIONS entry 103).
 
 Each of the four tables is what the table command prints for these models:
@@ -435,7 +435,7 @@ What the four tables show:
 - LightGBM is ahead of Chronos-2 in the mean by 0.0235 on H and by 0.0055 on Q on the validation days, and by 0.0364 and 0.0590 on the test days. Each of these numbers is the difference of two means of the tables. On the validation days of experiment H the bootstrap interval of this gap holds zero (DECISIONS entry 98), so the two are not settled there.
 - Chronos-2 is below LightGBM in single zones: in FR, ES and SE_1 on the validation days of H, in FR, ES, SE_1 and SE_4 on the validation days of Q, in FR and SE_4 on the test days of H, and in SE_4 on the test days of Q.
 - TimesFM is behind Chronos-2 in the mean in all four tables. It is ahead of `mstl_182` by 0.0589 and 0.0391 on the validation days and by 0.0276 and 0.0045 on the test days. On the test days of Q it is below `mstl_182` in SE_1 and SE_2 only.
-- The mean of every model is lower on the test days than on the validation days. The naive forecast was much worse on the test days (DECISIONS entries 67, 90 and 101), so the lower values do not show that the models became more accurate. Three zone values are higher on the test days: `lgbm_load_826_slow` in SE_3 and SE_4 on H, and `chronos2_84` in ES on Q.
+- The mean of each of the four models is lower on the test days than on the validation days. The naive forecast was much worse on the test days (DECISIONS entries 67, 90 and 101), so the lower values do not show that the models became more accurate. Three zone values are higher on the test days: `lgbm_load_826_slow` in SE_3 and SE_4 on H, and `chronos2_84` in ES on Q.
 - No bootstrap was run on the test days, so a gap there has no interval. The test numbers are reported as they are. No setting was chosen with them.
 
 Two figures show these numbers and one week of forecasts:
@@ -475,9 +475,9 @@ The cost of the runs, from the same rows:
 
 Limits of the comparison:
 
-- ES: 7 of the 90 test days, 6 to 12 Nov 2026, have no wind and no solar forecast. `lgbm_load_826_slow` reads these inputs, so its ES test values include these days. The other four models read prices only.
-- SE1 and SE2 give near-duplicate results. They are two zones, but not two independent pieces of evidence, and the mean counts the north of Sweden about twice.
-- SE4 has the most solar generation of the Swedish zones and no usable solar forecast.
+- ES: 7 of the 90 test days, 2026-11-06 to 2026-11-12, have no wind and no solar forecast. `lgbm_load_826_slow` reads these inputs, so its ES test values include these days. The other four models read prices only.
+- SE_1 and SE_2 give near-duplicate results. They are two zones, but not two independent pieces of evidence, and the mean counts the north of Sweden about twice.
+- SE_4 has the most solar generation of the Swedish zones and no usable solar forecast.
 - The 60 validation days, 2026-06-23 to 2026-08-21, are one summer.
 
 ## Architecture
@@ -490,8 +490,8 @@ The diagram shows the commands, the modules they import and the files they read 
 .venv\Scripts\python -m epf.architecture
 ```
 
-- Both pictures come from one list, `NODES` and `EDGES` in `src/epf/architecture.py`, with 25 boxes and 28 arrows. The command writes the Mermaid block of `docs/architecture.md` and `docs/architecture.png`. It takes about 2 seconds, runs no model and opens no data file.
-- `tests/test_architecture.py` checks the list against the files of the repo (DECISIONS entry 106).
+- Both pictures come from the lists `NODES` and `EDGES` in `src/epf/architecture.py`, with 25 boxes and 28 arrows. The command writes the Mermaid block of `docs/architecture.md` and `docs/architecture.png`. It takes about 2 seconds, runs no model and opens no data file.
+- `tests/test_architecture.py` checks the lists against the files of the repo (DECISIONS entry 106).
 
 ## Environment
 

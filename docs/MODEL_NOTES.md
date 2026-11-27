@@ -2736,7 +2736,7 @@ The test numbers of the five models are known. They are stated here as they are,
 
 **The cost.** A seconds cell is the sum of `wall_seconds` over the seven zones of one run. `wall_seconds` is the day loop of section 1 of "Statistical baseline": the cuts, the fits and the forecasts of one zone, without reading the table, the naive reference, the scoring and the writing. The memory cell is the highest `peak_memory_mb` over all rows of the model. That is the peak working set of the whole process (DECISIONS entries 55 and 104).
 
-**The file.** `reports/results/comparison_core.md` holds the four tables, the cost table, the hardware line and the notes of `comparison.notes` in the config. It holds no date. A second run of the command wrote the same bytes. Two tests in `tests/test_comparison.py` compare the committed file with what the command builds and with what the `tables` command prints.
+**The file.** `reports/results/comparison_core.md` holds the four tables, the cost table, the hardware line and the notes of `comparison.notes` in the config. It holds no date or time of a run. A second run of the command wrote the same bytes. Two tests in `tests/test_comparison.py` compare the committed file with what the command builds and with what the `tables` command prints.
 
 **The machine.** All 140 rows name one machine: `AMD64 Family 26 Model 36 Stepping 0, AuthenticAMD | 12 cores, 24 threads | 59.6 GB RAM | Windows 11`. Every run was made on the CPU.
 
@@ -2821,11 +2821,11 @@ Gaps in the mean relative MAE. Each cell is the difference of two printed means 
 | `mstl_182` minus `timesfm25_84` | 0.0589 | 0.0391 | 0.0276 | 0.0045 |
 
 - **The order is the same in all four tables**: `lgbm_load_826_slow`, `chronos2_84`, `timesfm25_84`, `mstl_182`. Every gap of the table above is positive.
-- **Every model is ahead of the naive forecast in every zone.** The highest value of the four models is 0.7317, `mstl_182` in SE_1 on validation H.
+- **Each of the four models is ahead of the naive forecast in every zone.** The highest value of the four models is 0.7317, `mstl_182` in SE_1 on validation H.
 - **The lowest value of a zone belongs to LightGBM or to Chronos-2, in every zone of every table.** On validation H it is LightGBM in DE_LU, SE_2, SE_3 and SE_4 and Chronos-2 in FR, ES and SE_1. On validation Q it is LightGBM in DE_LU, SE_2 and SE_3 and Chronos-2 in FR, ES, SE_1 and SE_4. On test H it is Chronos-2 in FR and SE_4 and LightGBM in the other five zones. On test Q it is Chronos-2 in SE_4 and LightGBM in the other six.
 - **LightGBM against Chronos-2.** LightGBM also reads the day-ahead load, wind and solar forecasts, and Chronos-2 reads prices only. The gap in the mean is 0.0235 and 0.0055 on the validation days and 0.0364 and 0.0590 on the test days. On validation H the bootstrap interval of the gap holds zero (section 7 of "Chronos-2 zero-shot"). On the other three runs no bootstrap was made.
 - **TimesFM against `mstl_182`.** Both read prices only. TimesFM is below `mstl_182` in all seven zones on validation H, in ES and the four Swedish zones on validation Q, in six zones on test H, all but SE_3, and in SE_1 and SE_2 only on test Q. The gap in the mean on test Q is 0.0045.
-- **Test against validation.** The mean of every model is lower on the test days, on both experiments. The reason is the reference: the naive forecast was much worse on the test days (DECISIONS entries 67, 90 and 101). So the lower values do not show that a model became more accurate. Three zone values are higher on the test days: `lgbm_load_826_slow` in SE_3 and SE_4 on experiment H, and `chronos2_84` in ES on experiment Q.
+- **Test against validation.** The mean of each of the four models is lower on the test days, on both experiments. The reason is the reference: the naive forecast was much worse on the test days (DECISIONS entries 67, 90 and 101). So the lower values do not show that a model became more accurate. Three zone values are higher on the test days: `lgbm_load_826_slow` in SE_3 and SE_4 on experiment H, and `chronos2_84` in ES on experiment Q.
 - **Cost.** Of the four models Chronos-2 has the fewest seconds in each of the four runs. `mstl_182` has the most in each, and on experiment Q it has 10603.2 and 15959.8 seconds. LightGBM takes fewer seconds on experiment Q than on experiment H: 215.3 against 436.8 on the validation days and 472.2 against 694.5 on the test days. The two zero-shot models hold the most memory, 1064 and 2170 MB.
 
 ### 6. Limits
