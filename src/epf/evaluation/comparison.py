@@ -19,8 +19,9 @@ The models are the names under backtest.test_models of the config. A file holds
 A model can have more than one run of the same experiment, split and zone.
 The newest row by run_started_utc is used then, in the tables and in the cost.
 
-The text holds no date and no time of the run, so a second run on the same
-rows writes the same bytes. The file is written as UTF-8 with LF line ends.
+The text holds no time stamp: no date and no time of the run that wrote it.
+So a second run on the same rows writes the same bytes. The file is written
+as UTF-8 with LF line ends.
 """
 
 import sys

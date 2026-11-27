@@ -945,7 +945,7 @@ Experiment Q:
 
 ## 104. The cost table adds up the day loops and takes the highest peak of the process
 - Date: 2026-11-27. Proposed, not yet decided by the owner. The owner decided the command and the file that hold the table (entry 103).
-- Decision: The comparison file has a section "Cost" with one row per model, in the order of `backtest.test_models`. It has one column of seconds per run and one column of peak memory. A seconds cell is the sum of `wall_seconds` over the seven zones, written with one decimal. The memory cell is the highest `peak_memory_mb` over all rows of the model, written as a whole number. Two sentences under the table say what the seconds and the peak memory hold. A line under them holds every distinct value of the `hardware` column. The numbers come from the same newest rows as the tables of entry 103.
+- Decision: The comparison file has a section "Cost" with one row per model, in the order of `backtest.test_models`. It has one column of seconds per run and one column of peak memory. A seconds cell is the sum of `wall_seconds` over the seven zones, written with one decimal. The memory cell is the highest `peak_memory_mb` over all rows of the model, written as a whole number. Two short paragraphs under the table say what the seconds and the peak memory hold. A line under them holds every distinct value of the `hardware` column. The numbers come from the same newest rows as the tables of entry 103.
 - Result: The table of `reports/results/comparison_core.md`:
 
 | Model | H validation, s | Q validation, s | H test, s | Q test, s | Peak memory, MB |

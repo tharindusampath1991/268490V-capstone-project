@@ -2736,7 +2736,7 @@ The test numbers of the five models are known. They are stated here as they are,
 
 **The cost.** A seconds cell is the sum of `wall_seconds` over the seven zones of one run. `wall_seconds` is the day loop of section 1 of "Statistical baseline": the cuts, the fits and the forecasts of one zone, without reading the table, the naive reference, the scoring and the writing. The memory cell is the highest `peak_memory_mb` over all rows of the model. That is the peak working set of the whole process (DECISIONS entries 55 and 104).
 
-**The file.** `reports/results/comparison_core.md` holds the four tables, the cost table, the hardware line and the notes of `comparison.notes` in the config. It holds no date or time of a run. A second run of the command wrote the same bytes. Two tests in `tests/test_comparison.py` compare the committed file with what the command builds and with what the `tables` command prints.
+**The file.** `reports/results/comparison_core.md` holds the four tables, the cost table, the hardware line and the notes of `comparison.notes` in the config. It holds no time stamp: no date and no time of the run that wrote it. A second run of the command wrote the same bytes. Two tests in `tests/test_comparison.py` compare the committed file with what the command builds and with what the `tables` command prints.
 
 **The machine.** All 140 rows name one machine: `AMD64 Family 26 Model 36 Stepping 0, AuthenticAMD | 12 cores, 24 threads | 59.6 GB RAM | Windows 11`. Every run was made on the CPU.
 

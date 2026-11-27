@@ -375,7 +375,7 @@ Five models were scored on the validation days and on the test days: the seasona
 ```
 
 - It reads the saved rows of `backtest_core.csv` and writes `reports/results/comparison_core.md`, which is committed. The file holds the four tables below, the cost table and four notes. The command runs no model and takes about 2 seconds.
-- The file holds no date or time of a run, so a second run on the same rows writes the same bytes.
+- The file holds no time stamp: no date and no time of the run that wrote it. So a second run on the same rows writes the same bytes.
 - Two tests compare the committed file with the saved rows. After a new backtest run of one of the five models they fail until this command is run again (DECISIONS entry 103).
 
 Each of the four tables is what the table command prints for these models:
