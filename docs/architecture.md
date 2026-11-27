@@ -109,7 +109,7 @@ An outside service is not a box either. The label of the box that calls it names
 
 **Leakage rule.** `evaluation/cutoff.py` decides what a model may see for delivery day D: prices through D-1, day-ahead forecasts through D, actual load through D-2, and weather only from a run that started early enough. A model receives the cut inputs and nothing else.
 
-**Models.** Every model has the same two methods, `fit` and `predict`. `naive.py` is the reference. `stats.py` holds the statistical models. `lgbm.py` builds its training rows with the feature builder. `chronos2.py` and `timesfm25.py` are the two zero-shot models, and `zero_shot.py` holds what both share. The two zero-shot modules load their weights from Hugging Face.
+**Models.** Every model of the backtest command has the same two methods, `fit` and `predict`. The quantile model, `LgbmQuantileModel` in `lgbm.py`, has `fit` and `predict_quantiles` and no `predict`. Only `evaluation/quantiles.py` uses it. `naive.py` is the reference. `stats.py` holds the statistical models. `lgbm.py` builds its training rows with the feature builder. `chronos2.py` and `timesfm25.py` are the two zero-shot models, and `zero_shot.py` holds what both share. The two zero-shot modules load their weights from Hugging Face.
 
 **Feature builder and feature command.** `features/builder.py` builds the features of one delivery day from the cut inputs. `lgbm.py` calls it inside the backtest. `features/build.py` calls it for every day of every table, prints the counts and saves the frames for inspection. The backtest never reads these saved frames.
 
@@ -127,8 +127,16 @@ The picture shows the main reads, writes and imports. It leaves these out, so th
 - `evaluation/firmness.py` also reads the price column of the modelling tables, to check the actual prices in the forecast files.
 - The build reads the modelling tables back to validate them. Only the write is drawn.
 - The model modules, `features/builder.py` and `features/build.py` also import the leakage rule, because they work on its cut inputs. The arrow is drawn once, to the backtest.
+- `evaluation/backtest.py` and `evaluation/quantiles.py` also import `feature_settings` from `features/builder.py`. With it they read the feature settings from the config and hand them to the LightGBM model. The arrow is not drawn, because a straight arrow from the feature builder to the backtest would run through the Models box.
+- `features/builder.py` also imports `source_times` from `models/naive.py`. It lines up a lag with the same time some days before. This import runs against the drawn arrow from the feature builder to the models.
+- `evaluation/firmness.py` also imports `SeasonalNaive` from `models/naive.py`, for the name of the reference model.
+- The commands that read the results also import from the backtest and from each other. `tables.py` and `firmness.py` import from `backtest.py`. `firmness.py` imports from `tables.py`. `comparison.py` imports from `tables.py`, `backtest.py` and `firmness.py`. `comparison_figures.py` imports from these three and from `comparison.py`.
+- `features/build.py` also imports from `evaluation/backtest.py`: the functions that read a table, the weather table and the holiday dates.
+- The two EDA commands and `evaluation/backtest.py` also import the table names from `data/validate.py`. The backtest imports the path of a table from it too.
+- `data/clean.py` also imports two names from `data/download_weather.py`: the name of the weather dataset and the name of its run column.
+- `scripts/check_coverage.py` downloads with the fetch functions of `data/download_prices.py` and `data/download_forecasts.py`. It reaches them through the helper module `data/coverage_gate.py`.
 - `data/crosscheck_prices.py` also writes a second report under `data/local/`, for the zones whose Energy-Charts prices are for private use only. That file is not in git.
-- The helper modules are not boxes: `config.py` and `seed.py`, in `data/` the modules `market_time.py`, `resolution.py`, `splits.py`, `entsoe_api.py`, `entsoe_cache.py`, `coverage_gate.py` and `download_energy_charts.py`, in `eda/` the modules `price_stats.py`, `price_plots.py`, `driver_stats.py`, `spread_stats.py` and `driver_plots.py`, then `features/holiday_calendar.py`, and in `evaluation/` the modules `metrics.py`, `results.py` and `comparison_plots.py`.
+- The helper modules are not boxes, and an import of a helper module or by one is not drawn: `config.py` and `seed.py`, in `data/` the modules `market_time.py`, `resolution.py`, `splits.py`, `entsoe_api.py`, `entsoe_cache.py`, `coverage_gate.py` and `download_energy_charts.py`, in `eda/` the modules `price_stats.py`, `price_plots.py`, `driver_stats.py`, `spread_stats.py` and `driver_plots.py`, then `features/holiday_calendar.py`, and in `evaluation/` the modules `metrics.py`, `results.py` and `comparison_plots.py`.
 - The dashboard is not built yet, so it has no box.
 
 ## Draw it again
