@@ -144,6 +144,16 @@ features:
   # that starts at t takes the value stamped t plus one hour.
   weather_hour_before: [shortwave_radiation]
 
+# Comparison of the models under backtest.test_models (docs/DECISIONS.md, entry 103).
+# The notes are printed under the tables of reports/results/comparison_{group}.md. They
+# stand here because they name zones, and no zone name stands in code.
+comparison:
+  notes:
+    - "ES: 7 of the 90 test days, 2026-11-06 to 2026-11-12, have no wind forecast and no solar forecast. lgbm_load_826_slow reads these inputs. The other four models read prices only."
+    - "SE_1 and SE_2 give near-duplicate results. They are two zones, but not two independent pieces of evidence, and the mean counts the north of Sweden about twice."
+    - "SE_4 has the most solar generation of the Swedish zones and no usable solar forecast."
+    - "The 60 validation days, 2026-06-23 to 2026-08-21, are one summer."
+
 # Zero-shot foundation models (PROJECT_CONTEXT section 6). One section per family. Every
 # entry of that family under models reads it, and it is copied into the results rows of
 # the entry. The revision is the commit of the model repo on Hugging Face, the newest one

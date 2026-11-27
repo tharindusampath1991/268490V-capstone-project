@@ -21,6 +21,10 @@ zones cannot be compared with the mean of the other models. Such a model
 stands below the models with a mean. A row whose stored relative_mae is
 empty prints like a missing row: an empty cell and an empty mean.
 
+With --models NAME [NAME ...] only the named models are shown, and the line
+about more than one run names only them. A named model without a row for the
+experiment and the split ends the command with an error that names it.
+
 The command writes no file.
 """
 
@@ -110,32 +114,59 @@ def selected_rows(path: Path, experiment: str, split: str, zone_keys: list[str])
     return rows[keep]
 
 
-def group_text(config: dict, group: str, zone_keys: list[str], experiment: str,
-               split: str) -> str:
+def group_table(config: dict, group: str, zone_keys: list[str], experiment: str, split: str,
+                models: list[str] | None = None) -> tuple[pd.DataFrame, list[str]]:
+    """Return the relative MAE table of one zone group and the models with an older run.
+
+    Input: the config, the group name, its zone keys in the order of the
+        config, an experiment name, a split name and the model names to show.
+        Without model names every model of the file is shown.
+    Output: the frame of relative_mae_table, built from the newest rows, then
+        the sorted names of the shown models that had an older row left out.
+    Raises FileNotFoundError when the results file of the group does not
+        exist, and ValueError when it holds no row for the experiment and the
+        split, or none of a named model.
+    """
+    path = results.results_path(REPO_ROOT / config["paths"]["results"], "backtest", group)
+    rows = selected_rows(path, experiment, split, zone_keys)
+    if models is not None:
+        missing = [name for name in models if name not in set(rows["model"])]
+        if missing:
+            raise ValueError(f"{path} has no row of the models {missing} for experiment "
+                             f"{experiment} and the {split} days of the zones {zone_keys}.")
+        rows = rows[rows["model"].isin(models)]
+    rows, left_out = newest_rows(rows)
+    return relative_mae_table(rows, zone_keys), left_out
+
+
+def group_text(config: dict, group: str, zone_keys: list[str], experiment: str, split: str,
+               models: list[str] | None = None) -> str:
     """Return the heading, the table and the line about left-out runs of one zone group.
 
     Input: the config, the group name, its zone keys in the order of the
-        config, an experiment name and a split name.
-    Output: the text to print. The last line is there only when a model had
-        more than one run.
+        config, an experiment name, a split name and the model names to show.
+        Without model names every model of the file is shown.
+    Output: the text to print. The last line is there only when a shown
+        model had more than one run.
     """
-    path = results.results_path(REPO_ROOT / config["paths"]["results"], "backtest", group)
-    rows, left_out = newest_rows(selected_rows(path, experiment, split, zone_keys))
+    table, left_out = group_table(config, group, zone_keys, experiment, split, models)
     parts = [f"Relative MAE, experiment {experiment}, {split} days, {group} zones",
-             to_markdown(relative_mae_table(rows, zone_keys))]
+             to_markdown(table)]
     if left_out:
         parts.append(f"More than one run, newest row used: {', '.join(left_out)}.")
     return "\n\n".join(parts)
 
 
-def run(config: dict, experiment: str, split: str) -> None:
+def run(config: dict, experiment: str, split: str, models: list[str] | None = None) -> None:
     """Print the table of one experiment and split for every zone group, core zones first.
 
-    Input: the config dictionary, an experiment name (a key of EXPERIMENTS)
-        and a split name, VALIDATION or TEST.
+    Input: the config dictionary, an experiment name (a key of EXPERIMENTS),
+        a split name, VALIDATION or TEST, and the model names to show.
+        Without model names every model of the file is shown.
     Output: nothing. Prints one table per group that has zones in the config.
-        Ends with an error when the results file of a group does not exist
-        or holds no row for the experiment and the split.
+        Ends with an error when the results file of a group does not exist,
+        holds no row for the experiment and the split, or holds none of a
+        named model.
     """
     zones = ordered_zones(config)
     for group in GROUP_ORDER:
@@ -143,20 +174,22 @@ def run(config: dict, experiment: str, split: str) -> None:
         if not zone_keys:
             continue
         try:
-            text = group_text(config, group, zone_keys, experiment, split)
+            text = group_text(config, group, zone_keys, experiment, split, models)
         except (FileNotFoundError, ValueError) as error:
             sys.exit(str(error))
         print(f"\n{text}")
 
 
 def main() -> None:
-    """Read the experiment and the split from the command line and print the tables."""
+    """Read the experiment, the split and the models from the command line and print the tables."""
     parser = argparse.ArgumentParser(
         description="Print the relative MAE per model and zone as a Markdown table.")
     parser.add_argument("--experiment", required=True, choices=list(EXPERIMENTS))
     parser.add_argument("--split", required=True, choices=[VALIDATION, TEST])
+    parser.add_argument("--models", nargs="+",
+                        help="the models to show. Without it every model of the file")
     arguments = parser.parse_args()
-    run(load_config(), arguments.experiment, arguments.split)
+    run(load_config(), arguments.experiment, arguments.split, arguments.models)
 
 
 if __name__ == "__main__":
