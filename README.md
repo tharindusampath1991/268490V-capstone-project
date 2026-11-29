@@ -19,6 +19,41 @@ Seven core zones run through the same pipeline, with the same analysis, the same
 
 Each model has one setting for all zones, chosen on the validation days of all seven. Two limits apply to Sweden: the data has no usable solar forecast for the Swedish zones, and SE1 and SE2 have nearly the same price, so their results are near-duplicates.
 
+## Run it from a clone
+
+The steps below go from a new clone to the comparison file, in order. The commands are written for Windows. On Linux or macOS, use `.venv/bin/python` in place of `.venv\Scripts\python`. The last column names the section that has the details of a step.
+
+| Step | Command | Needs | Takes about | Details |
+|---|---|---|---|---|
+| 1 | `git clone https://github.com/tharindusampath1991/268490V-capstone-project.git`, then `cd 268490V-capstone-project` | The network | Not measured | |
+| 2 | `python3.12 -m venv .venv` | Python 3.12 | 10 seconds | [Setup](#setup) |
+| 3 | `.venv\Scripts\python -m pip install -r requirements.txt` | Step 2 and the network | 6 minutes | [Setup](#setup) |
+| 4 | `.venv\Scripts\python -m pytest` | Step 3 | 2 minutes | [Setup](#setup) |
+| 5 | Copy `.env.example` to `.env` and put the token after `ENTSOE_API_TOKEN=` | An ENTSO-E account with a token | Not a command | [ENTSO-E token](#entso-e-token) |
+| 6 | `.venv\Scripts\python -m epf.data.download_prices` | Step 5 and the network | 80 minutes | [Data downloads](#data-downloads) |
+| 7 | `.venv\Scripts\python -m epf.data.download_forecasts` | Step 5 and the network | 4 hours | [Data downloads](#data-downloads) |
+| 8 | `.venv\Scripts\python -m epf.data.download_actual_load` | Step 5 and the network | 75 minutes | [Data downloads](#data-downloads) |
+| 9 | `.venv\Scripts\python -m epf.data.download_weather` | Step 3 and the network | 4.5 hours | [Data downloads](#data-downloads) |
+| 10 | `.venv\Scripts\python -m epf.data.build_dataset` | Steps 6 to 9 | 4 seconds | [Build the data](#build-the-data) |
+| 11 | `.venv\Scripts\python -m epf.evaluation.backtest --model naive --split validation` | Step 10 | 12 seconds | [Backtest](#backtest) |
+| 12 | The command of step 11 with `--model mstl_182` | Step 10 | 3 hours 10 minutes | [Statistical baseline](#statistical-baseline) |
+| 13 | The command of step 11 with `--model lgbm_load_826_slow` | Step 10 | 11 minutes | [LightGBM](#lightgbm) |
+| 14 | The command of step 11 with `--model chronos2_84` | Step 10. The first run needs the network for 478 MB of weights | 4 minutes | [Zero-shot foundation models](#zero-shot-foundation-models) |
+| 15 | The command of step 11 with `--model timesfm25_84` | Step 10. The first run needs the network for 925 MB of weights | 10 minutes | [Zero-shot foundation models](#zero-shot-foundation-models) |
+| 16 | `.venv\Scripts\python -m epf.evaluation.tables --experiment H --split validation` | Step 3 | 2 seconds | [Backtest](#backtest) |
+| 17 | `.venv\Scripts\python -m epf.evaluation.comparison` | Step 3 | 2 seconds | [Model comparison](#model-comparison) |
+
+- The times are from the laptop named under "Environment". The install of step 3 found most packages in the cache of pip. A first install downloads them and takes longer.
+- A clone holds the results rows under `reports/results/` and all figures, and no data. Steps 16 and 17 read only these rows. So steps 1 to 4, 16 and 17 run without a token, without a download and without a model run.
+- The comparison file also shows the 90 test days. Their rows are committed. Each was made once, by the command of steps 11 to 15 with `--split test` (see "Backtest").
+- Steps 11 to 15 add rows to `backtest_core.csv`, and steps 16 and 17 use the newest row of a model. After such a run, run step 17 again. Until then two tests of step 4 fail (see "Model comparison").
+- Run the download steps one at a time. A download made today can differ from the raw files behind the committed results, because ENTSO-E can add a value later. Step 10 then ends with an error (see "Build the data" and DECISIONS entry 34).
+- The EDA commands, the feature command, the firmness command, the quantile forecasts, the comparison figures and the architecture diagram are not on this path. Each has its section below.
+
+## Demo video
+
+The demo video of Milestone 2 is not recorded yet. Its link will stand here.
+
 ## Setup
 
 Python 3.12 is required. `entsoe-py` 1.0.0 does not install on older versions.
@@ -34,7 +69,7 @@ On Linux or macOS, use `.venv/bin/python` in the second command.
 
 The second command also installs the project's own package, `src/epf`, in editable mode. It installs `torch` too, which runs the two foundation models. On Windows the wheel from PyPI is the CPU build.
 
-Run the tests with `.venv\Scripts\python -m pytest`. They use no network and no data files, and take about 95 seconds.
+Run the tests with `.venv\Scripts\python -m pytest`. They use no network and no data files, and take about 100 to 120 seconds.
 
 ## ENTSO-E token
 

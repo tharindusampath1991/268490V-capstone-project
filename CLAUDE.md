@@ -37,7 +37,7 @@ Scope, forecast protocol, models, plan: @docs/PROJECT_CONTEXT.md
 ## Commands
 Fill in as they come to exist.
 - Setup: `python3.12 -m venv .venv`, then `.venv\Scripts\python -m pip install -r requirements.txt` (it also installs `torch` 2.15.0 in its CPU build, `chronos-forecasting` 2.3.2 and `timesfm` 3.0.2)
-- Tests: `.venv\Scripts\python -m pytest` (about 95 seconds)
+- Tests: `.venv\Scripts\python -m pytest` (about 100 to 120 seconds)
 - Download prices: `.venv\Scripts\python -m epf.data.download_prices` (first full run: about 80 minutes)
 - Download forecasts: `.venv\Scripts\python -m epf.data.download_forecasts` (load forecast and wind and solar forecast. Current year only: about 20 minutes. Run one ENTSO-E download at a time, they share one cache manifest)
 - Download actual load: `.venv\Scripts\python -m epf.data.download_actual_load` (first full run: about 75 minutes)
