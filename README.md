@@ -52,7 +52,7 @@ The steps below go from a new clone to the comparison file, in order. The comman
 
 ## Demo video
 
-The demo video of Milestone 2 is not recorded yet. Its link will stand here.
+The demo video of Milestone 2 is not recorded yet. Its link will stand here. The script for it is [docs/demo_script.md](docs/demo_script.md): six blocks for the six time slots, 5 minutes 45 seconds in total.
 
 ## Setup
 
@@ -543,5 +543,6 @@ The diagram shows the commands, the modules they import and the files they read 
 - [docs/DATA_NOTES.md](docs/DATA_NOTES.md): how the data is obtained and prepared.
 - [docs/MODEL_NOTES.md](docs/MODEL_NOTES.md): the measured results of each model, with settings, tables, run times and checks, and the comparison of the five models.
 - [docs/architecture.md](docs/architecture.md): the architecture diagram, how to read it and what it leaves out.
+- [docs/demo_script.md](docs/demo_script.md): the script of the demo video, with the spoken text of each time slot and the source of every number.
 - [reports/results/comparison_core.md](reports/results/comparison_core.md): the comparison tables of the five models and their cost, written by a command.
 - [docs/PROGRESS.md](docs/PROGRESS.md): one row per working day.
