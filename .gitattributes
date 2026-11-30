@@ -1,0 +1,5 @@
+# The comparison command and the architecture command write these two files with LF line
+# ends. A Windows clone checks text files out with CRLF, and git then lists a file with LF
+# as changed after a run, although its content is the same.
+reports/results/comparison_core.md text eol=lf
+docs/architecture.md text eol=lf
