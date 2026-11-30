@@ -58,12 +58,15 @@ Spoken text:
 
 Spoken text:
 
-> This is the architecture. Read it from left to right. Four download commands save raw files from ENTSO-E and Open-Meteo. One build command cleans them and writes the modelling tables. The backtest reads these tables. For each delivery day the leakage rule cuts the data, and a model sees only what is left. Forecasts and results rows go to files. The table, comparison and figure commands only read those files. The code has the same order: data, EDA, features, models and evaluation. Zones, dates and model settings stand in one config file, so no zone name stands in the code. The diagram is written by a command from two lists, with twenty-five boxes and twenty-eight arrows. A test fails when a command is missing from it.
+> This is the architecture. Follow the numbers one to four. Step one downloads the raw files from ENTSO-E and Open-Meteo. Step two, the build, cleans them and writes the modelling tables. Step three is the backtest. For each delivery day the leakage rule cuts the data, and a model sees only what is left. Forecasts and results rows go to files. In step four the table, comparison and figure commands only read those files. The code has the same order: data, EDA, features, models and evaluation. Zones, dates and model settings stand in one config file, so no zone name stands in the code. A command writes the diagram from two lists, with twelve boxes and eleven arrows. A test fails when a command is missing from it.
 
 | Spoken | Value | Source |
 |---|---|---|
-| four download commands | `download_prices.py`, `download_forecasts.py`, `download_actual_load.py`, `download_weather.py` | Run of 2026-11-29: the list of modules with a `__main__` guard |
-| twenty-five boxes and twenty-eight arrows | 25 and 28 | Run of 2026-11-29: the lengths of `NODES` and `EDGES` in `src/epf/architecture.py` |
+| the numbers one to four | The four step boxes: "1. Download and check", "2. Build", "3. Backtest" and "4. Compare" | `docs/architecture.md`, "The boxes and their files" |
+| twelve boxes and eleven arrows | 12 and 11 | Run of 2026-11-30: the lengths of `NODES` and `EDGES` in `src/epf/architecture.py` |
+| a test fails when a command is missing | Every module with a `__main__` guard must stand in a step box. The one exception is `src/epf/architecture.py`, which draws the diagram | `tests/test_architecture.py` |
+
+While you speak, point at the boxes in this order: the four blue step boxes from left to right, each with the orange file box under it, then the white box "Leakage rule and models" above step 3.
 
 ## Slot 3: 1:30 to 2:30. Data pipeline run, cleaning rules, leakage rule
 

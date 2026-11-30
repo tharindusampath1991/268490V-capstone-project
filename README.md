@@ -518,16 +518,17 @@ Limits of the comparison:
 
 ## Architecture
 
-![Architecture: the commands, the modules they import and the files they read and write](docs/architecture.png)
+![Architecture: the four steps of the pipeline and the files between them](docs/architecture.png)
 
-The diagram shows the commands, the modules they import and the files they read and write. [docs/architecture.md](docs/architecture.md) explains the boxes, holds the same diagram as Mermaid text and lists what the picture leaves out.
+The diagram shows the pipeline from end to end in four steps: download, build, backtest and compare. Follow the numbers 1 to 4. The files that a step writes stand under it, and the next step reads them. The EDA is a side branch that reads the modelling tables. [docs/architecture.md](docs/architecture.md) lists the files of every box, holds the same diagram as Mermaid text and says what the picture leaves out.
 
 ```
 .venv\Scripts\python -m epf.architecture
 ```
 
-- Both pictures come from the lists `NODES` and `EDGES` in `src/epf/architecture.py`, with 25 boxes and 28 arrows. The command writes the Mermaid block of `docs/architecture.md` and `docs/architecture.png`. It takes about 2 seconds, runs no model and opens no data file.
-- `tests/test_architecture.py` checks the boxes of `NODES` against the files of the repo and the arrows of `EDGES` against the boxes (DECISIONS entry 106).
+- Both pictures come from the lists `NODES` and `EDGES` in `src/epf/architecture.py`, with 12 boxes and 11 arrows. The command writes the Mermaid block of `docs/architecture.md` and `docs/architecture.png`. It takes about 2 seconds, runs no model and opens no data file.
+- One box stands for all the modules of its step, and its label names no module. The page lists the files of every box.
+- `tests/test_architecture.py` checks the files of `NODES` against the files of the repo and the arrows of `EDGES` against the boxes. It fails when a module with a `__main__` guard stands in no step box, or when the page does not name a file of a box. `src/epf/architecture.py` itself is the one command that is not a box (DECISIONS entries 106 and 111).
 
 ## Environment
 
