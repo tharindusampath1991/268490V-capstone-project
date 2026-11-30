@@ -23,6 +23,8 @@ from epf.architecture import (
     EDGES,
     END_MARKER,
     KINDS,
+    MAX_LABEL_LINES,
+    MAX_LINE_LENGTH,
     NODES,
     PICTURE_PATH,
     POSITIONS,
@@ -35,6 +37,7 @@ from epf.architecture import (
 from epf.config import REPO_ROOT, load_config
 
 GUARD = 'if __name__ == "__main__":'
+DIAGRAM_COMMAND = "src/epf/architecture.py"   # draws the picture and is not a box of it
 PNG_START = b"\x89PNG"
 OLD_DOCUMENT = (f"# Title\n\nBefore the block.\n\n{START_MARKER}\n```mermaid\nflowchart LR\n"
                 f"    old --> block\n```\n{END_MARKER}\n\nAfter the block.\n")
@@ -92,14 +95,15 @@ def test_every_path_of_a_command_node_is_a_module_with_a_main_guard():
         assert GUARD in (REPO_ROOT / path).read_text(encoding="utf-8"), path
 
 
-def test_every_module_with_a_main_guard_is_named_by_a_command_node():
+def test_every_module_with_a_main_guard_but_the_diagram_command_is_named_by_a_command_node():
     modules = [*(REPO_ROOT / "src" / "epf").rglob("*.py"), *(REPO_ROOT / "scripts").glob("*.py")]
     with_guard = {path.relative_to(REPO_ROOT).as_posix() for path in modules
                   if GUARD in path.read_text(encoding="utf-8")}
     named = {path for node in NODES if node.kind == COMMAND for path in node.paths}
 
-    assert "src/epf/architecture.py" in with_guard
-    assert with_guard - named == set()
+    assert DIAGRAM_COMMAND in with_guard
+    assert DIAGRAM_COMMAND not in named
+    assert with_guard - named == {DIAGRAM_COMMAND}
 
 
 # The lists: ids, arrows and places.
@@ -139,14 +143,22 @@ def test_the_label_of_an_ignored_folder_is_built_from_the_config_value():
     assert "{" not in label
 
 
-def test_every_label_names_the_files_and_the_folder_of_its_node():
+def test_the_label_of_a_node_with_a_config_key_shows_the_folder_of_that_key():
+    config = load_config()
+    with_key = [node for node in NODES if node.key]
+
+    assert with_key
+    for node in with_key:
+        assert config["paths"][node.key] in label_text(node, config), node.id
+
+
+def test_every_label_is_short_enough_to_read_in_a_small_picture():
     config = load_config()
 
     for node in NODES:
-        label = label_text(node, config)
-        assert [path for path in node.paths if path.rsplit("/", 1)[-1] not in label] == [], node.id
-        if node.key:
-            assert config["paths"][node.key] in label, node.id
+        lines = label_text(node, config).splitlines()
+        assert len(lines) <= MAX_LABEL_LINES, node.id
+        assert [line for line in lines if len(line) > MAX_LINE_LENGTH] == [], node.id
 
 
 def test_no_label_holds_a_character_that_ends_a_mermaid_label():
@@ -204,10 +216,17 @@ def test_the_block_of_the_architecture_document_equals_the_mermaid_text():
     assert block_of(document) == f"\n```mermaid\n{mermaid_text(load_config())}\n```\n"
 
 
-def test_one_node_names_the_two_files_that_the_command_writes():
-    outputs = {path.relative_to(REPO_ROOT).as_posix() for path in (DOCUMENT_PATH, PICTURE_PATH)}
+def test_the_architecture_document_names_every_file_of_every_node():
+    document = DOCUMENT_PATH.read_text(encoding="utf-8")
 
-    assert outputs in [set(node.paths) for node in NODES]
+    assert [path for node in NODES for path in node.paths if path not in document] == []
+
+
+def test_the_architecture_document_names_the_command_that_writes_it():
+    document = DOCUMENT_PATH.read_text(encoding="utf-8")
+
+    assert DIAGRAM_COMMAND in document
+    assert PICTURE_PATH.relative_to(REPO_ROOT).as_posix() in document
 
 
 def test_the_architecture_document_shows_the_picture():

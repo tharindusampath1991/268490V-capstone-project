@@ -8,23 +8,29 @@ come from these two lists: the Mermaid block of docs/architecture.md and
 docs/architecture.png. POSITIONS places the boxes of the PNG on a grid.
 Mermaid places its boxes itself.
 
+The picture shows the four steps of the pipeline and the files between
+them: download, build, backtest and compare. One box stands for all the
+modules of its step. A label says what the step does and names no module.
+The modules of every box are listed in docs/architecture.md, and a test
+compares that page with the paths of NODES.
+
 A node has one of four kinds:
-    command    modules with a __main__ guard, run from the command line
-    module     modules that a command imports
-    data       a folder or files of data or results
-    document   a text file that a person reads or writes
+    command    a step: modules with a __main__ guard, run from the command line
+    module     code that a step imports
+    data       files that a step writes
+    document   a text file that a person writes
 A tracked file or folder is named by its path from the repo root. A folder
 that git ignores is named by its key under paths in the config, and {folder}
 in its label is filled with the config value. The first line of a label is
-its title. A module path in a label is written from src/epf/.
+its title.
 
-An arrow into a data or document box is a write. An arrow out of one is a
-read. An arrow out of a module box points to the code that imports it. The
-lists hold the main reads, writes and imports, not every import.
+An arrow into a data box is a write. An arrow out of a data or document box
+is a read. The arrow out of the module box points to the step that imports it.
 
 An outside service is not a node. The label of the node that calls it names
-it. The command runs no model and opens no data file. It reads the config
-for the folder names.
+it. This module has a __main__ guard and is not a node either: it draws the
+picture and is no step of the pipeline. The command runs no model and opens
+no data file. It reads the config for the folder names.
 """
 
 from pathlib import Path
@@ -46,10 +52,10 @@ END_MARKER = "<!-- diagram:end -->"
 COMMAND, MODULE, DATA, DOCUMENT = "command", "module", "data", "document"
 CODE_KINDS = (COMMAND, MODULE)   # drawn with square corners. The other kinds get round corners.
 KINDS = {                        # kind to its line in the legend of the PNG
-    COMMAND: "command: modules that are run from the command line",
-    MODULE: "module: code that a command imports",
-    DATA: "data: a folder or files of data or results",
-    DOCUMENT: "document: a text file that a person reads or writes",
+    COMMAND: "step: commands that are run from the command line",
+    MODULE: "code: modules that a step imports",
+    DATA: "data: files that a step writes",
+    DOCUMENT: "document: a text file that a person writes",
 }
 MERMAID_SHAPES = {               # kind to what stands before and after a label in Mermaid
     COMMAND: ('["', '"]'),       # rectangle
@@ -64,23 +70,26 @@ COLOURS = {                      # kind to the colour of the edge and of the fil
     DATA: (ORANGE, "#fde3d6"),
     DOCUMENT: (ORANGE, SURFACE),
 }
-TITLE = "Architecture: the commands, the modules they import and the files they read and write"
-NOTE = ("An arrow into a data or document box is a write, and an arrow out of one is a read. An "
-        "arrow out of a module box points to the code that imports it.\nModule paths are written "
-        "from src/epf/. Both pictures are written by python -m epf.architecture from its lists "
-        "NODES and EDGES.")
+TITLE = "Architecture: from the downloads to the comparison, in four steps"
+NOTE = ("Follow the numbers 1 to 4. An arrow into a data box is a write, and an arrow out of one "
+        "is a read.\nThe files of every box are listed in docs/architecture.md. Both pictures are "
+        "written by python -m epf.architecture.")
 
-CELL_WIDTH = 2.1      # inches from one column of the grid to the next
-CELL_HEIGHT = 1.7     # inches from one row of the grid to the next
-BOX_WIDTH = 1.8       # inches
-BOX_HEIGHT = 1.15
+MAX_LABEL_LINES = 5   # the title and at most four lines under it, so that a label fits its box
+MAX_LINE_LENGTH = 30  # characters, so that a line fits the width of a box
+
+CELL_WIDTH = 2.6      # inches from one column of the grid to the next
+CELL_HEIGHT = 1.75    # inches from one row of the grid to the next
+BOX_WIDTH = 2.2       # inches
+BOX_HEIGHT = 1.2
 ROUNDING = 0.16       # inches, the corner of a data box
 TOP = 0.95            # inches above the grid, for the title and the note
-BOTTOM = 0.45         # inches below the grid, for the legend
-LINE_HEIGHT = 0.145   # inches from one line of a label to the next
+BOTTOM = 0.7          # inches below the grid, for the legend
+LINE_HEIGHT = 0.17    # inches from one line of a label to the next
 TITLE_GAP = 0.03      # inches between the title of a label and its other lines
-TITLE_SIZE = 9        # points
-BODY_SIZE = 7.5
+TITLE_SIZE = 10.5     # points
+BODY_SIZE = 9
+LEGEND_COLUMNS = 2
 
 
 class Node(NamedTuple):
@@ -102,107 +111,62 @@ class Edge(NamedTuple):
 
 
 NODES = [
-    Node("config", "Config\nconfig/config.yaml\nzones, dates, folders, models.\n"
-         "Every command reads it.", DOCUMENT, ("config/config.yaml",)),
-    Node("downloads", "Download commands\ndata/download_prices.py\ndata/download_forecasts.py\n"
-         "data/download_actual_load.py\ndata/download_weather.py\ncall ENTSO-E and Open-Meteo",
+    Node("config", "Config\nconfig/config.yaml\nzones, dates, splits, models.\n"
+         "Every step reads it.", DOCUMENT, ("config/config.yaml", "config/approved_gaps.yaml")),
+    Node("downloads", "1. Download and check\nprices, forecasts, load and\n"
+         "weather from ENTSO-E and\nOpen-Meteo, two data checks",
          COMMAND, ("src/epf/data/download_prices.py", "src/epf/data/download_forecasts.py",
-                   "src/epf/data/download_actual_load.py", "src/epf/data/download_weather.py")),
-    Node("raw", "Raw downloads\n{folder}\none Parquet file per dataset,\nzone and year",
-         DATA, key="raw"),
-    Node("checks", "Data checks\nscripts/check_coverage.py\ncalls ENTSO-E\n"
-         "data/crosscheck_prices.py\ncalls Energy-Charts",
-         COMMAND, ("scripts/check_coverage.py", "src/epf/data/crosscheck_prices.py")),
-    Node("check_reports", "Check reports\ndocs/coverage_gate.md\ndocs/price_crosscheck.md",
-         DOCUMENT, ("docs/coverage_gate.md", "docs/price_crosscheck.md")),
-    Node("approved_gaps", "Approved gaps\nconfig/approved_gaps.yaml\nthe columns and empty values\n"
-         "that each table may have", DOCUMENT, ("config/approved_gaps.yaml",)),
-    Node("build", "Build\ndata/build_dataset.py\ndata/clean.py\ndata/validate.py\n"
-         "cleans, writes, validates",
+                   "src/epf/data/download_actual_load.py", "src/epf/data/download_weather.py",
+                   "scripts/check_coverage.py", "src/epf/data/crosscheck_prices.py")),
+    Node("raw", "Raw files\n{folder}\none file per dataset,\nzone and year", DATA, key="raw"),
+    Node("build", "2. Build\nclean the raw files,\nwrite the tables,\nvalidate them",
          COMMAND, ("src/epf/data/build_dataset.py", "src/epf/data/clean.py",
                    "src/epf/data/validate.py")),
-    Node("processed", "Modelling tables\n{folder}\nhourly, quarter_hour and\n"
+    Node("processed", "Modelling tables\n{folder}\nhourly, 15-minute and\n"
          "weather, one file per zone", DATA, key="processed"),
-    Node("eda", "EDA figures\neda/price_figures.py\neda/driver_figures.py\ntrain days only",
-         COMMAND, ("src/epf/eda/price_figures.py", "src/epf/eda/driver_figures.py")),
-    Node("figures", "Figures\nreports/figures\nPNG files", DATA, ("reports/figures",)),
-    Node("features", "Feature command\nfeatures/build.py\nprints the counts and\n"
-         "saves a copy of the frames", COMMAND, ("src/epf/features/build.py",)),
-    Node("feature_frames", "Feature frames\n{folder}\nfor inspection. The backtest\n"
-         "never reads them.", DATA, key="features"),
-    Node("cutoff", "Leakage rule\nevaluation/cutoff.py\nwhat a model may see for\n"
-         "one delivery day", MODULE, ("src/epf/evaluation/cutoff.py",)),
-    Node("backtest", "Backtest\nevaluation/backtest.py\nevaluation/quantiles.py\n"
-         "one forecast per zone and\ndelivery day",
-         COMMAND, ("src/epf/evaluation/backtest.py", "src/epf/evaluation/quantiles.py")),
-    Node("models", "Models\nmodels/naive.py, stats.py,\nlgbm.py, chronos2.py,\n"
-         "timesfm25.py, zero_shot.py\nweights from Hugging Face",
-         MODULE, ("src/epf/models/naive.py", "src/epf/models/stats.py", "src/epf/models/lgbm.py",
+    Node("rule_and_models", "Leakage rule and models\na model sees only what is\n"
+         "known on the day before.\nnaive, MSTL, LightGBM,\nChronos-2, TimesFM",
+         MODULE, ("src/epf/evaluation/cutoff.py", "src/epf/models/naive.py",
+                  "src/epf/models/stats.py", "src/epf/models/lgbm.py",
                   "src/epf/models/chronos2.py", "src/epf/models/timesfm25.py",
-                  "src/epf/models/zero_shot.py")),
-    Node("builder", "Feature builder\nfeatures/builder.py\nthe features of one\ndelivery day",
-         MODULE, ("src/epf/features/builder.py",)),
-    Node("forecasts", "Forecasts\n{folder}\nforecast and actual price\nper market time unit",
-         DATA, key="forecasts"),
-    Node("results", "Results files\nreports/results/\nbacktest_core.csv\ndaily_core.csv\n"
-         "quantile_core.csv",
+                  "src/epf/models/zero_shot.py", "src/epf/features/builder.py")),
+    Node("backtest", "3. Backtest\none forecast per zone and\ndelivery day, then its score",
+         COMMAND, ("src/epf/evaluation/backtest.py", "src/epf/evaluation/quantiles.py")),
+    Node("results", "Forecasts and results\n{folder}\nreports/results, CSV files",
          DATA, ("reports/results/backtest_core.csv", "reports/results/daily_core.csv",
-                "reports/results/quantile_core.csv")),
-    Node("firmness", "Firmness\nevaluation/firmness.py\nprints, writes no file",
-         COMMAND, ("src/epf/evaluation/firmness.py",)),
-    Node("comparison_figures", "Comparison figures\nevaluation/\ncomparison_figures.py",
-         COMMAND, ("src/epf/evaluation/comparison_figures.py",)),
-    Node("tables", "Results table\nevaluation/tables.py\nprints, writes no file",
-         COMMAND, ("src/epf/evaluation/tables.py",)),
-    Node("comparison", "Comparison\nevaluation/comparison.py",
-         COMMAND, ("src/epf/evaluation/comparison.py",)),
-    Node("comparison_file", "Comparison file\nreports/results/\ncomparison_core.md",
-         DOCUMENT, ("reports/results/comparison_core.md",)),
-    Node("architecture", "Architecture\narchitecture.py\nwrites both pictures",
-         COMMAND, ("src/epf/architecture.py",)),
-    Node("architecture_doc", "This diagram\ndocs/architecture.md\ndocs/architecture.png",
-         DOCUMENT, ("docs/architecture.md", "docs/architecture.png")),
+                "reports/results/quantile_core.csv"), key="forecasts"),
+    Node("compare", "4. Compare\nresults table, comparison\nfile, figures, firmness",
+         COMMAND, ("src/epf/evaluation/tables.py", "src/epf/evaluation/comparison.py",
+                   "src/epf/evaluation/comparison_figures.py", "src/epf/evaluation/firmness.py")),
+    Node("report", "Comparison files\ncomparison_core.md\nand two result figures",
+         DATA, ("reports/results/comparison_core.md", "reports/figures")),
+    Node("explore", "Explore (EDA)\nprice and driver figures,\ntrain days only, and\n"
+         "feature frames to look at",
+         COMMAND, ("src/epf/eda/price_figures.py", "src/epf/eda/driver_figures.py",
+                   "src/epf/features/build.py")),
+    Node("explore_files", "EDA files\nreports/figures\n{folder}",
+         DATA, ("reports/figures",), key="features"),
 ]
 
 EDGES = [
     Edge("config", "downloads"),
     Edge("downloads", "raw"),
-    Edge("raw", "checks"),
-    Edge("checks", "raw"),
-    Edge("checks", "check_reports"),
     Edge("raw", "build"),
-    Edge("approved_gaps", "build"),
     Edge("build", "processed"),
-    Edge("processed", "eda"),
-    Edge("eda", "figures"),
-    Edge("processed", "features"),
-    Edge("builder", "features"),
-    Edge("features", "feature_frames"),
     Edge("processed", "backtest"),
-    Edge("cutoff", "backtest", "cut inputs"),
-    Edge("builder", "models", "features"),
-    Edge("models", "backtest", "forecast"),
-    Edge("backtest", "forecasts"),
+    Edge("rule_and_models", "backtest", "cut inputs, forecast"),
     Edge("backtest", "results"),
-    Edge("forecasts", "firmness"),
-    Edge("results", "firmness"),
-    Edge("forecasts", "comparison_figures"),
-    Edge("results", "comparison_figures"),
-    Edge("comparison_figures", "figures"),
-    Edge("results", "tables"),
-    Edge("results", "comparison"),
-    Edge("comparison", "comparison_file"),
-    Edge("architecture", "architecture_doc"),
+    Edge("results", "compare"),
+    Edge("compare", "report"),
+    Edge("processed", "explore"),
+    Edge("explore", "explore_files"),
 ]
 
 POSITIONS = {   # id to (column, row). Column 0 is at the left and row 0 at the top.
-    "config": (0, 1), "downloads": (0, 2),
-    "check_reports": (1, 0), "checks": (1, 1), "raw": (1, 2), "architecture": (1, 4),
-    "build": (2, 2), "approved_gaps": (2, 3), "architecture_doc": (2, 4),
-    "eda": (3, 0), "processed": (3, 2), "features": (3, 3), "feature_frames": (3, 4),
-    "cutoff": (4, 1), "backtest": (4, 2), "models": (4, 3), "builder": (4, 4),
-    "forecasts": (5, 1), "firmness": (5, 2), "results": (5, 3), "comparison": (5, 4),
-    "figures": (6, 0), "comparison_figures": (6, 2), "tables": (6, 3), "comparison_file": (6, 4),
+    "config": (0, 0), "rule_and_models": (2, 0),                               # given to a step
+    "downloads": (0, 1), "build": (1, 1), "backtest": (2, 1), "compare": (3, 1),   # the steps
+    "raw": (0, 2), "processed": (1, 2), "results": (2, 2), "report": (3, 2),   # written by a step
+    "explore": (1, 3), "explore_files": (2, 3),                                # the side branch
 }
 
 
@@ -328,11 +292,11 @@ def draw(config: dict, path: Path | None = None) -> Figure:
     for edge in EDGES:
         draw_arrow(ax, boxes[edge.source], boxes[edge.target], edge.label)
     ax.text(0.2, 0.2, TITLE, va="top", fontsize=12, color=INK)
-    ax.text(0.2, 0.5, NOTE, va="top", fontsize=8, color=INK_SOFT, linespacing=1.35)
+    ax.text(0.2, 0.5, NOTE, va="top", fontsize=BODY_SIZE, color=INK_SOFT, linespacing=1.35)
     keys = [Patch(facecolor=fill, edgecolor=edge_colour, label=KINDS[kind])
             for kind, (edge_colour, fill) in COLOURS.items()]
-    ax.legend(handles=keys, loc="lower left", ncols=len(keys), frameon=False, fontsize=8,
-              labelcolor=INK_SOFT)
+    ax.legend(handles=keys, loc="lower left", ncols=LEGEND_COLUMNS, frameon=False,
+              fontsize=BODY_SIZE, labelcolor=INK_SOFT)
     if path is not None:
         figure.savefig(path, dpi=DPI, facecolor=SURFACE)
     return figure

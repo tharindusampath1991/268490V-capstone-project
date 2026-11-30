@@ -1,6 +1,6 @@
 # Architecture
 
-This page shows how the code of the repo fits together: the commands, the modules they import and the files they read and write.
+This page shows how the pipeline runs from end to end, in four steps: download, build, backtest and compare. Each step is a group of commands. Each step writes files, and the next step reads them.
 
 ![Architecture](architecture.png)
 
@@ -9,134 +9,118 @@ The same diagram as Mermaid text. GitHub draws it as a picture.
 <!-- diagram:start -->
 ```mermaid
 flowchart LR
-    config[/"Config<br/>config/config.yaml<br/>zones, dates, folders, models.<br/>Every command reads it."/]
-    downloads["Download commands<br/>data/download_prices.py<br/>data/download_forecasts.py<br/>data/download_actual_load.py<br/>data/download_weather.py<br/>call ENTSO-E and Open-Meteo"]
-    raw[("Raw downloads<br/>data/raw<br/>one Parquet file per dataset,<br/>zone and year")]
-    checks["Data checks<br/>scripts/check_coverage.py<br/>calls ENTSO-E<br/>data/crosscheck_prices.py<br/>calls Energy-Charts"]
-    check_reports[/"Check reports<br/>docs/coverage_gate.md<br/>docs/price_crosscheck.md"/]
-    approved_gaps[/"Approved gaps<br/>config/approved_gaps.yaml<br/>the columns and empty values<br/>that each table may have"/]
-    build["Build<br/>data/build_dataset.py<br/>data/clean.py<br/>data/validate.py<br/>cleans, writes, validates"]
-    processed[("Modelling tables<br/>data/processed<br/>hourly, quarter_hour and<br/>weather, one file per zone")]
-    eda["EDA figures<br/>eda/price_figures.py<br/>eda/driver_figures.py<br/>train days only"]
-    figures[("Figures<br/>reports/figures<br/>PNG files")]
-    features["Feature command<br/>features/build.py<br/>prints the counts and<br/>saves a copy of the frames"]
-    feature_frames[("Feature frames<br/>data/features<br/>for inspection. The backtest<br/>never reads them.")]
-    cutoff[["Leakage rule<br/>evaluation/cutoff.py<br/>what a model may see for<br/>one delivery day"]]
-    backtest["Backtest<br/>evaluation/backtest.py<br/>evaluation/quantiles.py<br/>one forecast per zone and<br/>delivery day"]
-    models[["Models<br/>models/naive.py, stats.py,<br/>lgbm.py, chronos2.py,<br/>timesfm25.py, zero_shot.py<br/>weights from Hugging Face"]]
-    builder[["Feature builder<br/>features/builder.py<br/>the features of one<br/>delivery day"]]
-    forecasts[("Forecasts<br/>data/forecasts<br/>forecast and actual price<br/>per market time unit")]
-    results[("Results files<br/>reports/results/<br/>backtest_core.csv<br/>daily_core.csv<br/>quantile_core.csv")]
-    firmness["Firmness<br/>evaluation/firmness.py<br/>prints, writes no file"]
-    comparison_figures["Comparison figures<br/>evaluation/<br/>comparison_figures.py"]
-    tables["Results table<br/>evaluation/tables.py<br/>prints, writes no file"]
-    comparison["Comparison<br/>evaluation/comparison.py"]
-    comparison_file[/"Comparison file<br/>reports/results/<br/>comparison_core.md"/]
-    architecture["Architecture<br/>architecture.py<br/>writes both pictures"]
-    architecture_doc[/"This diagram<br/>docs/architecture.md<br/>docs/architecture.png"/]
+    config[/"Config<br/>config/config.yaml<br/>zones, dates, splits, models.<br/>Every step reads it."/]
+    downloads["1. Download and check<br/>prices, forecasts, load and<br/>weather from ENTSO-E and<br/>Open-Meteo, two data checks"]
+    raw[("Raw files<br/>data/raw<br/>one file per dataset,<br/>zone and year")]
+    build["2. Build<br/>clean the raw files,<br/>write the tables,<br/>validate them"]
+    processed[("Modelling tables<br/>data/processed<br/>hourly, 15-minute and<br/>weather, one file per zone")]
+    rule_and_models[["Leakage rule and models<br/>a model sees only what is<br/>known on the day before.<br/>naive, MSTL, LightGBM,<br/>Chronos-2, TimesFM"]]
+    backtest["3. Backtest<br/>one forecast per zone and<br/>delivery day, then its score"]
+    results[("Forecasts and results<br/>data/forecasts<br/>reports/results, CSV files")]
+    compare["4. Compare<br/>results table, comparison<br/>file, figures, firmness"]
+    report[("Comparison files<br/>comparison_core.md<br/>and two result figures")]
+    explore["Explore (EDA)<br/>price and driver figures,<br/>train days only, and<br/>feature frames to look at"]
+    explore_files[("EDA files<br/>reports/figures<br/>data/features")]
     config --> downloads
     downloads --> raw
-    raw --> checks
-    checks --> raw
-    checks --> check_reports
     raw --> build
-    approved_gaps --> build
     build --> processed
-    processed --> eda
-    eda --> figures
-    processed --> features
-    builder --> features
-    features --> feature_frames
     processed --> backtest
-    cutoff -->|"cut inputs"| backtest
-    builder -->|"features"| models
-    models -->|"forecast"| backtest
-    backtest --> forecasts
+    rule_and_models -->|"cut inputs, forecast"| backtest
     backtest --> results
-    forecasts --> firmness
-    results --> firmness
-    forecasts --> comparison_figures
-    results --> comparison_figures
-    comparison_figures --> figures
-    results --> tables
-    results --> comparison
-    comparison --> comparison_file
-    architecture --> architecture_doc
+    results --> compare
+    compare --> report
+    processed --> explore
+    explore --> explore_files
 ```
 <!-- diagram:end -->
 
-Both pictures come from one source: the lists `NODES` and `EDGES` in `src/epf/architecture.py`. Neither picture is edited by hand. `tests/test_architecture.py` checks the boxes of `NODES` against the files of the repo and the arrows of `EDGES` against the boxes, and it checks that the Mermaid block above is the one the two lists give.
+Both pictures come from one source: the lists `NODES` and `EDGES` in `src/epf/architecture.py`. Neither picture is edited by hand. `tests/test_architecture.py` checks the files of `NODES` against the files of the repo and the arrows of `EDGES` against the boxes. It also checks that the Mermaid block above is the one the two lists give, and that this page names every file of every box.
 
 ## How to read it
+
+Follow the numbers 1 to 4. In the PNG the four steps stand in one row, and the files that a step writes stand under it. So the path goes down from a step to its files and then up to the next step. Mermaid draws the same boxes as one chain from left to right.
 
 There are four kinds of box.
 
 | Kind | What it is | In the PNG | In Mermaid |
 |---|---|---|---|
-| command | Modules with a `__main__` guard. They are run from the command line. | Square corners, filled blue | Rectangle |
-| module | Code that a command imports. | Square corners, blue edge, no fill | Rectangle with double sides |
-| data | A folder or files of data or results. | Round corners, filled orange | Cylinder |
-| document | A text file that a person reads or writes. | Round corners, orange edge, no fill | Parallelogram |
+| command | A step: modules with a `__main__` guard. They are run from the command line. | Square corners, filled blue | Rectangle |
+| module | Code that a step imports. | Square corners, blue edge, no fill | Rectangle with double sides |
+| data | Files that a step writes. | Round corners, filled orange | Cylinder |
+| document | A text file that a person writes. | Round corners, orange edge, no fill | Parallelogram |
 
-- An arrow into a data or document box is a write.
-- An arrow out of a data or document box is a read.
-- An arrow out of a module box points to the code that imports it.
-- The data checks read the raw downloads and write into them. In the PNG these two arrows lie on one line with a head at each end.
+- An arrow into a data box is a write.
+- An arrow out of a data box or the document box is a read.
+- The arrow out of the module box points to the step that imports it.
 
-A box can stand for several files of one step. Its label names each of them. A module path in a label is written from `src/epf/`.
-
-The four folders under `data/` are not in git. `NODES` names each of them by its key under `paths` in the config, and the label shows the value of that key.
+One box stands for all the modules of its step. Its label says what the step does and names no module. The table below lists the files of every box.
 
 The zones are not boxes. Every command takes the zones from the config and treats all seven alike.
 
-An outside service is not a box either. The label of the box that calls it names it: ENTSO-E, Open-Meteo, Energy-Charts and Hugging Face.
+An outside service is not a box either. The label of the box that calls it names it: ENTSO-E and Open-Meteo. Energy-Charts and Hugging Face are named in the text below.
 
-## The layers, from left to right
+## The boxes and their files
 
-**Config.** `config/config.yaml` holds the zones, the dates, the folders, the splits and the settings of every model. Every command reads it.
+A folder under `data/` is not in git. `NODES` names it by its key under `paths` in the config, and the label shows the value of that key.
 
-**Download commands.** Four commands fill the raw folder. Three of them call ENTSO-E: the prices, the day-ahead load, wind and solar forecasts, and the actual load. The fourth calls Open-Meteo for archived weather forecast runs. Each saves one Parquet file per dataset, zone and year. A file that is already saved for the same query is read from disk and not downloaded again.
+| Box | Kind | Files |
+|---|---|---|
+| Config | document | `config/config.yaml`, `config/approved_gaps.yaml` |
+| 1. Download and check | command | `src/epf/data/download_prices.py`, `src/epf/data/download_forecasts.py`, `src/epf/data/download_actual_load.py`, `src/epf/data/download_weather.py`, `scripts/check_coverage.py`, `src/epf/data/crosscheck_prices.py` |
+| Raw files | data | The folder of the config key `raw`, `data/raw` |
+| 2. Build | command | `src/epf/data/build_dataset.py`, `src/epf/data/clean.py`, `src/epf/data/validate.py` |
+| Modelling tables | data | The folder of the config key `processed`, `data/processed` |
+| Leakage rule and models | module | `src/epf/evaluation/cutoff.py`, `src/epf/models/naive.py`, `src/epf/models/stats.py`, `src/epf/models/lgbm.py`, `src/epf/models/chronos2.py`, `src/epf/models/timesfm25.py`, `src/epf/models/zero_shot.py`, `src/epf/features/builder.py` |
+| 3. Backtest | command | `src/epf/evaluation/backtest.py`, `src/epf/evaluation/quantiles.py` |
+| Forecasts and results | data | The folder of the config key `forecasts`, `data/forecasts`, and `reports/results/backtest_core.csv`, `reports/results/daily_core.csv`, `reports/results/quantile_core.csv` |
+| 4. Compare | command | `src/epf/evaluation/tables.py`, `src/epf/evaluation/comparison.py`, `src/epf/evaluation/comparison_figures.py`, `src/epf/evaluation/firmness.py` |
+| Comparison files | data | `reports/results/comparison_core.md`, and `results_relative_mae.png` and `results_forecast_week.png` in `reports/figures` |
+| Explore (EDA) | command | `src/epf/eda/price_figures.py`, `src/epf/eda/driver_figures.py`, `src/epf/features/build.py` |
+| EDA files | data | The `eda1_*.png` and `eda2_*.png` files in `reports/figures`, and the folder of the config key `features`, `data/features` |
 
-**Data checks.** `scripts/check_coverage.py` downloads the ENTSO-E series through the same raw folder, measures how much of each series exists per zone and year, and writes `docs/coverage_gate.md`. `data/crosscheck_prices.py` reads the saved ENTSO-E prices, saves the Energy-Charts prices beside them in the raw folder, and compares the two. It writes the result to `docs/price_crosscheck.md` for the zones whose Energy-Charts prices have an open licence. An Energy-Charts price never goes into a table.
+## The steps, one by one
 
-**Build.** `data/build_dataset.py` cleans the raw downloads with the functions of `data/clean.py`, writes the modelling tables and checks them with `data/validate.py`. The check compares the columns and the empty values of every table with `config/approved_gaps.yaml`. The build ends with an error when a count differs. `clean.py` and `validate.py` can also run alone. They write no table then.
+**Config.** `config/config.yaml` holds the zones, the dates, the folders, the splits and the settings of every model. Every command reads it. `config/approved_gaps.yaml` holds the columns and the empty values that each table may have. Only the build reads that file.
 
-**Modelling tables.** Three tables per zone: `hourly` for experiment H, `quarter_hour` for experiment Q, and `weather`. The index is UTC. Gaps stay empty. No command to the right of this box reads the raw downloads.
+**1. Download and check.** Four commands fill the raw folder. Three of them call ENTSO-E: the prices, the day-ahead load, wind and solar forecasts, and the actual load. The fourth calls Open-Meteo for archived weather forecast runs. Each saves one Parquet file per dataset, zone and year. A file that is already saved for the same query is read from disk and not downloaded again. Two more commands check the data. `scripts/check_coverage.py` measures how much of each ENTSO-E series exists per zone and year. `src/epf/data/crosscheck_prices.py` compares the saved ENTSO-E prices with the prices of Energy-Charts. An Energy-Charts price never goes into a table.
 
-**EDA figures.** The two commands read the tables, keep the train days and write PNG files to `reports/figures`. The two notebooks call the same functions.
+**2. Build.** `build_dataset.py` cleans the raw files with the functions of `clean.py`, writes the modelling tables and checks them with `validate.py`. The check compares the columns and the empty values of every table with `config/approved_gaps.yaml`. The build ends with an error when a count differs. `clean.py` and `validate.py` can also run alone. They write no table then.
 
-**Backtest.** `evaluation/backtest.py` makes one forecast per zone and delivery day and scores it. `evaluation/quantiles.py` does the same for the quantile forecasts of one model setting, with the functions of the backtest. The command reads the table of a zone once. For every delivery day the loop cuts it with the leakage rule and hands the result to the model. The actual prices of the day stay in the loop until the model has answered.
+**Modelling tables.** Three tables per zone: `hourly` for experiment H, `quarter_hour` for experiment Q, and `weather`. The index is UTC. Gaps stay empty. No step after the build reads the raw files.
 
-**Leakage rule.** `evaluation/cutoff.py` decides what a model may see for delivery day D: prices through D-1, day-ahead forecasts through D, actual load through D-2, and weather only from a run that started early enough. A model receives the cut inputs and nothing else.
+**3. Backtest.** `backtest.py` makes one forecast per zone and delivery day and scores it. `quantiles.py` does the same for the quantile forecasts of one model setting, with the functions of the backtest. The command reads the table of a zone once. For every delivery day the loop cuts it with the leakage rule and hands the result to the model. The actual prices of the day stay in the loop until the model has answered.
 
-**Models.** Every model of the backtest command has the same two methods, `fit` and `predict`. The quantile model, `LgbmQuantileModel` in `lgbm.py`, has `fit` and `predict_quantiles` and no `predict`. Only `evaluation/quantiles.py` uses it. `naive.py` is the reference. `stats.py` holds the statistical models. `lgbm.py` builds its training rows with the feature builder. `chronos2.py` and `timesfm25.py` are the two zero-shot models, and `zero_shot.py` holds what both share. The two zero-shot modules load their weights from Hugging Face.
+**Leakage rule and models.** This box is the code that the backtest uses for every delivery day.
 
-**Feature builder and feature command.** `features/builder.py` builds the features of one delivery day from the cut inputs. `lgbm.py` calls it inside the backtest. `features/build.py` calls it for every day of every table, prints the counts and saves the frames for inspection. The backtest never reads these saved frames.
+- `evaluation/cutoff.py` is the leakage rule. It decides what a model may see for delivery day D: prices through D-1, day-ahead forecasts through D, actual load through D-2, and weather only from a run that started early enough. A model receives the cut inputs and nothing else.
+- Every model of the backtest command has the same two methods, `fit` and `predict`. `naive.py` is the reference. `stats.py` holds the statistical models. `lgbm.py` is the LightGBM model. `chronos2.py` and `timesfm25.py` are the two zero-shot models, and `zero_shot.py` holds what both share. The two zero-shot modules load their weights from Hugging Face.
+- `features/builder.py` builds the features of one delivery day from the cut inputs. `lgbm.py` calls it inside the backtest.
+- The quantile model, `LgbmQuantileModel` in `lgbm.py`, has `fit` and `predict_quantiles` and no `predict`. Only `quantiles.py` uses it.
 
-**Forecasts and results files.** The backtest and the quantile command write the forecast and the actual price of every market time unit to the forecasts folder, which is not in git. They write their rows to the CSV files under `reports/results`, which are in git: `backtest_core.csv` and `daily_core.csv` from the backtest, `quantile_core.csv` from the quantile command.
+**Forecasts and results.** The backtest and the quantile command write the forecast and the actual price of every market time unit to the forecasts folder, which is not in git. They write their rows to the CSV files under `reports/results`, which are in git: `backtest_core.csv` and `daily_core.csv` from the backtest, `quantile_core.csv` from the quantile command.
 
-**Commands that read the results.** They run no model. `evaluation/tables.py` prints the results table. `evaluation/firmness.py` prints how firm a choice between settings is, from the results files and the forecast files. Both write no file. `evaluation/comparison.py` writes `reports/results/comparison_core.md`. `evaluation/comparison_figures.py` reads the results files and the forecast files and writes two PNG files to `reports/figures`.
+**4. Compare.** The four commands of this step run no model. `tables.py` prints the results table. `firmness.py` prints how firm a choice between settings is. Both write no file. `comparison.py` writes `reports/results/comparison_core.md`. `comparison_figures.py` writes two PNG files to `reports/figures`.
 
-**Architecture.** `architecture.py` writes this page's Mermaid block and `docs/architecture.png`.
+**Explore (EDA).** This is a side branch. It reads the modelling tables, and no later step reads what it writes. The two EDA commands keep the train days and write PNG files to `reports/figures`. The two notebooks call the same functions. `features/build.py` builds the LightGBM features for every day of every table, prints the counts and saves the frames, so that a person can look at them. The backtest never reads these saved frames.
 
 ## What the picture leaves out
 
-The picture shows the main reads, writes and imports. It leaves these out:
+The picture shows the main path of the data. It leaves these out:
 
-- Every command reads the config. The arrow is drawn once, to the download commands.
-- `evaluation/firmness.py` also reads the price column of the modelling tables, to check the actual prices in the forecast files.
+- `src/epf/architecture.py` has a `__main__` guard and is not a box. It writes this page's Mermaid block and `docs/architecture.png`, and it is no step of the pipeline.
+- Every command reads the config. The arrow is drawn once, to the first step. `config/approved_gaps.yaml` stands in the config box, and only the build reads it.
+- The two data checks also write. `scripts/check_coverage.py` downloads through the raw folder and writes `docs/coverage_gate.md`. `src/epf/data/crosscheck_prices.py` saves the Energy-Charts prices in the raw folder and writes `docs/price_crosscheck.md`, for the zones whose Energy-Charts prices have an open licence. It writes a second report under `data/local/`, for the zones whose prices are for private use only. That file is not in git.
 - The build reads the modelling tables back to validate them. Only the write is drawn.
-- The model modules, `features/builder.py` and `features/build.py` also import the leakage rule, because they work on its cut inputs. The arrow is drawn once, to the backtest.
-- `evaluation/backtest.py` and `evaluation/quantiles.py` also import `feature_settings` from `features/builder.py`. With it they read the feature settings from the config and hand them to the LightGBM model. The arrow is not drawn, because a straight arrow from the feature builder to the backtest would run through the Models box.
-- `features/builder.py` also imports `source_times` from `models/naive.py`. It lines up a lag with the same time some days before. This import runs against the drawn arrow from the feature builder to the models.
-- `evaluation/firmness.py` also imports `SeasonalNaive` from `models/naive.py`, for the name of the reference model.
-- The commands that read the results also import from the backtest and from each other. `tables.py` and `firmness.py` import from `backtest.py`. `firmness.py` imports from `tables.py`. `comparison.py` imports from `tables.py`, `backtest.py` and `firmness.py`. `comparison_figures.py` imports from these three and from `comparison.py`.
-- `features/build.py` also imports from `evaluation/backtest.py`: the dictionary `EXPERIMENTS`, and the functions that read a table, the weather table and the holiday dates.
+- In step 4, `firmness.py` and `comparison_figures.py` also read the forecast files, and `firmness.py` reads the price column of the modelling tables, to check the actual prices in the forecast files. The arrow from the modelling tables to step 4 is not drawn.
+- `features/build.py` stands in the Explore box and imports `features/builder.py`, the leakage rule and parts of `evaluation/backtest.py`. The arrow of the module box is drawn once, to the backtest.
+- Inside the module box, the model modules and `features/builder.py` import the leakage rule, `lgbm.py` imports `features/builder.py`, and `features/builder.py` imports `source_times` from `models/naive.py`.
+- `evaluation/backtest.py` and `evaluation/quantiles.py` also import `feature_settings` from `features/builder.py`. With it they read the feature settings from the config and hand them to the LightGBM model.
+- The commands of step 4 also import from the backtest and from each other. `tables.py` and `firmness.py` import from `backtest.py`. `firmness.py` imports from `tables.py` and takes the name of the reference model from `models/naive.py`. `comparison.py` imports from `tables.py`, `backtest.py` and `firmness.py`. `comparison_figures.py` imports from these three and from `comparison.py`.
 - The two EDA commands and `evaluation/backtest.py` also import the table names from `data/validate.py`. The backtest imports the path of a table from it too.
 - `data/clean.py` also imports two names from `data/download_weather.py`: the name of the weather dataset and the name of its run column.
 - `scripts/check_coverage.py` downloads with the fetch functions of `data/download_prices.py` and `data/download_forecasts.py`. It reaches them through the helper module `data/coverage_gate.py`.
-- `data/crosscheck_prices.py` also writes a second report under `data/local/`, for the zones whose Energy-Charts prices are for private use only. That file is not in git.
-- The helper modules are not boxes, and an import of a helper module or by one is not drawn: `config.py` and `seed.py`, in `data/` the modules `market_time.py`, `resolution.py`, `splits.py`, `entsoe_api.py`, `entsoe_cache.py`, `coverage_gate.py` and `download_energy_charts.py`, in `eda/` the modules `price_stats.py`, `price_plots.py`, `driver_stats.py`, `spread_stats.py` and `driver_plots.py`, then `features/holiday_calendar.py`, and in `evaluation/` the modules `metrics.py`, `results.py` and `comparison_plots.py`.
+- The helper modules are not boxes: `config.py` and `seed.py`, in `data/` the modules `market_time.py`, `resolution.py`, `splits.py`, `entsoe_api.py`, `entsoe_cache.py`, `coverage_gate.py` and `download_energy_charts.py`, in `eda/` the modules `price_stats.py`, `price_plots.py`, `driver_stats.py`, `spread_stats.py` and `driver_plots.py`, then `features/holiday_calendar.py`, and in `evaluation/` the modules `metrics.py`, `results.py` and `comparison_plots.py`.
 - The dashboard is not built yet, so it has no box.
 
 ## Draw it again
@@ -147,4 +131,4 @@ The picture shows the main reads, writes and imports. It leaves these out:
 
 The command reads the config for the folder names, writes the Mermaid block between the two marker lines of this page and draws `docs/architecture.png`. It runs no model and opens no data file. The text outside the two marker lines is written by hand and the command does not change it.
 
-To change the diagram, change `NODES`, `EDGES` or `POSITIONS` in `src/epf/architecture.py` and run the command. A box of the PNG is placed by its column and row in `POSITIONS`. Mermaid places its boxes itself.
+To change the diagram, change `NODES`, `EDGES` or `POSITIONS` in `src/epf/architecture.py` and run the command. A box of the PNG is placed by its column and row in `POSITIONS`. Mermaid places its boxes itself. When a file is added to a box, add it to the table of this page too. A test fails until the page names it.
