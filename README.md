@@ -49,6 +49,7 @@ The steps below go from a new clone to the comparison file, in order. The comman
 - Steps 11 to 15 add rows to `backtest_core.csv`, and steps 16 and 17 use the newest row of a model. After such a run, run step 17 again. Until then two tests of step 4 fail (see "Model comparison").
 - Run the download steps one at a time. A download made today can differ from the raw files behind the committed results, because ENTSO-E can add a value later. Step 10 then ends with an error (see "Build the data" and DECISIONS entry 34).
 - The EDA commands, the feature command, the firmness command, the quantile forecasts, the comparison figures and the architecture diagram are not on this path. Each has its section below.
+- On 2026-11-30 a fresh clone of commit `372653a`, made from the local repo folder with the raw files and the forecast files copied in, ran steps 2 to 4, 10, 11, 16 and 17 as written and each passed, while steps 1, 5 to 9 and 12 to 15 were not run from it: no clone from GitHub, no download and no model run other than the naive one.
 
 ## Demo video
 
