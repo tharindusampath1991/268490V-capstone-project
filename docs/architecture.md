@@ -74,7 +74,7 @@ A folder under `data/` is not in git. `NODES` names it by its key under `paths` 
 | Leakage rule and models | module | `src/epf/evaluation/cutoff.py`, `src/epf/models/naive.py`, `src/epf/models/stats.py`, `src/epf/models/lgbm.py`, `src/epf/models/chronos2.py`, `src/epf/models/timesfm25.py`, `src/epf/models/zero_shot.py`, `src/epf/features/builder.py` |
 | 3. Backtest | command | `src/epf/evaluation/backtest.py`, `src/epf/evaluation/quantiles.py` |
 | Forecasts and results | data | The folder of the config key `forecasts`, `data/forecasts`, and `reports/results/backtest_core.csv`, `reports/results/daily_core.csv`, `reports/results/quantile_core.csv` |
-| 4. Compare | command | `src/epf/evaluation/tables.py`, `src/epf/evaluation/comparison.py`, `src/epf/evaluation/comparison_figures.py`, `src/epf/evaluation/firmness.py`, `src/epf/evaluation/significance.py`, `src/epf/evaluation/slices.py` |
+| 4. Compare | command | `src/epf/evaluation/tables.py`, `src/epf/evaluation/comparison.py`, `src/epf/evaluation/comparison_figures.py`, `src/epf/evaluation/firmness.py`, `src/epf/evaluation/significance.py`, `src/epf/evaluation/slices.py`, `src/epf/evaluation/diagnostic_figures.py` |
 | Comparison files | data | `reports/results/comparison_core.md`, and `results_relative_mae.png` and `results_forecast_week.png` in `reports/figures` |
 | Explore (EDA) | command | `src/epf/eda/price_figures.py`, `src/epf/eda/driver_figures.py`, `src/epf/features/build.py` |
 | EDA files | data | The `eda1_*.png` and `eda2_*.png` files in `reports/figures`, and the folder of the config key `features`, `data/features` |
@@ -120,7 +120,7 @@ The picture shows the main path of the data. It leaves these out:
 - The two EDA commands and `evaluation/backtest.py` also import the table names from `data/validate.py`. The backtest imports the path of a table from it too.
 - `data/clean.py` also imports two names from `data/download_weather.py`: the name of the weather dataset and the name of its run column.
 - `scripts/check_coverage.py` downloads with the fetch functions of `data/download_prices.py` and `data/download_forecasts.py`. It reaches them through the helper module `data/coverage_gate.py`.
-- The helper modules are not boxes: `config.py` and `seed.py`, in `data/` the modules `market_time.py`, `resolution.py`, `splits.py`, `entsoe_api.py`, `entsoe_cache.py`, `coverage_gate.py` and `download_energy_charts.py`, in `eda/` the modules `price_stats.py`, `price_plots.py`, `driver_stats.py`, `spread_stats.py` and `driver_plots.py`, then `features/holiday_calendar.py`, and in `evaluation/` the modules `metrics.py`, `results.py` and `comparison_plots.py`.
+- The helper modules are not boxes: `config.py` and `seed.py`, in `data/` the modules `market_time.py`, `resolution.py`, `splits.py`, `entsoe_api.py`, `entsoe_cache.py`, `coverage_gate.py` and `download_energy_charts.py`, in `eda/` the modules `price_stats.py`, `price_plots.py`, `driver_stats.py`, `spread_stats.py` and `driver_plots.py`, then `features/holiday_calendar.py`, and in `evaluation/` the modules `metrics.py`, `results.py`, `comparison_plots.py` and `diagnostic_plots.py`.
 - The dashboard is not built yet, so it has no box.
 
 ## Draw it again
