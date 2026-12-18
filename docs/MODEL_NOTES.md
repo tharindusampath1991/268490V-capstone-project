@@ -2860,3 +2860,618 @@ The commits behind this section, of 27 Nov 2026:
 |---|---|
 | `cad2ef7` | `--models` on the `tables` command, `src/epf/evaluation/comparison.py`, the notes in the config and `comparison_core.md` |
 | `973e36d` | `src/epf/evaluation/comparison_plots.py`, `comparison_figures.py` and the two figures |
+
+## Significance test and error slices
+
+Built on 18 Dec 2026 (DECISIONS entries 115 to 118, proposed). Two commands look again at the five models of "Model comparison": `naive`, `mstl_182`, `lgbm_load_826_slow`, `chronos2_84` and `timesfm25_84`. `python -m epf.evaluation.significance` runs a Diebold-Mariano test for every pair of models. `python -m epf.evaluation.slices` gives the error of every model on parts of the days. A third command, `python -m epf.evaluation.diagnostic_figures`, draws both as figures. No model was run for this section.
+
+Every table below is copied from one of four files under `reports/results/`: `significance_core_validation.md`, `significance_core_test.md`, `slices_core_validation.md` and `slices_core_test.md`. Each table names its file and heading.
+
+Each of the first two commands read the test days once, on 18 Dec 2026, after the owner's go (DECISIONS entry 114). The test numbers are stated here as they are, and they must not steer any later choice. SE_1 and SE_2 are near-duplicates (DECISIONS entry 48).
+
+### In short
+
+- `significance` reads `reports/results/daily_core.csv` and writes `significance_core_{split}.csv` and `.md`. `slices` reads the forecast files under `data/forecasts/` and the price column of the processed tables, and writes `slices_core_{split}.csv` and `.md`. Both run no model. A second run of each on the validation days wrote the same bytes.
+- In all four runs (validation and test days, experiments H and Q), each of the four models has a lower loss than `naive` with a p-value below 0.05 in all seven zones (section 2).
+- `lgbm_load_826_slow` is better than `chronos2_84` at 0.05 in 2 zones on validation H, 1 on validation Q, 3 on test H and 4 on test Q. `chronos2_84` is better than `lgbm_load_826_slow` in no zone of any run (section 2).
+- The lag-1 check: 18, 16, 23 and 26 of the 70 tests of each run lie outside the band (section 2).
+- The slices: ES has no spike hour on experiment H on either split. Five zones have no holiday on the validation days. The negative slice of SE_3 and SE_4 on the validation days of experiment H has 2 and 1 hours, and its values there are noise (section 3).
+- Run times: `significance` 1.8 and 2.0 seconds, `slices` 2.3 and 2.5 seconds, `diagnostic_figures` 3.0 and 3.4 seconds, on the validation and the test days (section 6).
+
+### 1. How it is measured
+
+**The models.** The names under `backtest.test_models` in the config. Every two of them form a pair, in the order of the config: 10 pairs.
+
+**The Diebold-Mariano test.** In the sentences of the "## Method" part of both significance files:
+
+- The test compares two models on the loss of each delivery day. The loss of a day is the sum of the absolute errors of its market time units, in EUR/MWh.
+- d is the loss of the first model of a pair minus the loss of the second, per day. The statistic is the mean of d divided by the square root of its sample variance over the number of days. The variance has n-1 in its divisor and no autocovariance term.
+- The p-value is two-sided and comes from the normal distribution. The null hypothesis is that both models have the same expected loss.
+- A positive statistic means that the first model has the higher loss, so the second model is better. A negative statistic means that the first model is better.
+
+The loss of a day is the daily MAE of `daily_core.csv` times the market time units of the day. The p-value comes from `math.erfc` (DECISIONS entry 114). The test runs per experiment, zone and pair: 70 tests per experiment, 140 per file. The source of this daily-sum form of the test is not verified yet, so no paper is cited.
+
+**The count table.** A zone counts as "First better" when its p-value is below 0.05 and its statistic is negative, and as "Second better" when the statistic is positive. The rest are "Not significant" (`count_table` in `src/epf/evaluation/significance.py`). The counts do not use the lag-1 check.
+
+**The lag-1 check.** Each file shows the lag-1 autocorrelation of d for every test. A value outside plus or minus 1.96 divided by the square root of the days does not fit the assumption that the days are unrelated. The line under each lag-1 table counts the tests outside this band.
+
+**The small p-values.** A p-value below 0.0001 is written as `<0.0001` in the Markdown tables and in the heat map. The CSV file keeps the full number.
+
+**The error slices.** In the sentences of the "## Rules" part of both slices files:
+
+- all: every market time unit of the split.
+- spike: the actual price is above the mean plus 3 standard deviations of the prices of the 28 days before it, in the table of the experiment (docs/DECISIONS.md, entry 38).
+- negative: the actual price is below zero. A price of zero is not negative.
+- weekend: the unit starts on a Saturday or Sunday in market time.
+- holiday: the unit starts on a holiday of the country of the zone, on any weekday.
+- hour: the hour of the day in market time in which the unit starts.
+
+A unit can be in more than one slice. The relative MAE is the MAE of a model divided by the MAE of naive on the same units, and lower is better. An empty cell means that the slice has no unit in that zone, or that the MAE of naive is zero there. A mean is empty when one zone has an empty cell. The owner chose the empty mean over a mean of the zones that have a value.
+
+The 28 days of the spike rule are 672 hours on experiment H and 2688 quarter-hours on experiment Q. The hour runs from 0 to 23 in market time, on experiment Q too. The CSV files hold the units, the MAE in EUR/MWh and the relative MAE of every slice, zone and model.
+
+**The files.** One CSV file and one Markdown file per split and command. They hold no time stamp. One test rebuilds both significance files of a split from `daily_core.csv` and compares them with the committed files: `test_the_committed_files_equal_what_the_command_builds` in `tests/test_significance.py`. It has two cases, one per split. It compares the Markdown text exactly and the CSV as numbers within the default tolerance of pandas. The slices files have no such test, because their inputs lie under `data/`, which git ignores. SHA-256 of the files, first 12 characters:
+
+| File | CSV | Markdown |
+|---|---|---|
+| `significance_core_validation` | `054bf7e2bb10` | `e9a8c48e84d2` |
+| `significance_core_test` | `987e9f08302b` | `179679da8d6e` |
+| `slices_core_validation` | `fecf31c9b121` | `95e5cb9d241a` |
+| `slices_core_test` | `335964921e35` | `2993a1b2b64e` |
+
+### 2. The Diebold-Mariano test
+
+The p-value, the statistic and the lag-1 tables of each run stand in the two significance files. The p-value tables are also copied into `reports/m3/report_record.md`, part 6.1. Here are the four count tables.
+
+Validation days, experiment H. Source: `significance_core_validation.md`, "## Experiment H, 60 days", "### Zones with a p-value below 0.05".
+
+| Pair | First better | Second better | Not significant |
+|---|---|---|---|
+| naive vs mstl_182 | 0 | 7 | 0 |
+| naive vs lgbm_load_826_slow | 0 | 7 | 0 |
+| naive vs chronos2_84 | 0 | 7 | 0 |
+| naive vs timesfm25_84 | 0 | 7 | 0 |
+| mstl_182 vs lgbm_load_826_slow | 0 | 7 | 0 |
+| mstl_182 vs chronos2_84 | 0 | 7 | 0 |
+| mstl_182 vs timesfm25_84 | 0 | 1 | 6 |
+| lgbm_load_826_slow vs chronos2_84 | 2 | 0 | 5 |
+| lgbm_load_826_slow vs timesfm25_84 | 6 | 0 | 1 |
+| chronos2_84 vs timesfm25_84 | 4 | 0 | 3 |
+
+Validation days, experiment Q. Source: `significance_core_validation.md`, "## Experiment Q, 60 days", "### Zones with a p-value below 0.05".
+
+| Pair | First better | Second better | Not significant |
+|---|---|---|---|
+| naive vs mstl_182 | 0 | 7 | 0 |
+| naive vs lgbm_load_826_slow | 0 | 7 | 0 |
+| naive vs chronos2_84 | 0 | 7 | 0 |
+| naive vs timesfm25_84 | 0 | 7 | 0 |
+| mstl_182 vs lgbm_load_826_slow | 0 | 5 | 2 |
+| mstl_182 vs chronos2_84 | 0 | 4 | 3 |
+| mstl_182 vs timesfm25_84 | 0 | 1 | 6 |
+| lgbm_load_826_slow vs chronos2_84 | 1 | 0 | 6 |
+| lgbm_load_826_slow vs timesfm25_84 | 4 | 0 | 3 |
+| chronos2_84 vs timesfm25_84 | 4 | 0 | 3 |
+
+Test days, experiment H. Source: `significance_core_test.md`, "## Experiment H, 90 days", "### Zones with a p-value below 0.05".
+
+| Pair | First better | Second better | Not significant |
+|---|---|---|---|
+| naive vs mstl_182 | 0 | 7 | 0 |
+| naive vs lgbm_load_826_slow | 0 | 7 | 0 |
+| naive vs chronos2_84 | 0 | 7 | 0 |
+| naive vs timesfm25_84 | 0 | 7 | 0 |
+| mstl_182 vs lgbm_load_826_slow | 0 | 4 | 3 |
+| mstl_182 vs chronos2_84 | 0 | 5 | 2 |
+| mstl_182 vs timesfm25_84 | 0 | 2 | 5 |
+| lgbm_load_826_slow vs chronos2_84 | 3 | 0 | 4 |
+| lgbm_load_826_slow vs timesfm25_84 | 5 | 0 | 2 |
+| chronos2_84 vs timesfm25_84 | 3 | 0 | 4 |
+
+Test days, experiment Q. Source: `significance_core_test.md`, "## Experiment Q, 90 days", "### Zones with a p-value below 0.05".
+
+| Pair | First better | Second better | Not significant |
+|---|---|---|---|
+| naive vs mstl_182 | 0 | 7 | 0 |
+| naive vs lgbm_load_826_slow | 0 | 7 | 0 |
+| naive vs chronos2_84 | 0 | 7 | 0 |
+| naive vs timesfm25_84 | 0 | 7 | 0 |
+| mstl_182 vs lgbm_load_826_slow | 0 | 4 | 3 |
+| mstl_182 vs chronos2_84 | 0 | 0 | 7 |
+| mstl_182 vs timesfm25_84 | 0 | 1 | 6 |
+| lgbm_load_826_slow vs chronos2_84 | 4 | 0 | 3 |
+| lgbm_load_826_slow vs timesfm25_84 | 5 | 0 | 2 |
+| chronos2_84 vs timesfm25_84 | 2 | 0 | 5 |
+
+The share of tests outside the band of the lag-1 check, from the line under each "### Lag-1 autocorrelation of d" table. The last column is a count made from the same lag-1 table: the tests outside the band that belong to the four pairs with `naive`, which are 28 of the 70 tests.
+
+| Run | Band | Tests outside the band | Of these, in pairs with naive |
+|---|---|---|---|
+| Validation days, experiment H | 0.253 | 18 of 70 | 15 |
+| Validation days, experiment Q | 0.253 | 16 of 70 | 11 |
+| Test days, experiment H | 0.207 | 23 of 70 | 19 |
+| Test days, experiment Q | 0.207 | 26 of 70 | 19 |
+
+What the tables show:
+
+- Each of the four models has a lower loss than `naive` at 0.05 in all seven zones of all four runs. The p-values of these pairs can be too small, and most tests outside the band of the lag-1 check are in these pairs.
+- For every pair and run, the significant zones all favour the same model. No row has a zone in both "First better" and "Second better".
+- Apart from `naive`, `mstl_182` is better than no other model in any zone at 0.05.
+- `lgbm_load_826_slow` against `chronos2_84`: `lgbm_load_826_slow` is better in DE_LU and SE_2 on validation H, in DE_LU on validation Q, in DE_LU, SE_1 and SE_2 on test H, and in DE_LU, ES, SE_1 and SE_2 on test Q (the p-value tables of the files). In the other zones the gap is not significant.
+- `lgbm_load_826_slow` is better than `timesfm25_84` in 6, 4, 5 and 5 zones, and `chronos2_84` is better than `timesfm25_84` in 4, 4, 3 and 2 zones. `timesfm25_84` is better than neither in any zone.
+- `timesfm25_84` is better than `mstl_182` in 1, 1, 2 and 1 zones: SE_4, SE_4, SE_1 and SE_2, and SE_1 (the p-value tables of the files). On test Q, `chronos2_84` against `mstl_182` has no zone below 0.05.
+
+### 3. The error slices
+
+The tables of experiments H and Q follow in full for both splits, each copied from the file and heading that it names.
+
+#### Validation days, experiment H
+
+Market time units per slice. Source: `slices_core_validation.md`, "## Experiment H", "### Market time units per slice".
+
+| Slice | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 |
+|---|---|---|---|---|---|---|---|
+| all | 1440 | 1440 | 1440 | 1440 | 1440 | 1440 | 1440 |
+| spike | 14 | 12 | 0 | 64 | 75 | 18 | 8 |
+| negative | 108 | 96 | 69 | 22 | 19 | 2 | 1 |
+| weekend | 384 | 384 | 384 | 384 | 384 | 384 | 384 |
+| holiday | 0 | 48 | 24 | 0 | 0 | 0 | 0 |
+
+Relative MAE, all. Source: `slices_core_validation.md`, "## Experiment H", "### Relative MAE, all".
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| lgbm_load_826_slow | 0.4909 | 0.5548 | 0.5707 | 0.6235 | 0.5122 | 0.4890 | 0.4797 | 0.5316 |
+| chronos2_84 | 0.5874 | 0.5071 | 0.5463 | 0.6217 | 0.5893 | 0.5335 | 0.5006 | 0.5551 |
+| timesfm25_84 | 0.6398 | 0.6308 | 0.6763 | 0.6796 | 0.6525 | 0.5787 | 0.5508 | 0.6298 |
+| mstl_182 | 0.7106 | 0.6521 | 0.7165 | 0.7317 | 0.6666 | 0.6596 | 0.6837 | 0.6887 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+Relative MAE, spike. Source: `slices_core_validation.md`, "## Experiment H", "### Relative MAE, spike".
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| chronos2_84 | 0.7757 | 0.7564 |  | 0.6198 | 0.5696 | 0.5086 | 0.9288 |  |
+| lgbm_load_826_slow | 0.5842 | 0.7550 |  | 0.5817 | 0.5141 | 0.4227 | 0.8820 |  |
+| mstl_182 | 0.8006 | 0.7664 |  | 0.6404 | 0.5730 | 0.3611 | 0.9170 |  |
+| naive | 1.0000 | 1.0000 |  | 1.0000 | 1.0000 | 1.0000 | 1.0000 |  |
+| timesfm25_84 | 1.0278 | 0.8638 |  | 0.8347 | 0.8134 | 0.6715 | 0.9889 |  |
+
+Relative MAE, negative. Source: `slices_core_validation.md`, "## Experiment H", "### Relative MAE, negative".
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+| lgbm_load_826_slow | 0.6740 | 0.8215 | 1.5002 | 3.4077 | 0.5676 | 1.2644 | 5.7963 | 2.0045 |
+| chronos2_84 | 0.9472 | 0.4748 | 0.7149 | 3.0347 | 0.3752 | 4.7725 | 6.9182 | 2.4625 |
+| timesfm25_84 | 1.0589 | 1.0556 | 3.2756 | 3.0527 | 0.5163 | 13.1007 | 25.4880 | 6.7925 |
+| mstl_182 | 1.0855 | 0.9894 | 5.9570 | 4.3423 | 1.4789 | 92.4282 | 143.6400 | 35.7030 |
+
+Relative MAE, weekend. Source: `slices_core_validation.md`, "## Experiment H", "### Relative MAE, weekend".
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| chronos2_84 | 0.6731 | 0.6271 | 0.5473 | 0.4163 | 0.3936 | 0.6380 | 0.6339 | 0.5613 |
+| lgbm_load_826_slow | 0.6694 | 0.7308 | 0.6628 | 0.5030 | 0.3733 | 0.5788 | 0.6610 | 0.5970 |
+| timesfm25_84 | 0.7611 | 0.8459 | 0.8594 | 0.4466 | 0.4196 | 0.7198 | 0.7605 | 0.6875 |
+| mstl_182 | 0.9042 | 0.8236 | 1.0003 | 0.5799 | 0.4979 | 1.0820 | 1.1949 | 0.8690 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+Relative MAE, holiday. Source: `slices_core_validation.md`, "## Experiment H", "### Relative MAE, holiday".
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| chronos2_84 |  | 0.3201 | 0.8438 |  |  |  |  |  |
+| lgbm_load_826_slow |  | 0.3776 | 1.2228 |  |  |  |  |  |
+| mstl_182 |  | 0.3893 | 1.0362 |  |  |  |  |  |
+| naive |  | 1.0000 | 1.0000 |  |  |  |  |  |
+| timesfm25_84 |  | 0.3235 | 1.0090 |  |  |  |  |  |
+
+Relative MAE by hour of the day, mean over the zones. Source: `slices_core_validation.md`, "## Experiment H", "### Relative MAE by hour of the day, mean over the zones".
+
+| Hour | naive | mstl_182 | lgbm_load_826_slow | chronos2_84 | timesfm25_84 |
+|---|---|---|---|---|---|
+| 0 | 1.0000 | 0.4327 | 0.5150 | 0.3523 | 0.3488 |
+| 1 | 1.0000 | 0.4939 | 0.5220 | 0.3841 | 0.3798 |
+| 2 | 1.0000 | 0.5307 | 0.5103 | 0.3979 | 0.4074 |
+| 3 | 1.0000 | 0.5457 | 0.4925 | 0.4152 | 0.4323 |
+| 4 | 1.0000 | 0.5625 | 0.4847 | 0.4363 | 0.4630 |
+| 5 | 1.0000 | 0.5663 | 0.4923 | 0.4664 | 0.4889 |
+| 6 | 1.0000 | 0.5614 | 0.5329 | 0.4983 | 0.5188 |
+| 7 | 1.0000 | 0.6097 | 0.5202 | 0.5143 | 0.5564 |
+| 8 | 1.0000 | 0.6252 | 0.5096 | 0.5182 | 0.6013 |
+| 9 | 1.0000 | 0.6706 | 0.5179 | 0.5286 | 0.6439 |
+| 10 | 1.0000 | 0.7670 | 0.5549 | 0.5627 | 0.7173 |
+| 11 | 1.0000 | 0.8101 | 0.5555 | 0.5838 | 0.7259 |
+| 12 | 1.0000 | 0.8833 | 0.5873 | 0.5924 | 0.7284 |
+| 13 | 1.0000 | 0.9127 | 0.5888 | 0.5910 | 0.7350 |
+| 14 | 1.0000 | 0.8891 | 0.5661 | 0.5803 | 0.7325 |
+| 15 | 1.0000 | 0.8246 | 0.5517 | 0.5787 | 0.7287 |
+| 16 | 1.0000 | 0.7661 | 0.5453 | 0.5939 | 0.7152 |
+| 17 | 1.0000 | 0.7292 | 0.5203 | 0.6282 | 0.7222 |
+| 18 | 1.0000 | 0.6940 | 0.5066 | 0.6146 | 0.6983 |
+| 19 | 1.0000 | 0.7271 | 0.5182 | 0.6302 | 0.6836 |
+| 20 | 1.0000 | 0.7342 | 0.5339 | 0.6302 | 0.6733 |
+| 21 | 1.0000 | 0.7397 | 0.5674 | 0.6605 | 0.6872 |
+| 22 | 1.0000 | 0.7526 | 0.5910 | 0.6841 | 0.7080 |
+| 23 | 1.0000 | 0.7776 | 0.6378 | 0.6818 | 0.7236 |
+
+#### Test days, experiment H
+
+Market time units per slice. Source: `slices_core_test.md`, "## Experiment H", "### Market time units per slice".
+
+| Slice | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 |
+|---|---|---|---|---|---|---|---|
+| all | 2161 | 2161 | 2161 | 2161 | 2161 | 2161 | 2161 |
+| spike | 17 | 3 | 0 | 52 | 48 | 36 | 22 |
+| negative | 71 | 65 | 71 | 24 | 31 | 26 | 7 |
+| weekend | 625 | 625 | 625 | 625 | 625 | 625 | 625 |
+| holiday | 24 | 48 | 24 | 24 | 24 | 24 | 24 |
+
+Relative MAE, all. Source: `slices_core_test.md`, "## Experiment H", "### Relative MAE, all".
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| lgbm_load_826_slow | 0.4048 | 0.4854 | 0.5155 | 0.4752 | 0.4296 | 0.5061 | 0.4846 | 0.4716 |
+| chronos2_84 | 0.4568 | 0.4773 | 0.5446 | 0.5426 | 0.5496 | 0.5242 | 0.4608 | 0.5080 |
+| timesfm25_84 | 0.4807 | 0.5127 | 0.6070 | 0.5548 | 0.5563 | 0.5679 | 0.4936 | 0.5390 |
+| mstl_182 | 0.4831 | 0.5151 | 0.6137 | 0.6439 | 0.6486 | 0.5499 | 0.5116 | 0.5666 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+Relative MAE, spike. Source: `slices_core_test.md`, "## Experiment H", "### Relative MAE, spike".
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| chronos2_84 | 0.8749 | 0.9196 |  | 0.8072 | 0.8080 | 0.6655 | 0.8514 |  |
+| lgbm_load_826_slow | 0.3793 | 0.9577 |  | 0.6293 | 0.6669 | 0.7782 | 0.9836 |  |
+| mstl_182 | 0.8189 | 0.8200 |  | 0.6717 | 0.7105 | 0.6165 | 0.7750 |  |
+| naive | 1.0000 | 1.0000 |  | 1.0000 | 1.0000 | 1.0000 | 1.0000 |  |
+| timesfm25_84 | 0.9099 | 0.9794 |  | 0.7934 | 0.8159 | 0.8731 | 0.9568 |  |
+
+Relative MAE, negative. Source: `slices_core_test.md`, "## Experiment H", "### Relative MAE, negative".
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| chronos2_84 | 0.3791 | 0.4289 | 1.0599 | 0.4228 | 0.1853 | 0.3996 | 0.1678 | 0.4348 |
+| lgbm_load_826_slow | 0.4959 | 0.8331 | 1.4339 | 0.4910 | 0.2359 | 0.2030 | 0.0681 | 0.5373 |
+| timesfm25_84 | 0.7445 | 1.1417 | 3.4928 | 0.4384 | 0.2759 | 0.4178 | 0.1509 | 0.9517 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+| mstl_182 | 0.9840 | 1.3798 | 4.0743 | 0.7068 | 0.2068 | 0.4245 | 0.2946 | 1.1530 |
+
+Relative MAE, weekend. Source: `slices_core_test.md`, "## Experiment H", "### Relative MAE, weekend".
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| lgbm_load_826_slow | 0.2862 | 0.4191 | 0.4585 | 0.5107 | 0.4754 | 0.5071 | 0.3817 | 0.4341 |
+| chronos2_84 | 0.3386 | 0.3824 | 0.5076 | 0.4984 | 0.5212 | 0.5051 | 0.4346 | 0.4554 |
+| timesfm25_84 | 0.3970 | 0.4550 | 0.6325 | 0.4884 | 0.5234 | 0.5524 | 0.4228 | 0.4959 |
+| mstl_182 | 0.3626 | 0.4417 | 0.6116 | 0.8322 | 0.8097 | 0.5151 | 0.4521 | 0.5750 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+Relative MAE, holiday. Source: `slices_core_test.md`, "## Experiment H", "### Relative MAE, holiday".
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| lgbm_load_826_slow | 0.7113 | 0.2687 | 0.5370 | 0.6334 | 1.3054 | 0.4920 | 0.0423 | 0.5700 |
+| timesfm25_84 | 0.8556 | 0.1736 | 0.4816 | 1.2974 | 1.1599 | 0.1575 | 0.1972 | 0.6176 |
+| chronos2_84 | 1.7102 | 0.1584 | 0.4773 | 0.7578 | 0.9832 | 0.2611 | 0.2666 | 0.6592 |
+| mstl_182 | 0.6358 | 0.2397 | 0.7125 | 2.1701 | 2.1799 | 0.1193 | 0.1721 | 0.8899 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+Relative MAE by hour of the day, mean over the zones. Source: `slices_core_test.md`, "## Experiment H", "### Relative MAE by hour of the day, mean over the zones".
+
+| Hour | naive | mstl_182 | lgbm_load_826_slow | chronos2_84 | timesfm25_84 |
+|---|---|---|---|---|---|
+| 0 | 1.0000 | 0.3135 | 0.3789 | 0.2702 | 0.2653 |
+| 1 | 1.0000 | 0.3347 | 0.3773 | 0.2860 | 0.2873 |
+| 2 | 1.0000 | 0.3591 | 0.3905 | 0.3076 | 0.3174 |
+| 3 | 1.0000 | 0.3956 | 0.3994 | 0.3368 | 0.3460 |
+| 4 | 1.0000 | 0.4171 | 0.4064 | 0.3567 | 0.3691 |
+| 5 | 1.0000 | 0.4491 | 0.4176 | 0.3813 | 0.4073 |
+| 6 | 1.0000 | 0.4788 | 0.4411 | 0.4203 | 0.4766 |
+| 7 | 1.0000 | 0.5160 | 0.4751 | 0.4741 | 0.5448 |
+| 8 | 1.0000 | 0.5522 | 0.5095 | 0.5040 | 0.5799 |
+| 9 | 1.0000 | 0.5603 | 0.4740 | 0.5011 | 0.5619 |
+| 10 | 1.0000 | 0.5734 | 0.4657 | 0.5168 | 0.5585 |
+| 11 | 1.0000 | 0.5876 | 0.4663 | 0.5241 | 0.5650 |
+| 12 | 1.0000 | 0.6064 | 0.4680 | 0.5309 | 0.5662 |
+| 13 | 1.0000 | 0.6228 | 0.4674 | 0.5445 | 0.5818 |
+| 14 | 1.0000 | 0.6178 | 0.4562 | 0.5409 | 0.5764 |
+| 15 | 1.0000 | 0.6090 | 0.4519 | 0.5487 | 0.5824 |
+| 16 | 1.0000 | 0.6148 | 0.4679 | 0.5591 | 0.5957 |
+| 17 | 1.0000 | 0.6180 | 0.4949 | 0.5706 | 0.5921 |
+| 18 | 1.0000 | 0.6401 | 0.5199 | 0.5986 | 0.6152 |
+| 19 | 1.0000 | 0.6630 | 0.5483 | 0.6218 | 0.6403 |
+| 20 | 1.0000 | 0.6737 | 0.5447 | 0.6269 | 0.6503 |
+| 21 | 1.0000 | 0.6916 | 0.5390 | 0.6329 | 0.6499 |
+| 22 | 1.0000 | 0.6985 | 0.5431 | 0.6365 | 0.6545 |
+| 23 | 1.0000 | 0.7386 | 0.5432 | 0.6514 | 0.6811 |
+
+#### Validation days, experiment Q
+
+Market time units per slice. Source: `slices_core_validation.md`, "## Experiment Q", "### Market time units per slice".
+
+| Slice | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 |
+|---|---|---|---|---|---|---|---|
+| all | 5760 | 5760 | 5760 | 5760 | 5760 | 5760 | 5760 |
+| spike | 55 | 47 | 3 | 264 | 305 | 73 | 25 |
+| negative | 431 | 357 | 259 | 85 | 79 | 6 | 2 |
+| weekend | 1536 | 1536 | 1536 | 1536 | 1536 | 1536 | 1536 |
+| holiday | 0 | 192 | 96 | 0 | 0 | 0 | 0 |
+
+Relative MAE, all. Source: `slices_core_validation.md`, "## Experiment Q", "### Relative MAE, all".
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| lgbm_load_826_slow | 0.5304 | 0.5784 | 0.6227 | 0.6911 | 0.6059 | 0.5040 | 0.5152 | 0.5782 |
+| chronos2_84 | 0.6147 | 0.5272 | 0.5860 | 0.6436 | 0.6478 | 0.5550 | 0.5115 | 0.5837 |
+| timesfm25_84 | 0.6820 | 0.6716 | 0.6992 | 0.6544 | 0.6268 | 0.6172 | 0.5568 | 0.6440 |
+| mstl_182 | 0.6611 | 0.6528 | 0.7160 | 0.7267 | 0.6682 | 0.6617 | 0.6955 | 0.6831 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+Relative MAE, spike. Source: `slices_core_validation.md`, "## Experiment Q", "### Relative MAE, spike".
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| mstl_182 | 0.8284 | 0.7439 | 0.9071 | 0.6238 | 0.5947 | 0.4224 | 0.9662 | 0.7266 |
+| lgbm_load_826_slow | 0.7818 | 0.8434 | 1.0492 | 0.6844 | 0.5960 | 0.4409 | 0.8943 | 0.7557 |
+| chronos2_84 | 0.8905 | 0.8072 | 0.9247 | 0.6042 | 0.6031 | 0.5549 | 1.0492 | 0.7763 |
+| timesfm25_84 | 1.1275 | 0.8006 | 1.0623 | 0.6846 | 0.6823 | 0.7167 | 1.1353 | 0.8870 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+Relative MAE, negative. Source: `slices_core_validation.md`, "## Experiment Q", "### Relative MAE, negative".
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+| chronos2_84 | 0.8159 | 0.2278 | 0.5317 | 2.2052 | 0.5600 | 2.9606 | 5.5160 | 1.8310 |
+| timesfm25_84 | 1.3345 | 1.1011 | 3.0798 | 2.3258 | 0.4903 | 4.5511 | 1.7184 | 2.0859 |
+| lgbm_load_826_slow | 0.7021 | 0.8100 | 2.2867 | 2.3995 | 0.9209 | 5.3741 | 6.9547 | 2.7783 |
+| mstl_182 | 1.0882 | 1.0049 | 6.4428 | 3.3145 | 1.3697 | 76.5788 | 175.4980 | 37.8995 |
+
+Relative MAE, weekend. Source: `slices_core_validation.md`, "## Experiment Q", "### Relative MAE, weekend".
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| chronos2_84 | 0.7268 | 0.6213 | 0.6131 | 0.4758 | 0.4719 | 0.6446 | 0.6140 | 0.5954 |
+| lgbm_load_826_slow | 0.6473 | 0.7318 | 0.7448 | 0.6628 | 0.5535 | 0.5961 | 0.6379 | 0.6534 |
+| timesfm25_84 | 0.7976 | 0.8464 | 0.8653 | 0.5035 | 0.4571 | 0.7614 | 0.6405 | 0.6960 |
+| mstl_182 | 0.9026 | 0.8524 | 1.0336 | 0.6326 | 0.5611 | 1.0652 | 1.1655 | 0.8876 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+Relative MAE, holiday. Source: `slices_core_validation.md`, "## Experiment Q", "### Relative MAE, holiday".
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| chronos2_84 |  | 0.3785 | 1.0292 |  |  |  |  |  |
+| lgbm_load_826_slow |  | 0.3272 | 1.0367 |  |  |  |  |  |
+| mstl_182 |  | 0.3945 | 1.2509 |  |  |  |  |  |
+| naive |  | 1.0000 | 1.0000 |  |  |  |  |  |
+| timesfm25_84 |  | 0.3391 | 1.2945 |  |  |  |  |  |
+
+Relative MAE by hour of the day, mean over the zones. Source: `slices_core_validation.md`, "## Experiment Q", "### Relative MAE by hour of the day, mean over the zones".
+
+| Hour | naive | mstl_182 | lgbm_load_826_slow | chronos2_84 | timesfm25_84 |
+|---|---|---|---|---|---|
+| 0 | 1.0000 | 0.4376 | 0.5405 | 0.3758 | 0.3979 |
+| 1 | 1.0000 | 0.4595 | 0.5226 | 0.3783 | 0.3885 |
+| 2 | 1.0000 | 0.4899 | 0.5058 | 0.3929 | 0.3953 |
+| 3 | 1.0000 | 0.4963 | 0.4815 | 0.3970 | 0.4223 |
+| 4 | 1.0000 | 0.5151 | 0.4979 | 0.4158 | 0.4492 |
+| 5 | 1.0000 | 0.5388 | 0.5343 | 0.4593 | 0.5065 |
+| 6 | 1.0000 | 0.5522 | 0.5875 | 0.5047 | 0.5900 |
+| 7 | 1.0000 | 0.5962 | 0.5857 | 0.5415 | 0.6334 |
+| 8 | 1.0000 | 0.6234 | 0.5786 | 0.5571 | 0.6670 |
+| 9 | 1.0000 | 0.6813 | 0.5640 | 0.5752 | 0.6755 |
+| 10 | 1.0000 | 0.7630 | 0.6037 | 0.6117 | 0.7146 |
+| 11 | 1.0000 | 0.8004 | 0.6139 | 0.6347 | 0.7234 |
+| 12 | 1.0000 | 0.8599 | 0.6348 | 0.6456 | 0.7262 |
+| 13 | 1.0000 | 0.8873 | 0.6429 | 0.6368 | 0.7096 |
+| 14 | 1.0000 | 0.8600 | 0.6214 | 0.6322 | 0.7012 |
+| 15 | 1.0000 | 0.8146 | 0.6233 | 0.6297 | 0.6911 |
+| 16 | 1.0000 | 0.7696 | 0.6127 | 0.6420 | 0.6955 |
+| 17 | 1.0000 | 0.7411 | 0.5923 | 0.6565 | 0.7214 |
+| 18 | 1.0000 | 0.7017 | 0.5651 | 0.6388 | 0.7183 |
+| 19 | 1.0000 | 0.7295 | 0.5652 | 0.6549 | 0.7095 |
+| 20 | 1.0000 | 0.7393 | 0.5824 | 0.6719 | 0.7089 |
+| 21 | 1.0000 | 0.7417 | 0.6040 | 0.6926 | 0.7266 |
+| 22 | 1.0000 | 0.7570 | 0.6278 | 0.7026 | 0.7426 |
+| 23 | 1.0000 | 0.7664 | 0.6780 | 0.7105 | 0.7576 |
+
+#### Test days, experiment Q
+
+Market time units per slice. Source: `slices_core_test.md`, "## Experiment Q", "### Market time units per slice".
+
+| Slice | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 |
+|---|---|---|---|---|---|---|---|
+| all | 8644 | 8644 | 8644 | 8644 | 8644 | 8644 | 8644 |
+| spike | 68 | 13 | 0 | 201 | 196 | 143 | 96 |
+| negative | 261 | 229 | 269 | 99 | 133 | 100 | 26 |
+| weekend | 2500 | 2500 | 2500 | 2500 | 2500 | 2500 | 2500 |
+| holiday | 96 | 192 | 96 | 96 | 96 | 96 | 96 |
+
+Relative MAE, all. Source: `slices_core_test.md`, "## Experiment Q", "### Relative MAE, all".
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| lgbm_load_826_slow | 0.4028 | 0.4789 | 0.5245 | 0.4936 | 0.4440 | 0.5030 | 0.5079 | 0.4792 |
+| chronos2_84 | 0.4718 | 0.4914 | 0.5889 | 0.5945 | 0.5946 | 0.5344 | 0.4920 | 0.5382 |
+| timesfm25_84 | 0.4915 | 0.5232 | 0.6433 | 0.5840 | 0.6008 | 0.5855 | 0.5236 | 0.5646 |
+| mstl_182 | 0.4901 | 0.5182 | 0.6181 | 0.6496 | 0.6466 | 0.5512 | 0.5101 | 0.5691 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+Relative MAE, spike. Source: `slices_core_test.md`, "## Experiment Q", "### Relative MAE, spike".
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| chronos2_84 | 0.8611 | 0.9653 |  | 0.8548 | 0.8471 | 0.6963 | 0.8389 |  |
+| lgbm_load_826_slow | 0.5978 | 0.9825 |  | 0.5797 | 0.6326 | 0.8127 | 0.9626 |  |
+| mstl_182 | 0.8270 | 0.8208 |  | 0.6823 | 0.7035 | 0.6221 | 0.7159 |  |
+| naive | 1.0000 | 1.0000 |  | 1.0000 | 1.0000 | 1.0000 | 1.0000 |  |
+| timesfm25_84 | 0.9365 | 0.9737 |  | 0.8453 | 0.8582 | 0.8185 | 0.8687 |  |
+
+Relative MAE, negative. Source: `slices_core_test.md`, "## Experiment Q", "### Relative MAE, negative".
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| chronos2_84 | 0.3209 | 0.2820 | 1.8377 | 0.4015 | 0.1694 | 0.2989 | 0.1570 | 0.4953 |
+| lgbm_load_826_slow | 0.5730 | 0.8728 | 2.1239 | 0.4709 | 0.2838 | 0.2556 | 0.0640 | 0.6634 |
+| timesfm25_84 | 0.5725 | 0.7020 | 2.6183 | 0.4838 | 0.3036 | 0.5052 | 0.1799 | 0.7665 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+| mstl_182 | 1.0965 | 1.7086 | 4.8007 | 0.6347 | 0.2598 | 0.4659 | 0.2641 | 1.3186 |
+
+Relative MAE, weekend. Source: `slices_core_test.md`, "## Experiment Q", "### Relative MAE, weekend".
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| lgbm_load_826_slow | 0.2937 | 0.3949 | 0.5190 | 0.5734 | 0.5730 | 0.4890 | 0.3759 | 0.4598 |
+| chronos2_84 | 0.3186 | 0.3787 | 0.5173 | 0.5297 | 0.5225 | 0.5199 | 0.4347 | 0.4602 |
+| timesfm25_84 | 0.3776 | 0.4299 | 0.6019 | 0.5716 | 0.5846 | 0.6034 | 0.4783 | 0.5210 |
+| mstl_182 | 0.3665 | 0.4479 | 0.6185 | 0.8093 | 0.7950 | 0.5292 | 0.4571 | 0.5748 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+Relative MAE, holiday. Source: `slices_core_test.md`, "## Experiment Q", "### Relative MAE, holiday".
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| chronos2_84 | 0.7945 | 0.1997 | 0.3069 | 0.7016 | 0.6725 | 0.1935 | 0.1246 | 0.4276 |
+| timesfm25_84 | 0.8632 | 0.2106 | 0.4149 | 0.6470 | 0.6299 | 0.1573 | 0.1179 | 0.4344 |
+| lgbm_load_826_slow | 0.7608 | 0.2390 | 0.5091 | 1.1285 | 1.4557 | 0.4149 | 0.1143 | 0.6603 |
+| mstl_182 | 0.5746 | 0.2636 | 0.7123 | 1.5014 | 1.5128 | 0.1542 | 0.1876 | 0.7009 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+Relative MAE by hour of the day, mean over the zones. Source: `slices_core_test.md`, "## Experiment Q", "### Relative MAE by hour of the day, mean over the zones".
+
+| Hour | naive | mstl_182 | lgbm_load_826_slow | chronos2_84 | timesfm25_84 |
+|---|---|---|---|---|---|
+| 0 | 1.0000 | 0.3277 | 0.3879 | 0.2817 | 0.2959 |
+| 1 | 1.0000 | 0.3366 | 0.3735 | 0.2803 | 0.2866 |
+| 2 | 1.0000 | 0.3540 | 0.3763 | 0.2929 | 0.3023 |
+| 3 | 1.0000 | 0.3843 | 0.3909 | 0.3149 | 0.3326 |
+| 4 | 1.0000 | 0.4104 | 0.3955 | 0.3356 | 0.3656 |
+| 5 | 1.0000 | 0.4524 | 0.4202 | 0.3764 | 0.4154 |
+| 6 | 1.0000 | 0.4934 | 0.4610 | 0.4456 | 0.4898 |
+| 7 | 1.0000 | 0.5212 | 0.4941 | 0.5172 | 0.5584 |
+| 8 | 1.0000 | 0.5531 | 0.5208 | 0.5573 | 0.6063 |
+| 9 | 1.0000 | 0.5725 | 0.5036 | 0.5573 | 0.5918 |
+| 10 | 1.0000 | 0.5786 | 0.4861 | 0.5603 | 0.5899 |
+| 11 | 1.0000 | 0.5914 | 0.4826 | 0.5631 | 0.5967 |
+| 12 | 1.0000 | 0.6028 | 0.4794 | 0.5661 | 0.5891 |
+| 13 | 1.0000 | 0.6196 | 0.4865 | 0.5756 | 0.5994 |
+| 14 | 1.0000 | 0.6168 | 0.4772 | 0.5819 | 0.6023 |
+| 15 | 1.0000 | 0.6103 | 0.4660 | 0.5898 | 0.6087 |
+| 16 | 1.0000 | 0.6206 | 0.4784 | 0.5943 | 0.6218 |
+| 17 | 1.0000 | 0.6252 | 0.5053 | 0.6036 | 0.6292 |
+| 18 | 1.0000 | 0.6471 | 0.5243 | 0.6369 | 0.6525 |
+| 19 | 1.0000 | 0.6649 | 0.5371 | 0.6672 | 0.6836 |
+| 20 | 1.0000 | 0.6797 | 0.5412 | 0.6785 | 0.7060 |
+| 21 | 1.0000 | 0.6909 | 0.5392 | 0.6756 | 0.7063 |
+| 22 | 1.0000 | 0.7011 | 0.5377 | 0.6763 | 0.7031 |
+| 23 | 1.0000 | 0.7325 | 0.5476 | 0.6858 | 0.7130 |
+
+#### What the tables show
+
+- The "all" tables hold the same values as the tables of "Model comparison", section 2, for experiment H.
+- Validation H, spike: ES has no spike hour, so the mean is empty. In the six other zones every value of the four models is below 1, except `timesfm25_84` in DE_LU, 1.0278.
+- Validation H, negative: the mean of each of the four models is above 1. In SE_1, SE_3 and SE_4 each of the four models is above 1. SE_3 has 2 negative hours and SE_4 has 1.
+- Validation H, weekend: `chronos2_84` has the lowest mean, 0.5613, before `lgbm_load_826_slow` with 0.5970. On all hours `lgbm_load_826_slow` has the lowest mean.
+- Validation H, holiday: only FR and ES have holiday hours, so the mean is empty. In FR each of the four models beside naive is below 1. In ES only `chronos2_84` is below 1.
+- Validation H, hour: the lowest value of an hour belongs to `timesfm25_84` in hours 0 and 1, to `chronos2_84` in hours 2 to 7, and to `lgbm_load_826_slow` in hours 8 to 23. Every value of the four models is below 1. The highest is 0.9127, `mstl_182` in hour 13.
+- Test H, spike: ES has no spike hour and FR has 3. In the six zones with spike hours every value of the four models is below 1.
+- Test H, negative: in ES all four models are above 1. In SE_1 to SE_4 all four models are below 1. `chronos2_84` has the lowest mean, 0.4348.
+- Test H, weekend: every value of the four models is below 1. The order of the means is the order of the "all" table.
+- Test H, holiday: six values are above 1: `chronos2_84` in DE_LU, `lgbm_load_826_slow` in SE_2, and `timesfm25_84` and `mstl_182` in SE_1 and SE_2.
+- Test H, hour: the lowest value of an hour belongs to `timesfm25_84` in hour 0, to `chronos2_84` in hours 1 to 8, and to `lgbm_load_826_slow` in hours 9 to 23.
+
+### 4. The figures
+
+`python -m epf.evaluation.diagnostic_figures --split S` reads `significance_core_{S}.csv` and `slices_core_{S}.csv` and nothing else. It runs no model. It wrote six files to `reports/figures/`:
+
+| File | What it shows |
+|---|---|
+| `results_significance_validation.png` | Heat map of the Diebold-Mariano test, validation days |
+| `results_significance_test.png` | The same, test days |
+| `results_slices_H_validation.png` | Bar chart of the five named slices, experiment H, validation days |
+| `results_slices_Q_validation.png` | The same, experiment Q, validation days |
+| `results_slices_H_test.png` | The same, experiment H, test days |
+| `results_slices_Q_test.png` | The same, experiment Q, test days |
+
+- The heat map has the pairs down and the zones across, one panel for experiment H and one for experiment Q. The colour is the statistic, from orange at -5 to blue at 5 (`STATISTIC_LIMIT = 5.0` in `src/epf/evaluation/diagnostic_plots.py`). A statistic beyond the limit has the colour of the limit. A cell with a p-value at or above 0.05 has no colour. The text of a cell is its p-value.
+- The bar chart has one panel per zone. It shows the relative MAE of every model on the slices all, spike, negative, weekend and holiday. The value axis is logarithmic and the same in every panel. Every bar starts at the line at 1. The lower end of the axis is the next 1, 2, 5 step below the lowest bar.
+- The owner asked for these two figures. The owner chose the logarithmic axis after the validation figures with a linear axis were unreadable: two cells of about 92 and 144 pressed every other bar flat. That was before any test-day file existed.
+- A second run of the command wrote the same bytes, on the validation days and on the test days.
+
+### 5. Checks
+
+Printed on 18 Dec 2026:
+
+- Significance, validation days: an independent script recomputed all 140 rows from `daily_core.csv` without the module. The largest relative difference was 0.00e+00 in statistic, p_value, lag1_autocorrelation, mae_a, mae_b and mean_difference.
+- Significance, test days: 140 rows, 90 days, no empty cell. The sign of every statistic agrees with mae_a minus mae_b. The largest difference of mae_a and mae_b to the newest rows of `backtest_core.csv` was 1.42e-14.
+- Slices, validation days: an independent script recomputed all 2030 rows from the validation forecast files without the module. The units were equal in every row, no cell was empty on one side only, and the largest relative difference was 0.00e+00. 55 relative MAE cells are empty: 11 empty zone-slices times 5 models (spike in ES on H, holiday in five zones on H and Q).
+- Slices, test days: 2030 rows. The units of `all` are 2161 on H and 8644 on Q, as `len(split_index(config, experiment, "test"))` gives. The 25-hour day 2026-10-25 lies inside. The largest difference of the MAE and the relative MAE of `all` to `backtest_core.csv` was 0.00e+00. The 24 hour slices add up to `all`. 10 rows have 0 units: spike in ES on H and Q, five models each.
+- The units per slice on the validation days are equal to a scratch count printed before the design was fixed.
+
+The test suite:
+
+- At the start of the day: `1152 passed`.
+- After the test-day runs of both commands and the six figures: `1298 passed in 85.52s (0:01:25)`. No test failed.
+- 146 tests are new since the start of the day: 39 in `tests/test_significance.py`, 45 in `tests/test_slices.py`, 40 in `tests/test_diagnostic_plots.py` and 22 in `tests/test_diagnostic_figures.py`. They were counted with `pytest --collect-only`.
+
+### 6. Run time
+
+| Command | Validation days | Test days |
+|---|---|---|
+| `python -m epf.evaluation.significance --split ...` | 1.8 s | 2.0 s |
+| `python -m epf.evaluation.slices --split ...` | 2.3 s | 2.5 s |
+| `python -m epf.evaluation.diagnostic_figures --split ...` | 3.0 s | 3.4 s |
+
+The `significance` and the `slices` command ran on the test days once and were not run there a second time.
+
+### 7. Limits
+
+The significance test, from the notes of both files:
+
+- No p-value is corrected for the number of tests. This file holds 140 tests.
+- The normal distribution gives p-values that are a little smaller than Student t with n-1 degrees of freedom.
+- The variance has no autocovariance term. The reference model naive uses the price of 7 days before, so the loss differences of a pair with naive can be related over several days, and its p-values can be too small.
+- Zones with nearly the same prices are not independent tests.
+- The experiments cover the same days, so their tests are not independent of each other.
+
+Further limits of the significance test:
+
+- 18 of 70, 16 of 70, 23 of 70 and 26 of 70 tests lie outside the band of the lag-1 check, on validation H, validation Q, test H and test Q.
+- 15, 11, 19 and 19 of these tests are in pairs with naive (section 2).
+- The validation days are 60 days of one summer, 2026-06-23 to 2026-08-21.
+- The source of the daily-sum form of the test is not verified yet.
+
+The error slices, from the notes of both files:
+
+- The spike and the negative slice are picked by the realised price, which no forecast knows in advance.
+- The reference model naive repeats the price of 7 days before, so it is weak on spikes by its construction.
+- A slice with few units gives a noisy value. The first table of each experiment shows the units.
+- The hour values of each zone stand in the CSV file.
+
+Further limits of the error slices:
+
+- A slice with very few units gives a noisy relative MAE. On the validation days of experiment H the negative slice has 2 hours in SE_3 and 1 in SE_4, and `mstl_182` has 92.4282 and 143.6400 there.
+- DE_LU, SE_1, SE_2, SE_3 and SE_4 have no holiday on the validation days. FR has two holidays there, 2026-07-14 and 2026-08-15, and ES one, 2026-08-15. On the test days each zone has one holiday and FR two: DE_LU 2026-10-03, FR 2026-11-01 and 2026-11-11, ES 2026-10-12, SE_1 to SE_4 2026-10-31. So a holiday cell rests on one or two days.
+- The spike slice has 0 to 75 hours per zone on the validation days of experiment H and 0 to 52 on the test days. ES has no spike hour on experiment H on either split, and none on experiment Q on the test days.
+
+For both:
+
+- ES: 7 of the 90 test days, 2026-11-06 to 2026-11-12, have no wind forecast and no solar forecast. `lgbm_load_826_slow` reads these inputs, so its ES values on the test days include these days. The other four models read prices only.
+- SE_1 and SE_2 give near-duplicate results. They are two zones, but not two independent pieces of evidence.
+- SE_4 has no usable solar forecast.
+- At a page width of about 17 cm the text inside the six figures comes out at about 3 to 4 points. This is open for the report.
+
+### 8. How to run it again
+
+```
+.venv\Scripts\python -m epf.evaluation.significance --split validation
+.venv\Scripts\python -m epf.evaluation.slices --split validation
+.venv\Scripts\python -m epf.evaluation.diagnostic_figures --split validation
+```
+
+- `--split test` gives the test days. Do not run `significance` or `slices` with `--split test` again without asking. Each read the test days once, on 18 Dec 2026.
+- None of the three runs a model. `significance` needs `daily_core.csv` only, which is committed. `slices` needs the forecast files under `data/forecasts/` and the processed tables, which git ignores. `diagnostic_figures` needs the two CSV files of the split.
+- After a new backtest run of one of the five models, or a change of `backtest.test_models`, run `significance` again. Until then the two cases of `test_the_committed_files_equal_what_the_command_builds` in `tests/test_significance.py` fail.
