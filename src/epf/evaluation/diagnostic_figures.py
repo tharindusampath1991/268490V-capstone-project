@@ -152,14 +152,16 @@ def significance_note(alpha: float) -> str:
 
 
 def slices_note(split: str) -> str:
-    """Return the note under a bar chart, with the Markdown file that holds the hours."""
+    """Return the note under a bar chart, with the Markdown file of the hours and the units."""
     hours_file = f"slices_{CORE}_{split}.md"
     return (f"Relative MAE: the MAE of a model on the market time units of a slice divided by "
             f"the MAE of {REFERENCE} on the same units. Lower is better. The line at 1 is "
             f"{REFERENCE}.\nThe value axis is logarithmic. A bar starts at the line at 1. A bar "
             f"that goes down is better than {REFERENCE}, and a bar that goes up is worse.\n"
             f"A missing bar is a slice without a unit in that zone. The relative MAE by hour of "
-            f"the day stands in the tables of {hours_file}.")
+            f"the day stands in the tables of {hours_file}.\n"
+            f"A slice with few units gives a noisy value. The units of every slice stand in "
+            f"{hours_file}.")
 
 
 def run(config: dict, split: str) -> None:

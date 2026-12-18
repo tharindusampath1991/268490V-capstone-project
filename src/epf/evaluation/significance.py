@@ -343,6 +343,7 @@ def run(config: dict, split: str) -> None:
         sys.exit(str(error))
     for group, (rows_text, text) in built.items():
         csv_path, text_path = output_paths(config, group, split)
+        csv_path.parent.mkdir(parents=True, exist_ok=True)
         csv_path.write_bytes(rows_text.encode("utf-8"))   # bytes, so that Windows writes no CRLF
         text_path.write_bytes(text.encode("utf-8"))
         print(text)

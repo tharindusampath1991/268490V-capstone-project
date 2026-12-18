@@ -387,6 +387,18 @@ def test_run_changes_no_other_file(tmp_path):
     assert {path: after[path] for path in before} == before
 
 
+def test_run_creates_the_results_folder_when_it_does_not_exist_yet(tmp_path, monkeypatch):
+    config = project_with_rows(tmp_path)
+    new_folder = tmp_path / "new" / "results"
+    monkeypatch.setattr(significance, "output_paths", lambda config, group, split: (
+        new_folder / f"significance_{group}_{split}.csv",
+        new_folder / f"significance_{group}_{split}.md"))
+    run(config, VALIDATION)
+    assert {path.name for path in new_folder.iterdir()} == {
+        f"significance_{group}_validation.{suffix}"
+        for group in ["core", "extra"] for suffix in ["csv", "md"]}
+
+
 def test_the_test_split_writes_its_own_files_and_leaves_the_validation_files(tmp_path):
     config = project_with_rows(tmp_path)
     run(config, VALIDATION)

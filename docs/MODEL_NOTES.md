@@ -2873,7 +2873,7 @@ Each of the first two commands read the test days once, on 18 Dec 2026, after th
 
 - `significance` reads `reports/results/daily_core.csv` and writes `significance_core_{split}.csv` and `.md`. `slices` reads the forecast files under `data/forecasts/` and the price column of the processed tables, and writes `slices_core_{split}.csv` and `.md`. Both run no model. A second run of each on the validation days wrote the same bytes.
 - In all four runs (validation and test days, experiments H and Q), each of the four models has a lower loss than `naive` with a p-value below 0.05 in all seven zones (section 2).
-- `lgbm_load_826_slow` is better than `chronos2_84` at 0.05 in 2 zones on validation H, 1 on validation Q, 3 on test H and 4 on test Q. `chronos2_84` is better than `lgbm_load_826_slow` in no zone of any run (section 2).
+- `lgbm_load_826_slow` is better than `chronos2_84` at 0.05 in 2 zones on validation H, 1 on validation Q, 3 on test H and 4 on test Q. `chronos2_84` is better than `lgbm_load_826_slow` in no zone of any run (section 2). Two of the validation zones are close to 0.05: SE_2 on H (0.0496) and DE_LU on Q (0.0485). Under Student t with 59 degrees of freedom they are 0.0543 and 0.0532, so they are the only two of the 280 tests that change side of 0.05 (section 7).
 - The lag-1 check: 18, 16, 23 and 26 of the 70 tests of each run lie outside the band (section 2).
 - The slices: ES has no spike hour on experiment H on either split. Five zones have no holiday on the validation days. The negative slice of SE_3 and SE_4 on the validation days of experiment H has 2 and 1 hours, and its values there are noise (section 3).
 - Run times: `significance` 1.8 and 2.0 seconds, `slices` 2.3 and 2.5 seconds, `diagnostic_figures` 3.0 and 3.4 seconds, on the validation and the test days (section 6).
@@ -2997,7 +2997,7 @@ What the tables show:
 - Each of the four models has a lower loss than `naive` at 0.05 in all seven zones of all four runs. The p-values of these pairs can be too small, and most tests outside the band of the lag-1 check are in these pairs.
 - For every pair and run, the significant zones all favour the same model. No row has a zone in both "First better" and "Second better".
 - Apart from `naive`, `mstl_182` is better than no other model in any zone at 0.05.
-- `lgbm_load_826_slow` against `chronos2_84`: `lgbm_load_826_slow` is better in DE_LU and SE_2 on validation H, in DE_LU on validation Q, in DE_LU, SE_1 and SE_2 on test H, and in DE_LU, ES, SE_1 and SE_2 on test Q (the p-value tables of the files). In the other zones the gap is not significant.
+- `lgbm_load_826_slow` against `chronos2_84`: `lgbm_load_826_slow` is better in DE_LU and SE_2 on validation H, in DE_LU on validation Q, in DE_LU, SE_1 and SE_2 on test H, and in DE_LU, ES, SE_1 and SE_2 on test Q (the p-value tables of the files). In the other zones the gap is not significant. SE_2 on validation H has a p-value of 0.0496 and DE_LU on validation Q one of 0.0485. Under Student t with 59 degrees of freedom they are 0.0543 and 0.0532, above 0.05. These are the only two of the 280 tests that change side of 0.05, and no test of the test days changes side. The DE_LU test of Q also lies outside the band of the lag-1 check: -0.3401 against 0.253. DECISIONS entries 98 and 100 call the order of these two models not settled on the validation days. Source: a one-off check outside the repo (section 7).
 - `lgbm_load_826_slow` is better than `timesfm25_84` in 6, 4, 5 and 5 zones, and `chronos2_84` is better than `timesfm25_84` in 4, 4, 3 and 2 zones. `timesfm25_84` is better than neither in any zone.
 - `timesfm25_84` is better than `mstl_182` in 1, 1, 2 and 1 zones: SE_4, SE_4, SE_1 and SE_2, and SE_1 (the p-value tables of the files). On test Q, `chronos2_84` against `mstl_182` has no zone below 0.05.
 
@@ -3416,6 +3416,7 @@ The test suite:
 - At the start of the day: `1152 passed`.
 - After the test-day runs of both commands and the six figures: `1298 passed in 85.52s (0:01:25)`. No test failed.
 - 146 tests are new since the start of the day: 39 in `tests/test_significance.py`, 45 in `tests/test_slices.py`, 40 in `tests/test_diagnostic_plots.py` and 22 in `tests/test_diagnostic_figures.py`. They were counted with `pytest --collect-only`.
+- After the final review of the day, three tests were added: one in `tests/test_significance.py` (now 40) and two in `tests/test_diagnostic_figures.py` (now 24). The suite then printed `1301 passed in 81.10s (0:01:21)`, and 149 tests are new since the start of the day.
 
 ### 6. Run time
 
@@ -3443,6 +3444,7 @@ Further limits of the significance test:
 - 15, 11, 19 and 19 of these tests are in pairs with naive (section 2).
 - The validation days are 60 days of one summer, 2026-06-23 to 2026-08-21.
 - The source of the daily-sum form of the test is not verified yet.
+- The gap between the normal distribution and Student t was printed by a one-off check outside the repo, with the standard library of Python. It read the four committed significance CSV files. At a statistic of 2.00 and 60 days the two-sided p-value is 0.0455 with the normal distribution and 0.0501 with Student t on 59 degrees of freedom. On the validation days 2 of the 140 tests change side of 0.05: `lgbm_load_826_slow` against `chronos2_84` in SE_2 on H (0.0496 against 0.0543) and in DE_LU on Q (0.0485 against 0.0532). On the test days none of the 140 tests changes side. No module and no test of the repo computes a t p-value. The owner decided the normal distribution (DECISIONS entry 114, D6).
 
 The error slices, from the notes of both files:
 

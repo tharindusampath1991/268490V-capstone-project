@@ -376,6 +376,20 @@ def test_the_heat_map_has_its_title_and_a_note_that_names_alpha_and_the_two_colo
     assert [ax.get_title() for ax in slices_h.axes] == ZONE_KEYS
 
 
+@pytest.mark.parametrize("split", ["validation", "test"])
+def test_the_note_of_the_bar_chart_warns_of_slices_with_few_units(tmp_path, monkeypatch, split):
+    config = project_with_files(tmp_path, (split,))
+    figures = []
+    monkeypatch.setattr(plt, "close", figures.append)
+
+    run(config, split)
+
+    sentence = (f"A slice with few units gives a noisy value. The units of every slice stand in "
+                f"slices_core_{split}.md.")
+    for bar_chart in figures[1:]:
+        assert sentence in bar_chart.get_supxlabel()
+
+
 def test_main_reads_the_split_and_the_config(tmp_path, monkeypatch):
     config = project_with_files(tmp_path, ("test",))
     monkeypatch.setattr(diagnostic_figures, "load_config", lambda: config)
