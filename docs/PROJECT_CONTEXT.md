@@ -1,6 +1,6 @@
 # PROJECT_CONTEXT — CS5998 Capstone
 
-Owner: A A T Sampath (268490V) · Last updated: 2026-11-30
+Owner: A A T Sampath (268490V) · Last updated: 2026-12-18
 
 ## 0. Snapshot
 
@@ -18,7 +18,8 @@ Owner: A A T Sampath (268490V) · Last updated: 2026-11-30
 | Status on 27 Nov 2026, comparison | The comparison tables, the two comparison figures and the architecture diagram are done for all 7 zones, three days early. `python -m epf.evaluation.comparison` writes `reports/results/comparison_core.md`: the relative MAE of the five models under `backtest.test_models` per zone, for experiments H and Q on the validation and the test days, their cost and four notes (DECISIONS entries 103 and 104). The `tables` command takes `--models` for this. `python -m epf.evaluation.comparison_figures` writes two figures to `reports/figures/`: the relative MAE by zone and model, and the actual price with the five forecasts over the week 2026-08-24 to 2026-08-30 on experiment H. That week is the first whole week from Monday to Sunday inside the test days, by a rule that I fixed before any forecast file was opened (entry 105). `python -m epf.architecture` writes the Mermaid block of `docs/architecture.md` and `docs/architecture.png` from the lists `NODES` and `EDGES` in `src/epf/architecture.py` (entry 106). No model was run and no results row changed. The order of the four models is the same in all four tables. No bootstrap was run on the test days, so the gaps there have no interval. I decided the comparison command and its file, the optional `--models` on the `tables` command, the two figures and no more, the week rule, and the one module of the diagram. The other parts of entries 103 to 106 are proposed and wait for my decision. The measurements are in `docs/MODEL_NOTES.md`, "Model comparison". README run steps, the fresh-clone run and the demo script are next (§9) |
 | Status on 30 Nov 2026 | README run steps, the fresh-clone run and the demo script are done for all 7 zones, one day early. README has a section "Run it from a clone" with 17 steps from `git clone` to the comparison file, each with what it needs and about how long it takes, and a section "Demo video" without a link. `docs/demo_script.md` holds the script of the video: six blocks for the six slots of §12, 5 minutes 45 seconds in total, with the spoken text, its word count and the source of every number. On 30 Nov 2026 a fresh clone of commit `372653a`, made from the local repo folder, ran the README steps as written: the venv, the install and pytest, with 1150 passed. With the raw files and the forecast files copied in, it then ran the build, both validation tables, the comparison command, the comparison figures, the architecture command and the naive validation backtest. Every command passed. The 21 built tables equal those of the working repo, and git listed no changed tracked file before the naive backtest. No clone from GitHub, no download, no run on the test days and no other model run was made from the clone. A trial clone on 29 Nov had shown that git lists `comparison_core.md` and `docs/architecture.md` as changed in a Windows clone, with an empty diff. By my decision a `.gitattributes` now gives these two files LF line ends (DECISIONS entry 108). The 23 proposed parts of entries 83 to 86, 91 and 103 to 106 are recorded as approved on 29 Nov 2026, from my words "go ahead with further steps" (entry 107). I have not yet confirmed that the Mermaid block of `docs/architecture.md` renders. I approved the three parts of entry 109, on the README path and the demo script, on 30 Nov 2026 and closed the row (entry 110). Recording the demo video is next (§9) |
 | Status on 30 Nov 2026, diagram and M2 document | By my request of 30 Nov 2026 the architecture diagram is simpler. It has 12 boxes and 11 arrows in place of 25 and 28: the four steps download, build, backtest and compare, the files between them, and the EDA as a side branch. Both pictures still come from `NODES` and `EDGES`, and `docs/architecture.md` now lists the files of every box (DECISIONS entry 111). README, CLAUDE.md and slot 2 of `docs/demo_script.md` follow the new picture. Slot 2 still has 130 spoken words. I asked for the simpler picture and for the documents to follow it. The other parts of entry 111 are proposed and wait for my decision. The M2 document is written as `reports/m2/M2_Technical_Checkpoint_268490V.docx` and `.pdf`, 10 pages, with the new diagram as Figure 1. Its row for the demo video has no link yet. No model was run and no results row changed |
-| Next deadline | M2 Technical Checkpoint, assumed Thu 3 Dec 2026 (confirm, §11) |
+| Status on 18 Dec 2026 | M2 is submitted with a demo video, as I confirmed on 18 Dec 2026. The date of the submission and the link of the video are not recorded in the repo yet. No commit and no PROGRESS row exists from 1 Dec to 17 Dec 2026. On 18 Dec the repo was audited against the Student Guide and this file, and the plan to the final submission was written: `docs/M3_PLAN.md`. It holds the audit table, the pre-flight results, six day rows from Fri 18 Dec to Wed 23 Dec 2026, the open decisions and the risks. The pre-flight passed: local `main` is level with `origin/main` at `04928e6`, `pip check` found no broken requirement, pytest printed `1152 passed`, the data folders and the two weight caches are present. The laptop has no GPU that torch can use, and `streamlit` and `peft` are not installed. No M3 code exists yet: no Chronos-2 with covariates, no fine-tune, no Diebold-Mariano test, no error slices beyond the hour of day, no wider intervals, no dashboard, no daily update job and no final report. I decided on 18 Dec that no item of the locked scope is cut. The M1 document and the Milestone 1 definition PDF were not at hand, so the requirement list rests on the Student Guide and on §1, §2, §6 and §10 of this file. The deadline and the smallest complete form of each item are proposed in DECISIONS entries 112 and 113 and wait for my decision. No model was run and no results row changed |
+| Next deadline | M3 final submission, Wed 23 Dec 2026, as I named it on 18 Dec 2026. No file of the module states this date or the submission channel (§11) |
 | Grading | M1 25% · M2 25% · M3 50%. A viva can be called at any milestone |
 | AI tools | Allowed. I must understand, justify and explain every decision and result |
 | Zones | Seven core zones: DE-LU, FR, ES and SE1–SE4 (all of Sweden). All seven get the same analysis, tuning and reporting (§1, §3.1) |
@@ -318,21 +319,42 @@ All seven zones are on every row through config, and both EDA parts cover all se
 
 Cut order if behind (first cut first): TimesFM zero-shot, LightGBM quantiles, statistical baseline on experiment Q, weather features. Never cut, for all 7 zones: preprocessing, EDA, naive + one statistical baseline + LightGBM. Also never cut: diagram, video. No zone is in the cut order.
 
-## 10. After M2 (weeks 9–12)
+## 10. Plan to M3 (final submission Wed 23 Dec 2026)
 
-- All seven zones go through all M3 work with one setting per model. Anything cut from M2 is picked up here.
-- Weeks 9–11: Chronos-2 with covariates, optional LoRA fine-tune, weather features (built on 26 Nov 2026. LightGBM tried them and its frozen setting does not use them, DECISIONS entry 88. Their use in Chronos-2 is still open), intervals (the LightGBM quantile forecasts of 26 Nov 2026 are too narrow, entry 91), Diebold-Mariano tests, error analysis, Streamlit dashboard with cheapest hours, daily update job.
-- Week 12: final report, reproducibility checklist, code clean-up.
+The detail of every row is in `docs/M3_PLAN.md`: files touched, commands with their run time, acceptance check, the tasks that only I can do and the decisions before each day.
+
+| Date | Target | Commit-worthy output |
+|---|---|---|
+| Fri 18 Dec | Plan. Documents brought up to M2 as submitted. Report skeleton and reproducibility checklist. Diebold-Mariano test. Error slices | `docs/M3_PLAN.md`, README, the report skeleton with Appendix A, the significance and the slices command with their result files |
+| Sat 19 Dec | Chronos-2 with covariates (RQ2). Better intervals. A short timing trial of the fine-tune | The covariate wrapper with its leakage test, results rows, interval rows, the trial time |
+| Sun 20 Dec | Chronos-2 LoRA fine-tune (RQ3) with its time and compute cost. All models in one comparison | The fine-tune command, the cost record, results rows, `comparison_core.md` and the two figures with all scored models |
+| Mon 21 Dec | Dashboard with cheapest hours. Daily update job. Diagram, README and CLAUDE.md brought up to the code | `src/epf/dashboard/`, the update command, `docs/architecture.md` and `.png`, README run steps |
+| Tue 22 Dec | Final report complete. Script of the final video. Fresh clone from GitHub | The report as a Word file and a PDF, `docs/demo_script.md` for the final video, the final README, the record of the fresh-clone run |
+| Wed 23 Dec | Submission and buffer only. I record the video and submit | The link of the video in README, the last PROGRESS row |
+
+- All seven zones are on every row, with one setting per model.
+- No commit exists from 1 Dec to 17 Dec 2026. The gap is stated and is not filled with backdated commits.
+- No cut order. I decided on 18 Dec 2026 that no item of the locked scope is cut. In its place the plan names the smallest complete form of each item (`docs/M3_PLAN.md` §6, DECISIONS entry 113, proposed). An item that is not finished on its day moves to the start of the next day.
+- Every submission is done by me. For the final video I get a script with the timing, the spoken text and what to show, and I record it alone (my words of 18 Dec 2026).
+- First on every day, and never left for later: the final report, the reproducibility checklist, the code link with a passing fresh-clone run.
+- A new model setting is chosen on the validation days by a rule written down before the runs. It is scored on the test days once, and only after my yes.
+- Two new packages need my approval before they are installed: `peft` for the LoRA fine-tune and `streamlit` for the dashboard.
+- The largest risk is the fine-tune. The laptop has no GPU that torch can use, and the time of a fine-tune on its CPU is not measured.
 
 ## 11. Open items (fill in)
 
-- [ ] Exact M2 date and submission channel:
+- [ ] M2: submitted with a demo video (confirmed by me on 18 Dec 2026). Exact date, submission channel and video link:
+- [ ] M3: Wed 23 Dec 2026, as I named it on 18 Dec 2026 (DECISIONS entry 112, proposed). Submission channel:
 - [x] M1 feedback: approved as submitted, no scope changes
-- [x] ENTSO-E token: in hand
-- [ ] Laptop: OS, CPU, RAM, GPU:
+- [ ] M1 document and Milestone 1 definition PDF: not at hand on 18 Dec 2026. The Student Guide is at `data/guides/Capstone_Project_Student_Guide.pdf`, which git ignores
+- [x] ENTSO-E token: in hand. Whether it is still valid was not checked on 18 Dec 2026
+- [x] Laptop: Windows 11, AMD Ryzen AI 9 HX PRO 370 with 12 cores and 24 threads, AMD Radeon 890M integrated graphics, no GPU that torch can use (README, "Environment", and the pre-flight of 18 Dec 2026). RAM: 59.6 GB in README and in the results rows, 55.65 GB as PowerShell printed it on 18 Dec. The two were not compared by unit
+- [ ] A GPU outside the laptop for the LoRA fine-tune, if the CPU is too slow:
 - [x] Python version and env tool: 3.12, venv + pip. `entsoe-py` 1.0.0 needs Python 3.12 or newer (DECISIONS entry 2)
-- [ ] Hours available on weekdays and weekends:
+- [x] Hours available: the plan to M3 is not written in hours (my decision of 18 Dec 2026)
 - [x] Where code is written and run: Claude Code in the repo, Claude Project for planning and review
+- [ ] The five proposed parts of DECISIONS entry 111, and whether the Mermaid block of `docs/architecture.md` renders:
+- [ ] The proposed entries 112 and 113, and the decisions D1 to D22 of `docs/M3_PLAN.md` §7:
 
 ## 12. Demo video outline (max 6 min)
 

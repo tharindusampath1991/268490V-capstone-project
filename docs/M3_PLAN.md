@@ -1,0 +1,282 @@
+# M3 plan: Fri 18 Dec to Wed 23 Dec 2026
+
+Written on 2026-12-18. This file is a plan. It records no result of a model.
+
+## 1. Where the project stands
+
+- The last commit is `04928e6` of 2026-11-30. Local `main` is level with `origin/main`.
+- There is no commit and no row in `docs/PROGRESS.md` from 1 Dec to 17 Dec 2026. This is a gap of 17 days. It is stated here and is not filled with backdated commits.
+- M2: the owner confirmed on 2026-12-18 that M2 was submitted with a demo video. The date and the link were not given: not verified. No file in the repo records the submission. README line 56 and PROJECT_CONTEXT §0 still say that the video is not recorded.
+- M3: the owner named Wed 23 Dec 2026 as the day of the final submission. No file states this date or a submission channel. The Student Guide says "Timing: Week 12" (page 3).
+- Six calendar days remain, today included.
+- Owner decision of 2026-12-18: no item of the locked scope is cut or made smaller in scope, even though the time is short. So this plan has no cut order. §6 says what stands in its place.
+
+### Sources of the requirement list
+
+| Source | State |
+|---|---|
+| Student Guide | Read in full, 11 pages. A copy stands at `data/guides/Capstone_Project_Student_Guide.pdf`, which git ignores |
+| Milestone 1 definition PDF | Not available. Not found in the repo |
+| The owner's M1 document | Not available. So every promise of M1 is taken from PROJECT_CONTEXT §1, §6 and §10 |
+| `docs/PROJECT_CONTEXT.md` | §1, §2, §6, §7, §10, §11 and Appendix A |
+| `reports/m2/M2_Technical_Checkpoint_268490V.pdf` | Read by a subagent, 10 pages. Untracked in git |
+
+## 2. Audit: requirements and status
+
+Status is one of: done, partly done, not started.
+
+| # | Requirement or promise | Source | Status | Evidence path |
+|---|---|---|---|---|
+| 1 | RQ1: zero-shot foundation models against naive, statistical model and LightGBM | PROJECT_CONTEXT §1 | Partly done | `reports/results/comparison_core.md`: five models, experiments H and Q, validation and test days. No significance test. No interval on the test gaps |
+| 2 | RQ2: do the extra inputs help | PROJECT_CONTEXT §1 | Partly done | `reports/results/backtest_core.csv`: `lgbm_price`, `lgbm_fcst`, `lgbm_load`, `lgbm_all` on experiment H, validation days only. Nothing on the test days, nothing on experiment Q, nothing for a foundation model |
+| 3 | RQ3: does fine-tuning help, and at what time and compute cost | PROJECT_CONTEXT §1, §6 row 7 | Not started | No fine-tune code, config entry or result. `peft` is not in `requirements.txt` and not installed |
+| 4 | Prediction intervals | PROJECT_CONTEXT §1, §7 | Partly done | `reports/results/quantile_core.csv`: LightGBM, five levels, validation days only. The 90% interval holds 75% on H and 73% on Q (DECISIONS entry 91). Not widened. Not scored on the test days |
+| 5 | Dashboard with cheapest hours | PROJECT_CONTEXT §1, §8, §10 | Not started | `src/epf/dashboard/` does not exist. `streamlit` is not in `requirements.txt` and not installed |
+| 6 | Daily update job on live data | PROJECT_CONTEXT §4, §10 | Not started | No module under `src/epf/` or `scripts/` |
+| 7 | Chronos-2 with covariates | PROJECT_CONTEXT §6 row 6 | Not started | `src/epf/models/chronos2.py` reads the price only |
+| 8 | Chronos-2 LoRA fine-tune | PROJECT_CONTEXT §6 row 7 ("M3 optional") | Not started | As row 3. Without it RQ3 has no answer |
+| 9 | Weather inputs in Chronos-2 | PROJECT_CONTEXT §10 ("still open") | Not started | The weather tables exist: `data/processed/weather/` |
+| 10 | Diebold-Mariano test on daily losses | PROJECT_CONTEXT §7 | Not started | Only its input exists: `reports/results/daily_core.csv`, 23100 rows. No test code |
+| 11 | Error slices: spikes, negative prices, weekends, holidays, hour of day | PROJECT_CONTEXT §7. Student Guide page 7 | Partly done | `src/epf/evaluation/firmness.py` prints the relative MAE by hour, validation days only. No other slice |
+| 12 | Cost: run time, peak memory, hardware | PROJECT_CONTEXT §7 | Done for five models | `backtest_core.csv`, columns `wall_seconds`, `peak_memory_mb`, `hardware`, filled in all 350 rows |
+| 13 | Final report, about 25 to 30 pages, with a short reflection on limitations and trade-offs | Student Guide page 3 | Not started | No report file under `reports/`. Only the two M2 files |
+| 14 | Code and/or system link | Student Guide page 3 | Partly done | Public repo, URL in PROJECT_CONTEXT §0. README line 5 and line 56 are out of date |
+| 15 | Reproducibility checklist (Appendix A) inside the final report | Student Guide pages 3 and 4 | Not started | No report yet. Rows 15a to 15h are its eight items |
+| 15a | Dependencies listed | Student Guide page 4 | Done | `requirements.txt`. Only direct packages are pinned |
+| 15b | Hardware specified | Student Guide page 4 | Done for the laptop | README, "Environment", line 536. No GPU run exists |
+| 15c | Random seeds | Student Guide page 4 | Done | `config/config.yaml` (`seed: 42`), `src/epf/seed.py`, column `seed` in every results row |
+| 15d | Data availability | Student Guide page 4 | Done | README, "Data sources", lines 84 to 93 |
+| 15e | Splits defined | Student Guide page 4 | Done | `config/config.yaml`, DECISIONS entry 29, PROJECT_CONTEXT §4 |
+| 15f | Preprocessing described | Student Guide page 4 | Done | `docs/DATA_NOTES.md`, "Preprocessing" |
+| 15g | Hyperparameters | Student Guide page 4 | Done for five models | `config/config.yaml` under `models`, copied into each results row. Open for every M3 model |
+| 15h | Architecture described or cited | Student Guide page 5 | Partly done | Model IDs and revisions in `config/config.yaml`. The citation text belongs to the report |
+| 16 | Public repo with meaningful commits from the start | Student Guide page 2 | Done up to 30 Nov | `git log`. Then the gap of 17 days |
+| 17 | Failures and trade-offs documented | Student Guide page 4 | Done so far | `docs/DECISIONS.md`, 111 entries |
+| 18 | Viva, which can be called at any milestone and after submission | Student Guide pages 2 and 4 | No artefact | No viva notes in the repo |
+| 19 | A final video, a presentation, a report template, an AI-use statement | Student Guide | Not asked for M3 | The Guide names a template for M1 only and a video for M2 only. The owner still asked on 2026-12-18 for the script of a final video and records it alone. `docs/demo_script.md` is the M2 script today |
+
+Points where the sources disagree:
+
+- The Student Guide gives two weights for M3 on page 3: "Weight: 25%" in the Milestone 3 block and "Final Submission 50%" in the summary. PROJECT_CONTEXT §0 uses 50%.
+- RQ3 is a locked research question, but its only method is marked "M3 optional" in PROJECT_CONTEXT §6. By the owner decision of 2026-12-18 the fine-tune is done.
+- The M2 document says on page 1 that the demo video is done. README and PROJECT_CONTEXT say it is not recorded. The repo documents are the ones out of date.
+- `PROJECT_INSTRUCTIONS.md` line 24 still limits work to the M2 checklist, and line 7 names the guide file by another name. That file is outside the scope of this session.
+
+## 3. Pre-flight of 2026-12-18
+
+Every check was run by a read-only subagent. No check failed.
+
+| # | Check | Result | Printed evidence |
+|---|---|---|---|
+| 1 | Git state | Pass | `git status --short`: `?? .vscode/` and `?? reports/m2/`. `git log -1`: `04928e6 2026-11-30 Bring the documents and the demo script up to the new diagram` |
+| 2 | Remote state, fetch only | Pass | `git status -sb`: `## main...origin/main`. `git rev-list --left-right --count main...origin/main`: `0 0` |
+| 3 | The venv against `requirements.txt` | Pass | `Python 3.12.10`. `pip check`: `No broken requirements found.` 18 pinned lines, 0 differ, 0 missing. `streamlit` and `peft`: `WARNING: Package(s) not found: peft, streamlit` |
+| 4 | Full pytest run | Pass | `1152 passed in 114.88s (0:01:54)` |
+| 5 | Data on disk | Pass | `data/raw` 304 files, `data/processed` 21 files, `data/forecasts` 364 files, `data/features` 14 files. Seven Parquet files in each of `hourly`, `quarter_hour` and `weather` |
+| 6 | Hugging Face weight caches | Pass | `models--amazon--chronos-2` 455.8 MB and `models--google--timesfm-2.5-200m-pytorch` 882.3 MB. Both snapshot names equal the revisions in `config/config.yaml` |
+| 7 | Free disk space | Info | Drive C: 295.11 GB free |
+| 8 | CPU, RAM, GPU | Info | AMD Ryzen AI 9 HX PRO 370, 12 cores, 24 logical processors. `TotalPhysicalMemory` 55.65 GB. AMD Radeon 890M, integrated. `nvidia-smi` not found. `torch`: `2.15.0+cpu False` |
+| 9 | `.env` exists | Pass | `Test-Path .env`: `True`. The content was not read |
+| 10 | Git state after the checks | Pass | Same two untracked folders. No tracked file changed |
+
+Not verified by the pre-flight:
+
+- Whether the ENTSO-E token is still valid. No download was run.
+- Whether the two cached models still load. Only the folders were checked.
+- Whether any backtest, build or figure command still runs. None was run.
+- The RAM figure: the check printed 55.65 GB, and README and the results rows say 59.6 GB. The two were not compared by unit.
+- A GPU outside this laptop. No file names one.
+
+## 4. The six days
+
+Rules for every day:
+
+- All seven zones are on every row, with one setting per model.
+- A new model setting is chosen on the validation days by a rule that is written down before the runs. It is scored on the test days once, and only after the owner says yes.
+- Before a call to `chronos-forecasting` is written, the installed version 2.3.2 and its source are read.
+- No commit and no push without the owner's word. Commits carry the date of the day the work was done.
+- A day ends with a row in `docs/PROGRESS.md`, the proposed DECISIONS entries, a full pytest run (about 100 to 120 seconds) and a suite run in a scratch clone.
+- The report grows every day. The numbers in it are copied from files of the repo only.
+
+| Date | Target | Commit-worthy output | Acceptance check |
+|---|---|---|---|
+| Fri 18 Dec | Plan. Documents brought up to M2 as submitted. Report skeleton and reproducibility checklist. Diebold-Mariano test. Error slices | `docs/M3_PLAN.md`, README, the report skeleton with Appendix A, `significance.py`, `slices.py`, their result files | Both new commands run on the saved rows and files and run no model. A second run writes the same bytes. pytest passes |
+| Sat 19 Dec | Chronos-2 with covariates (RQ2). Better intervals. A short timing trial of the fine-tune | The covariate wrapper with its leakage test, new rows in `backtest_core.csv`, the interval rows, the trial time | The frozen covariate setting has rows for all seven zones on H and Q. Every interval method has coverage and pinball loss for all seven zones. The trial prints seconds per step |
+| Sun 20 Dec | Chronos-2 LoRA fine-tune (RQ3) with its time and compute cost. All models in one comparison | The fine-tune command, the cost record, new rows, `comparison_core.md` and the two figures with all scored models | The fine-tuned setting has rows for all seven zones. Its training time, peak memory and hardware are saved. The comparison file names every model of `backtest.test_models` |
+| Mon 21 Dec | Dashboard with cheapest hours. Daily update job. Diagram, README and CLAUDE.md brought up to the code | `src/epf/dashboard/`, the update command, `docs/architecture.md` and `.png`, README run steps | The dashboard starts and shows all seven zones alike. The update command writes a forecast for the next day for all seven zones. `tests/test_architecture.py` passes |
+| Tue 22 Dec | Final report complete. Script of the final video. Fresh clone from GitHub | The report as a Word file and a PDF, `docs/demo_script.md` for the final video, the final README, the record of the fresh-clone run | The PDF has 25 to 30 pages, a reflection and the eight checklist items. The script has a time slot, the spoken text, the screen and the source of every number for each block. The fresh clone passes pytest and the README steps that need no download |
+| Wed 23 Dec | Submission and buffer only. The owner records the video and submits | The link of the video in README, and the last row of `docs/PROGRESS.md` | The owner has handed in the report, the repo link and the video. `git status` is clean and `main` is level with `origin/main` |
+
+### Fri 18 Dec: plan, stale documents, report skeleton, significance, slices
+
+- Target: the work is planned, the repo says the truth about M2, the report has a skeleton that later days fill, and RQ1 has its test and its slices.
+- Files touched: `docs/M3_PLAN.md`, `docs/PROJECT_CONTEXT.md`, `docs/PROGRESS.md`, `docs/DECISIONS.md`, `CLAUDE.md` (this session). Then `README.md` (line 5 and line 56), `reports/m3/` (new: the report skeleton and the checklist), `src/epf/evaluation/significance.py` and `slices.py` (new, names proposed), their tests, `src/epf/architecture.py` (both commands must stand in a command box), `.gitattributes` (a line for every tracked text file that a command writes with LF).
+- Commands and run time: pytest, about 100 to 120 seconds. `python -m epf.architecture`, about 2 seconds. The two new commands: not measured. They read `daily_core.csv` and the forecast files under `data/forecasts/` and run no model.
+- What is built: the Diebold-Mariano test compares the daily losses of two models per zone and per experiment. The slices give the error on spike hours, negative prices, weekends, holidays and by hour of day, for the five scored models.
+- Report today: the skeleton with all headings, the sections on the problem, the data and the forecast protocol, and Appendix A with the eight items filled from row 15 of §2.
+- Acceptance check: as in the table. Also: README no longer says that M2 is in preparation, and it holds the link of the video.
+- Only the owner can: give the M2 date and the video link, open `docs/architecture.md` in a Markdown preview and say whether the Mermaid block is drawn, find the M1 document, ask for the submission channel of M3.
+- Decisions before the day starts: D1 to D7 in §7.
+
+### Sat 19 Dec: Chronos-2 with covariates, intervals, timing trial
+
+- Target: RQ2 has an answer for a foundation model, and the intervals are no longer too narrow without a reason given.
+- Files touched: a new wrapper under `src/epf/models/` (name proposed: `chronos2_cov.py`), `config/config.yaml` (new model entries), `src/epf/evaluation/backtest.py` (the new family), `src/epf/evaluation/quantiles.py` or a new module beside it, `tests/` (a leakage test for every covariate, `tests/test_config.py` where it pins families and names), `docs/MODEL_NOTES.md` (two new sections).
+- Commands and run time: the backtest of each candidate on the validation days of experiment H, then the frozen one on experiment Q. Not measured. For scale: `chronos2_84` took about 1 minute on H and about 3 minutes on Q on the validation days, and about 5 minutes on the test days. The LightGBM quantile command took about 18 minutes on the validation days. A second run of it appends a second set of rows, so it is run only with the owner's yes.
+- What is built: Chronos-2 reads the load, wind and solar forecast as covariates, with the calendar and, as one candidate, the weather. The installed source shows the inputs `past_covariates` and `future_covariates` in `chronos/chronos2/pipeline.py`. The context stays at 84 days. Intervals: the five quantile levels from Chronos-2, and wider LightGBM intervals whose widening is measured on the validation days.
+- Traps to settle first: whether Chronos-2 accepts empty values inside a covariate is not verified. ES has days without a wind and solar forecast, and Sweden has no solar forecast. Actual load is known to D-2 only, so it is one day shorter than the price history.
+- Report today: the sections on the models and on RQ1, with the test and the slices of Friday.
+- Acceptance check: as in the table. Also: the leakage test fails when a covariate value after the cutoff is handed over.
+- Only the owner can: read the report sections of Friday, say yes or no to each run on the test days.
+- Decisions before the day starts: D8 to D12 in §7.
+
+### Sun 20 Dec: LoRA fine-tune and the comparison of all models
+
+- Target: RQ3 has an answer with its cost, and one table holds every scored model.
+- Files touched: a fine-tune command and a wrapper under `src/epf/models/` (names proposed: `finetune.py`, `chronos2_ft.py`), `requirements.txt` (`peft`, only if approved), `config/config.yaml`, `src/epf/evaluation/comparison.py`, `comparison_plots.py` and `comparison_figures.py` (the figure code stops at four models beside the naive one), `src/epf/evaluation/results.py` if the run is on another machine, `tests/`, `docs/MODEL_NOTES.md`.
+- Commands and run time: the fine-tune run: not measured. The trial of Saturday gives the seconds per step. Then the backtest of the fine-tuned setting, the comparison command (about 2 seconds), the comparison figures (about 3 seconds), and the two commands of Friday again with the new models.
+- What is built: Chronos-2 is fine-tuned on train days only, for all seven zones together, and saved under `data/`, which git ignores. The installed source shows `fit(..., finetune_mode="lora", ...)`. It writes its checkpoint into the current folder unless `output_dir` is set, so the command sets it. The fine-tune is done once and is not repeated every week.
+- This is the day with the largest risk. The laptop has no GPU that torch can use, and the installed torch is the CPU build. The time of a fine-tune on this CPU is not verified. See R1 in §8.
+- Report today: the sections on RQ2 and on the intervals.
+- Acceptance check: as in the table. Also: the two tests that compare `comparison_core.md` with the saved rows pass.
+- Only the owner can: decide where the fine-tune runs, start a GPU session if one is used, say yes or no to the run on the test days.
+- Decisions before the day starts: D13 to D16 in §7.
+
+### Mon 21 Dec: dashboard, daily update job, diagram and run steps
+
+- Target: the system part of the locked scope exists: a dashboard and a job that makes the forecast for the next day.
+- Files touched: `src/epf/dashboard/` (new: the app and a plain function for the cheapest hours), a new update module (name proposed: `src/epf/live/update.py`), `requirements.txt` (`streamlit`, only if approved), `config/config.yaml` (a section for live data with its own folders), `src/epf/architecture.py`, `docs/architecture.md`, `docs/architecture.png`, `README.md`, `CLAUDE.md` (commands), `tests/`.
+- Commands and run time: the update command: not measured. It downloads from ENTSO-E, and only one ENTSO-E download runs at a time. `python -m epf.architecture`, about 2 seconds. The dashboard is started by hand.
+- What is built: the update job keeps live data apart from the frozen snapshot, in its own folders and with its own period, because the downloads end at the frozen `DATA_END` and the build stops when a gap count differs. The dashboard reads the saved forecasts and the forecast of the update job. It shows the price forecast, its interval and the cheapest hours of the day, for each of the seven zones.
+- Report today: the sections on RQ3 and on the system.
+- Acceptance check: as in the table. Also: the cheapest-hours function has tests with hand-worked values, and no ENTSO-E request error is printed or logged.
+- Only the owner can: try the dashboard, take the screenshots for the report.
+- Decisions before the day starts: D17 to D19 in §7.
+
+### Tue 22 Dec: final report and fresh clone
+
+- Target: the report is complete and the repo runs from a clone of GitHub.
+- Files touched: `reports/m3/` (the report as a Word file and a PDF), `docs/demo_script.md` (written again for the final video), `README.md`, `docs/PROGRESS.md`, `docs/DECISIONS.md`.
+- The video script: the owner asked for it on 2026-12-18 and records the video alone. The script gives, block by block: the time slot, the spoken text with its word count, what is on the screen, the command to run and its run time, and the source of every spoken number. It is written on this day and not earlier, because its numbers must come from the final files. It keeps the rules of DECISIONS entry 109: at most 130 spoken words per minute, numbers written as they are spoken, and no command that adds a results row.
+- Commands and run time: every results command once more so that the report holds the last numbers: tables, comparison, comparison figures, each about 2 to 3 seconds. Then a fresh clone from GitHub, the venv, the install and pytest. The install took 347.2 seconds and pytest 125.4 seconds in the trial clone of 29 Nov. No model is run on this day. A number in the report that no file prints is taken out.
+- Report today: the reflection on limitations and trade-offs, the conclusion, the abstract, the references, Appendix A in its final form, and one read from start to end.
+- Acceptance check: as in the table. Also: every number of the report has a file behind it, and every limitation of §9 stands in the report.
+- Only the owner can: read the whole report and be able to explain every line, say the word for the push, read the video script against a clock, rehearse the viva.
+- Decisions before the day starts: D20 to D22 in §7.
+
+### Wed 23 Dec: submission and buffer
+
+- Target: the final submission is handed in by the owner. No new work is planned for this day.
+- Files touched: `README.md` (the link of the video), `docs/PROGRESS.md`, and the report only if the read of Tuesday found a fault.
+- Commands and run time: pytest, about 100 to 120 seconds. `git status` and `git fetch`.
+- Acceptance check: as in the table.
+- Only the owner can: record the video from the script, upload it and give its link, and submit the report, the repo link and the video through the channel of the module. Every submission is done by the owner (owner, 2026-12-18).
+- Decision before the day starts: none, if D1 is settled.
+
+## 5. Run time against the days
+
+- Fri 18 Dec: no model run. No risk from run time.
+- Sat 19 Dec: several backtests of Chronos-2 and at least one quantile run. Not measured. By the times of `chronos2_84` and of the quantile command they fit into the day.
+- Sun 20 Dec: flagged. The fine-tune time on this CPU is unknown. If the trial of Saturday shows that the run does not fit into the night from Saturday to Sunday, the run needs a GPU outside the laptop, and that is decision D13.
+- Mon 21 Dec: the live download is not measured. A full first download of prices took about 80 minutes, so the period of the live data must be short.
+- Tue 22 Dec: no model run.
+- Wed 23 Dec: no model run.
+
+## 6. No cut order
+
+The owner decided on 2026-12-18 that nothing is cut. So there is no list of items to drop.
+
+In its place this plan fixes two things.
+
+The order of safety. These three are finished first on every day and are never left for later: the final report, the reproducibility checklist, and the code link with a passing fresh-clone run. This is why the report skeleton and the checklist stand on the first day, and why Wednesday holds no new work.
+
+The smallest complete form of each item. This is proposed and waits for the owner. An item counts as done when it reaches this form for all seven zones.
+
+| Item | Smallest complete form | What the report then says |
+|---|---|---|
+| Diebold-Mariano test | One test per zone and experiment for each pair of scored models, on the daily losses | Which gaps of RQ1 are significant and which are not |
+| Error slices | The five slices of PROJECT_CONTEXT §7 for every scored model | Where each model fails: spikes, negative prices, weekends, holidays, hours |
+| Chronos-2 with covariates | One frozen setting, chosen from a short list on the validation days, scored on H and Q | The answer to RQ2 for a foundation model, next to the LightGBM answer |
+| Weather in Chronos-2 | One candidate of the short list uses the weather | Whether the weather helped on the validation days, with the limit of one point per zone |
+| Intervals | The Chronos-2 quantiles and one widening of the LightGBM intervals, with coverage and pinball loss | How far the coverage is from 50% and 90%, before and after |
+| LoRA fine-tune | One fine-tuned setting for all seven zones, trained once on train days, with time, peak memory and hardware | The answer to RQ3: the change in relative MAE against `chronos2_84` and what it cost. It also says that the model was trained once and not every week |
+| Dashboard | One Streamlit app that reads saved forecasts: forecast, interval and cheapest hours per zone | What the dashboard shows and that it runs on one laptop |
+| Daily update job | One command that downloads live data and writes the forecast for the next day. It is started by hand or by the Windows task scheduler | How the job is kept apart from the frozen snapshot, and that no service runs it |
+| Final report | 25 to 30 pages with the reflection and Appendix A | Not applicable |
+
+If a day ends and an item has not reached this form, the item is not dropped. It moves to the start of the next day, and the row of that day in `docs/PROGRESS.md` says so.
+
+## 7. Decisions that wait for the owner
+
+Before Fri 18 Dec:
+
+- D1. The M3 date and channel. Proposed: Wed 23 Dec 2026, as the owner said. The channel is not known (DECISIONS entry 112).
+- D2. The smallest complete forms of §6 (DECISIONS entry 113).
+- D3. The M2 facts: the date of the submission and the link of the video, for README and PROJECT_CONTEXT.
+- D4. `reports/m2/`: commit the two M2 files or leave them untracked.
+- D5. The Diebold-Mariano test and the slices on the test days. Both read saved rows and saved forecasts and run no model. CLAUDE.md asks before the firmness command is used on the test days, so the same question is asked here. Proposed: yes, once, after the code is tested on the validation days.
+- D6. The p-value of the test. It can come from Python's own `math.erfc` with a normal distribution and no new package. Or `scipy` is pinned. It is installed already, but only as a package that `statsforecast` pulls in. Proposed: `math.erfc`.
+- D7. The report: the same style as the M2 document (plain English, first person, a Word file and a PDF), and whether its text is kept in the repo as Markdown under `reports/m3/`. Also the open points of 30 Nov: the five proposed parts of entry 111 and the Mermaid render.
+
+Before Sat 19 Dec:
+
+- D8. The short list of covariate candidates and the rule that picks one, written down before the runs. Proposed: the rule of entries 97 and 98, the lowest mean relative MAE over the seven zones on the validation days of experiment H.
+- D9. One run of the frozen covariate setting on the test days.
+- D10. RQ2 for LightGBM on the test days. Its numbers exist on the validation days only. Proposed: one run of a price-only twin of the frozen LightGBM setting on the test days, named before the run. The other choice is no new run, and the report then says that the LightGBM answer rests on 60 summer days.
+- D11. The interval method, and where its widening is measured. Proposed: measured on the validation days, scored once on the test days. This needs the yes that entry 91 asks for.
+- D12. `peft` as a new pinned package, for the timing trial and the fine-tune. PROJECT_CONTEXT §6 names the LoRA fine-tune, but the package is new. Whether a version fits the pinned `torch` and `transformers` is not verified.
+
+Before Sun 20 Dec:
+
+- D13. Where the fine-tune runs: on the laptop CPU, or on a GPU outside it. A GPU run needs a second torch build on that machine, a reading of peak memory that works there, and the GPU type in the report.
+- D14. The fine-tune settings that are compared, written down before the runs, and whether experiment Q gets its own fine-tuned weights. Proposed: yes, with the same setting, since every model runs on H and Q.
+- D15. One run of the frozen fine-tuned setting on the test days.
+- D16. The models of the comparison figures. The figure code allows four models beside the naive one, and there will be six.
+
+Before Mon 21 Dec:
+
+- D17. `streamlit` as a new pinned package. PROJECT_CONTEXT §8 names a Streamlit app, but the package is new.
+- D18. The model of the daily update job. Proposed: `chronos2_84` first, because it needs 84 days of prices only. The frozen LightGBM setting needs 826 days of four inputs beyond the frozen `DATA_END`.
+- D19. The new boxes of the architecture diagram.
+
+Before Tue 22 Dec:
+
+- D20. The word for the push, so that the fresh clone can come from GitHub.
+- D21. The freeze of the numbers: after the report copies them, no model is run again.
+- D22. The final video: its longest length and what it must show. The Student Guide asks for a video for M2 only. Proposed: at most 6 minutes, as for M2, with the six slots of PROJECT_CONTEXT §12 and the final results, the dashboard and the fine-tune in place of the M2 content.
+
+## 8. Risks
+
+- R1. The fine-tune may not fit on this laptop. The CPU time is unknown, torch is the CPU build, and whether the optimizer that the library sets works on that build is not verified. Sunday depends on the trial of Saturday.
+- R2. Nothing is cut and six days remain. There is no spare day before Wednesday. One item that takes a day longer moves every item after it.
+- R3. Two new packages, `peft` and `streamlit`. Neither is installed. Their fit with the pinned packages is not verified. An install can change pinned packages, so it is done in a scratch venv first.
+- R4. Many new runs on the test days: the covariate setting, the fine-tuned setting, the intervals, perhaps the LightGBM twin. Each is made once. The test numbers of the five models are known already and must not steer a choice (DECISIONS entry 101).
+- R5. Every new setting is picked on the same 60 validation days of one summer. Earlier picks were ties inside the noise. The new ones may be too.
+- R6. The live download needs a valid ENTSO-E token. This was not checked. The downloads share one cache manifest, and the frozen snapshot must not change.
+- R7. The code pins what exists today: `tests/test_config.py` pins the families, the zero-shot candidates and the five names of `backtest.test_models`, and `tests/test_architecture.py` fails for a command that stands in no box. Every new model and command changes these tests first.
+- R8. The report must hold 25 to 30 pages of text that the owner can defend, and every number must come from a file. The M1 document is not at hand, so the list of references has to be built again from sources that were really read.
+- R9. The M3 date and channel stand in no file. If the real date is earlier or the channel needs a form, the plan changes.
+- R10. A fresh clone from GitHub has not been made. The clone of 30 Nov came from the local folder.
+- R11. The repo was not touched for 17 days. The pre-flight passed, but no model command was run, so the first backtest of Saturday is the first proof that the model code still runs.
+
+## 9. Limitations the report must carry
+
+Each one stands in a file already. The report states it with the result it belongs to.
+
+- The wind and solar forecast is assumed to be known before the 12:00 gate closure. ENTSO-E allows it until 18:00 on D-1, and publication times were not checked (PROJECT_CONTEXT §5, entry 51).
+- Weather: one point per zone, weakest for DE-LU. Data from 2024-03-15 only (entries 26, 27 and 78).
+- ES: 7 of the 90 test days, 6 to 12 Nov 2026, have no wind and no solar forecast (entry 30).
+- SE1 to SE4 have no solar forecast. SE4 has the most solar of the four (entry 32).
+- SE1 and SE2 give near-duplicate results. They are two zones, but not two independent pieces of evidence (entry 48).
+- The train data holds three regimes (entry 56). Two of the changes are the high-price period of 2021 and 2022 (entry 45) and the Nordic flow-based coupling from 2024-10-30 (entry 48).
+- The validation days are 60 days of one summer. Winners were picked on them, so their values are somewhat optimistic, and several picks are ties inside the noise (entries 64, 88 and 98).
+- The relative MAE is lower on the test days because the naive forecast got much worse in autumn (entries 67, 90 and 101).
+- No setting was tuned on experiment Q. The 826-day window never applies there (entries 66 and 89).
+- The clock change of 2026-10-25 lies in the test days and was not looked at alone (entries 62, 67, 90 and 101).
+- The zero-shot models read the price only. Whether they were trained on European prices is not known (entries 94 to 100).
+- The LightGBM intervals of 26 Nov are too narrow (entry 91).
+- One laptop CPU. Cost seconds are day loops of one run each (entries 55 and 104).
+- Only direct packages are pinned. `data/forecasts/` is not in git (entries 3, 68, 86, 88, 92 and 93, as a subagent read them. Not checked entry by entry).
+- Energy-Charts: the licence differs by zone, and the cross-check is not an independent price source (entries 7 and 12).
+- No value is filled. `DATA_END` is 2026-11-19 because three zone-days were missing (entries 29 and 30).
+- Holidays are nationwide only (entry 46).

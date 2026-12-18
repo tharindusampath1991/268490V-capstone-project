@@ -23,7 +23,7 @@ Scope, forecast protocol, models, plan: @docs/PROJECT_CONTEXT.md
 - After each change, three lines: what changed, why this way, what I should verify.
 - When a choice has a real alternative, propose an entry for `docs/DECISIONS.md`: decision, reason, alternative rejected.
 - Before calling `chronos-forecasting`, `timesfm`, `entsoe-py` or `statsforecast`, check the installed version and its current docs. Do not write calls from memory.
-- Until M2 is submitted, work only on the M2 checklist (PROJECT_CONTEXT §2).
+- M2 is submitted (confirmed by me on 18 Dec 2026). Work on the M3 plan, one day row at a time (`docs/M3_PLAN.md`, PROJECT_CONTEXT §10).
 
 ## Conventions
 - Python 3.12, venv + pip, pinned `requirements.txt`. `entsoe-py` 1.0.0 needs Python 3.12 or newer.
