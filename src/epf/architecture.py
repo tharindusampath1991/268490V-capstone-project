@@ -137,7 +137,8 @@ NODES = [
                 "reports/results/quantile_core.csv"), key="forecasts"),
     Node("compare", "4. Compare\nresults table, comparison\nfile, figures, firmness",
          COMMAND, ("src/epf/evaluation/tables.py", "src/epf/evaluation/comparison.py",
-                   "src/epf/evaluation/comparison_figures.py", "src/epf/evaluation/firmness.py")),
+                   "src/epf/evaluation/comparison_figures.py", "src/epf/evaluation/firmness.py",
+                   "src/epf/evaluation/significance.py")),
     Node("report", "Comparison files\ncomparison_core.md\nand two result figures",
          DATA, ("reports/results/comparison_core.md", "reports/figures")),
     Node("explore", "Explore (EDA)\nprice and driver figures,\ntrain days only, and\n"

@@ -74,7 +74,7 @@ A folder under `data/` is not in git. `NODES` names it by its key under `paths` 
 | Leakage rule and models | module | `src/epf/evaluation/cutoff.py`, `src/epf/models/naive.py`, `src/epf/models/stats.py`, `src/epf/models/lgbm.py`, `src/epf/models/chronos2.py`, `src/epf/models/timesfm25.py`, `src/epf/models/zero_shot.py`, `src/epf/features/builder.py` |
 | 3. Backtest | command | `src/epf/evaluation/backtest.py`, `src/epf/evaluation/quantiles.py` |
 | Forecasts and results | data | The folder of the config key `forecasts`, `data/forecasts`, and `reports/results/backtest_core.csv`, `reports/results/daily_core.csv`, `reports/results/quantile_core.csv` |
-| 4. Compare | command | `src/epf/evaluation/tables.py`, `src/epf/evaluation/comparison.py`, `src/epf/evaluation/comparison_figures.py`, `src/epf/evaluation/firmness.py` |
+| 4. Compare | command | `src/epf/evaluation/tables.py`, `src/epf/evaluation/comparison.py`, `src/epf/evaluation/comparison_figures.py`, `src/epf/evaluation/firmness.py`, `src/epf/evaluation/significance.py` |
 | Comparison files | data | `reports/results/comparison_core.md`, and `results_relative_mae.png` and `results_forecast_week.png` in `reports/figures` |
 | Explore (EDA) | command | `src/epf/eda/price_figures.py`, `src/epf/eda/driver_figures.py`, `src/epf/features/build.py` |
 | EDA files | data | The `eda1_*.png` and `eda2_*.png` files in `reports/figures`, and the folder of the config key `features`, `data/features` |
