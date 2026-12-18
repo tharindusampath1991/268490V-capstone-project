@@ -6,8 +6,8 @@ Written on 2026-12-18. This file is a plan. It records no result of a model.
 
 - The last commit is `04928e6` of 2026-11-30. Local `main` is level with `origin/main`.
 - There is no commit and no row in `docs/PROGRESS.md` from 1 Dec to 17 Dec 2026. This is a gap of 17 days. It is stated here and is not filled with backdated commits.
-- M2: the owner confirmed on 2026-12-18 that M2 was submitted with a demo video. The date and the link were not given: not verified. No file in the repo records the submission. README line 56 and PROJECT_CONTEXT §0 still say that the video is not recorded.
-- M3: the owner named Wed 23 Dec 2026 as the day of the final submission. No file states this date or a submission channel. The Student Guide says "Timing: Week 12" (page 3).
+- M2: the owner confirmed on 2026-12-18 that M2 was submitted with a demo video. The date and the link were not given: not verified. No file in the repo records the submission. README line 56 and PROJECT_CONTEXT §0 still say that the video is not recorded. By the owner's answer to D3 the documents record that M2 is submitted, and no date and no link.
+- M3: the owner named Wed 23 Dec 2026 as the day of the final submission. No file of the module states this date or a submission channel. The Student Guide says "Timing: Week 12" (page 3). By the owner's answer to D1 the date stays, the owner submits alone, and no channel is recorded.
 - Six calendar days remain, today included.
 - Owner decision of 2026-12-18: no item of the locked scope is cut or made smaller in scope, even though the time is short. So this plan has no cut order. §6 says what stands in its place.
 
@@ -96,27 +96,27 @@ Rules for every day:
 - Before a call to `chronos-forecasting` is written, the installed version 2.3.2 and its source are read.
 - No commit and no push without the owner's word. Commits carry the date of the day the work was done.
 - A day ends with a row in `docs/PROGRESS.md`, the proposed DECISIONS entries, a full pytest run (about 100 to 120 seconds) and a suite run in a scratch clone.
-- The report grows every day. The numbers in it are copied from files of the repo only.
+- The format of the final report is not fixed. The owner gives it later (D7, DECISIONS entry 114). Until then every day writes its material into a record for the report under `reports/m3/` (file name proposed: `report_record.md`): what was done, each number with its source file, the figures and the limits. Where a day row below says "Report today", it means this record. The numbers in it are copied from files of the repo only.
 
 | Date | Target | Commit-worthy output | Acceptance check |
 |---|---|---|---|
-| Fri 18 Dec | Plan. Documents brought up to M2 as submitted. Report skeleton and reproducibility checklist. Diebold-Mariano test. Error slices | `docs/M3_PLAN.md`, README, the report skeleton with Appendix A, `significance.py`, `slices.py`, their result files | Both new commands run on the saved rows and files and run no model. A second run writes the same bytes. pytest passes |
+| Fri 18 Dec | Plan. Documents brought up to M2 as submitted. Record for the report and reproducibility checklist. Diebold-Mariano test. Error slices | `docs/M3_PLAN.md`, README, the record for the report with Appendix A, `significance.py`, `slices.py`, their result files | Both new commands run on the saved rows and files and run no model. A second run writes the same bytes. pytest passes |
 | Sat 19 Dec | Chronos-2 with covariates (RQ2). Better intervals. A short timing trial of the fine-tune | The covariate wrapper with its leakage test, new rows in `backtest_core.csv`, the interval rows, the trial time | The frozen covariate setting has rows for all seven zones on H and Q. Every interval method has coverage and pinball loss for all seven zones. The trial prints seconds per step |
 | Sun 20 Dec | Chronos-2 LoRA fine-tune (RQ3) with its time and compute cost. All models in one comparison | The fine-tune command, the cost record, new rows, `comparison_core.md` and the two figures with all scored models | The fine-tuned setting has rows for all seven zones. Its training time, peak memory and hardware are saved. The comparison file names every model of `backtest.test_models` |
 | Mon 21 Dec | Dashboard with cheapest hours. Daily update job. Diagram, README and CLAUDE.md brought up to the code | `src/epf/dashboard/`, the update command, `docs/architecture.md` and `.png`, README run steps | The dashboard starts and shows all seven zones alike. The update command writes a forecast for the next day for all seven zones. `tests/test_architecture.py` passes |
-| Tue 22 Dec | Final report complete. Script of the final video. Fresh clone from GitHub | The report as a Word file and a PDF, `docs/demo_script.md` for the final video, the final README, the record of the fresh-clone run | The PDF has 25 to 30 pages, a reflection and the eight checklist items. The script has a time slot, the spoken text, the screen and the source of every number for each block. The fresh clone passes pytest and the README steps that need no download |
+| Tue 22 Dec | Final report complete. Script of the final video. Fresh clone from GitHub | The report in the format that the owner gives, `docs/demo_script.md` for the final video, the final README, the record of the fresh-clone run | The report has 25 to 30 pages, a reflection and the eight checklist items. The script has a time slot, the spoken text, the screen and the source of every number for each block. The fresh clone passes pytest and the README steps that need no download |
 | Wed 23 Dec | Submission and buffer only. The owner records the video and submits | The link of the video in README, and the last row of `docs/PROGRESS.md` | The owner has handed in the report, the repo link and the video. `git status` is clean and `main` is level with `origin/main` |
 
 ### Fri 18 Dec: plan, stale documents, report skeleton, significance, slices
 
-- Target: the work is planned, the repo says the truth about M2, the report has a skeleton that later days fill, and RQ1 has its test and its slices.
-- Files touched: `docs/M3_PLAN.md`, `docs/PROJECT_CONTEXT.md`, `docs/PROGRESS.md`, `docs/DECISIONS.md`, `CLAUDE.md` (this session). Then `README.md` (line 5 and line 56), `reports/m3/` (new: the report skeleton and the checklist), `src/epf/evaluation/significance.py` and `slices.py` (new, names proposed), their tests, `src/epf/architecture.py` (both commands must stand in a command box), `.gitattributes` (a line for every tracked text file that a command writes with LF).
+- Target: the work is planned, the repo says the truth about M2, the report has a record that later days fill, and RQ1 has its test and its slices.
+- Files touched: `docs/M3_PLAN.md`, `docs/PROJECT_CONTEXT.md`, `docs/PROGRESS.md`, `docs/DECISIONS.md`, `CLAUDE.md` (this session). Then `README.md` (line 5 and line 56), `reports/m3/` (new: the record for the report and the checklist), `src/epf/evaluation/significance.py` and `slices.py` (new, names proposed), their tests, `src/epf/architecture.py` (both commands must stand in a command box), `.gitattributes` (a line for every tracked text file that a command writes with LF).
 - Commands and run time: pytest, about 100 to 120 seconds. `python -m epf.architecture`, about 2 seconds. The two new commands: not measured. They read `daily_core.csv` and the forecast files under `data/forecasts/` and run no model.
 - What is built: the Diebold-Mariano test compares the daily losses of two models per zone and per experiment. The slices give the error on spike hours, negative prices, weekends, holidays and by hour of day, for the five scored models.
-- Report today: the skeleton with all headings, the sections on the problem, the data and the forecast protocol, and Appendix A with the eight items filled from row 15 of §2.
-- Acceptance check: as in the table. Also: README no longer says that M2 is in preparation, and it holds the link of the video.
-- Only the owner can: give the M2 date and the video link, open `docs/architecture.md` in a Markdown preview and say whether the Mermaid block is drawn, find the M1 document, ask for the submission channel of M3.
-- Decisions before the day starts: D1 to D7 in §7.
+- Report today: the record with one part per topic, the parts on the problem, the data and the forecast protocol, and Appendix A with the eight items filled from row 15 of §2.
+- Acceptance check: as in the table. Also: README no longer says that M2 is in preparation. It says that M2 is submitted, without a date and without a link (D3). Each command reads the test days once (D5).
+- Only the owner can: open `docs/architecture.md` on GitHub and say whether the Mermaid block is drawn, find the M1 document, give the format of the final report.
+- Decisions before the day starts: D1 to D7 in §7. The owner answered all of them on 2026-12-18 (DECISIONS entry 114).
 
 ### Sat 19 Dec: Chronos-2 with covariates, intervals, timing trial
 
@@ -156,7 +156,7 @@ Rules for every day:
 ### Tue 22 Dec: final report and fresh clone
 
 - Target: the report is complete and the repo runs from a clone of GitHub.
-- Files touched: `reports/m3/` (the report as a Word file and a PDF), `docs/demo_script.md` (written again for the final video), `README.md`, `docs/PROGRESS.md`, `docs/DECISIONS.md`.
+- Files touched: `reports/m3/` (the report, put together from the record in the format that the owner gives), `docs/demo_script.md` (written again for the final video), `README.md`, `docs/PROGRESS.md`, `docs/DECISIONS.md`.
 - The video script: the owner asked for it on 2026-12-18 and records the video alone. The script gives, block by block: the time slot, the spoken text with its word count, what is on the screen, the command to run and its run time, and the source of every spoken number. It is written on this day and not earlier, because its numbers must come from the final files. It keeps the rules of DECISIONS entry 109: at most 130 spoken words per minute, numbers written as they are spoken, and no command that adds a results row.
 - Commands and run time: every results command once more so that the report holds the last numbers: tables, comparison, comparison figures, each about 2 to 3 seconds. Then a fresh clone from GitHub, the venv, the install and pytest. The install took 347.2 seconds and pytest 125.4 seconds in the trial clone of 29 Nov. No model is run on this day. A number in the report that no file prints is taken out.
 - Report today: the reflection on limitations and trade-offs, the conclusion, the abstract, the references, Appendix A in its final form, and one read from start to end.
@@ -190,7 +190,7 @@ In its place this plan fixes two things.
 
 The order of safety. These three are finished first on every day and are never left for later: the final report, the reproducibility checklist, and the code link with a passing fresh-clone run. This is why the report skeleton and the checklist stand on the first day, and why Wednesday holds no new work.
 
-The smallest complete form of each item. This is proposed and waits for the owner. An item counts as done when it reaches this form for all seven zones.
+The smallest complete form of each item. The owner approved it on 2026-12-18 (DECISIONS entries 113 and 114). An item counts as done when it reaches this form for all seven zones.
 
 | Item | Smallest complete form | What the report then says |
 |---|---|---|
@@ -208,15 +208,15 @@ If a day ends and an item has not reached this form, the item is not dropped. It
 
 ## 7. Decisions that wait for the owner
 
-Before Fri 18 Dec:
+Before Fri 18 Dec. The owner answered D1 to D7 on 2026-12-18, and DECISIONS entry 114 records the answers:
 
-- D1. The M3 date and channel. Proposed: Wed 23 Dec 2026, as the owner said. The channel is not known (DECISIONS entry 112).
-- D2. The smallest complete forms of §6 (DECISIONS entry 113).
-- D3. The M2 facts: the date of the submission and the link of the video, for README and PROJECT_CONTEXT.
-- D4. `reports/m2/`: commit the two M2 files or leave them untracked.
-- D5. The Diebold-Mariano test and the slices on the test days. Both read saved rows and saved forecasts and run no model. CLAUDE.md asks before the firmness command is used on the test days, so the same question is asked here. Proposed: yes, once, after the code is tested on the validation days.
-- D6. The p-value of the test. It can come from Python's own `math.erfc` with a normal distribution and no new package. Or `scipy` is pinned. It is installed already, but only as a package that `statsforecast` pulls in. Proposed: `math.erfc`.
-- D7. The report: the same style as the M2 document (plain English, first person, a Word file and a PDF), and whether its text is kept in the repo as Markdown under `reports/m3/`. Also the open points of 30 Nov: the five proposed parts of entry 111 and the Mermaid render.
+- D1. The M3 date and channel. Answer: Wed 23 Dec 2026 stays. The owner submits alone, and no channel is recorded. Entry 112 is approved.
+- D2. The smallest complete forms of §6. Answer: all approved. Entry 113 is approved.
+- D3. The M2 facts. Answer: the documents record that M2 is submitted. No date and no link of the video are recorded.
+- D4. `reports/m2/`. Answer: the folder stays untracked.
+- D5. The Diebold-Mariano test and the slices on the test days. Both read saved rows and saved forecasts and run no model. Answer: yes, each command once, after the code is tested on the validation days.
+- D6. The p-value of the test. Answer: Python's own `math.erfc` with the normal distribution. No new package, and `scipy` is not pinned.
+- D7. The report and the open points of 30 Nov. Answer: the format of the report is not fixed, and the owner gives it later. Until then everything that is done is recorded in the repo, so that the report can be put together in any format. The five parts of entry 111 are approved. Whether the Mermaid block is drawn is still not checked.
 
 Before Sat 19 Dec:
 
@@ -258,6 +258,7 @@ Before Tue 22 Dec:
 - R9. The M3 date and channel stand in no file. If the real date is earlier or the channel needs a form, the plan changes.
 - R10. A fresh clone from GitHub has not been made. The clone of 30 Nov came from the local folder.
 - R11. The repo was not touched for 17 days. The pre-flight passed, but no model command was run, so the first backtest of Saturday is the first proof that the model code still runs.
+- R12. The format of the final report is not known. The report is put together on Tue 22 Dec. If the format comes later than Mon 21 Dec, that day has no room for it. The page count of 25 to 30 can only be checked once the format is known.
 
 ## 9. Limitations the report must carry
 
