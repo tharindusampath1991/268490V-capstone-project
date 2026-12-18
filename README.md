@@ -2,7 +2,7 @@
 
 CS5998 Capstone, MSc Data Science & AI, University of Moratuwa. A A T Sampath (268490V).
 
-Status: work in progress. Milestone 2 is in preparation. The pipeline commands are added to this file as they come to exist.
+Status: Milestone 2 is submitted. The work for the final submission, Milestone 3, is in progress. The pipeline commands are added to this file as they come to exist.
 
 ## What this project does
 
@@ -53,7 +53,7 @@ The steps below go from a new clone to the comparison file, in order. The comman
 
 ## Demo video
 
-The demo video of Milestone 2 is not recorded yet. Its link will stand here. The script for it is [docs/demo_script.md](docs/demo_script.md): six blocks for the six time slots, 5 minutes 45 seconds in total.
+The demo video of Milestone 2 is recorded and was submitted with Milestone 2. This file holds no link to it. The script of the video is [docs/demo_script.md](docs/demo_script.md): six blocks for the six time slots, 5 minutes 45 seconds in total.
 
 ## Setup
 
