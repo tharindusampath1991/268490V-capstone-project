@@ -1,7 +1,10 @@
-# The comparison command, the architecture command and the significance command write
-# these files with LF line ends. A Windows clone checks text files out with CRLF, and git
-# then lists a file with LF as changed after a run, although its content is the same.
+# The comparison command, the architecture command, the significance command and the
+# slices command write these files with LF line ends. A Windows clone checks text files
+# out with CRLF, and git then lists a file with LF as changed after a run, although its
+# content is the same.
 reports/results/comparison_core.md text eol=lf
 docs/architecture.md text eol=lf
 reports/results/significance_*.csv text eol=lf
 reports/results/significance_*.md text eol=lf
+reports/results/slices_*.csv text eol=lf
+reports/results/slices_*.md text eol=lf
