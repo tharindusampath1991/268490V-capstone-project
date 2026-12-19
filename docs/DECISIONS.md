@@ -1569,3 +1569,117 @@ Experiment Q:
 - Reading, the other numbers: The mean of the twin is lower than on the validation days, 0.6150 against 0.6397 on H and 0.6153 against 0.6834 on Q, for the reason of entries 67, 90 and 101. Its fall on H, 0.0247, is smaller than the falls of the five other models, 0.0471 to 0.1221 (entry 133). Why was not measured. Its fall on Q, 0.0681, lies inside the range of the four earlier models, 0.0455 to 0.1140 (entry 133). On the test days `mstl_182` is below the twin on both experiments, 0.5666 against 0.6150 on H and 0.5691 against 0.6153 on Q. The twin is below `mstl_182` in SE_1 and SE_2 only, on both experiments. On the validation days the twin was below `mstl_182` on H, 0.6397 against 0.6887, and 0.0003 above it on Q (entry 128). None of these gaps has an interval.
 - Leakage: The lowest relative MAE of a row of the twin is 0.5702, SE_1 on experiment Q. No mean of the twin is below 0.42. The twin reads only prices through the price cut, and the calendar. Entry 85 records a red run of that cut in the LightGBM tests. The audit of entry 133 built no input of the twin. It read its means only.
 - Limits: The test numbers are known from now on. They must not steer any later choice. No bootstrap was run on the test days, so the gaps have no interval. No test forecast was made a second time. The twin reads no forecast. So the 7 ES test days without a wind and solar forecast, 2026-11-06 to 2026-11-12, touch `lgbm_load_826_slow` and not the twin. In ES on those 7 days the twin has 0.5778 on H and 0.581 on Q, against 0.6726 and 0.6693 on the other 83 days. `lgbm_load_826_slow` has 0.5607 and 0.5791 on the 7 days, against 0.5101 and 0.5179 on the other 83. These values are pooled over the market time units of the days. On experiment Q the window of 826 days does not apply, because the 15-minute table starts on 2025-10-01 (entry 89 and entry 90, Limits). The error of the clock-change day 2026-10-25 was not looked at alone. The twin reads no solar feature, so the empty Swedish solar forecast plays no role in it. The frozen setting has an empty solar feature in the four Swedish zones (entry 71). What the audit of entry 133 could not rule out about the day-ahead wind and solar forecasts touches `lgbm_load_826_slow`, so the RQ2 gap of this entry rests on those values too.
+
+## 135. Four interval methods on the validation and the test days
+- Date: 2026-12-19. Picked by the owner on 2026-12-19 (entry 120, D11 and the design picks): the conformal widening, measured on the saved validation quantile forecasts of 2026-11-26 (D11). A widening per experiment, with its numbers in the committed file `reports/results/widening_core.csv`. Interval rows of `chronos2_84` and of the covariate winner `chronos2_fcst_84`. One scoring of the Chronos-2 quantiles and the widened LightGBM intervals on the test days, with coverage and pinball loss, after the widening is committed (D11). The builder's reading, not an owner pick: run 11 below, the LightGBM quantile forecasts of the test days before the widening. The words of D11 do not name it. The widened intervals of the test days are built from these forecasts (entry 131), so the scoring that D11 approves cannot be made without them. Entry 132 counts runs 9 to 14 as the test-day runs of D9, D10 and D11, and it opened the test days to `lgbm_load_826_slow_quantiles` for this run. As entry 120 says, the approval of the design does not turn a detail of the design into an owner pick. Proposed: the reading and the rest of the entry wait for the owner's approval.
+- Decision: The four interval methods are `lgbm_load_826_slow_quantiles`, the quantile forecasts of the frozen LightGBM setting (entry 91), `lgbm_load_826_slow_quantiles_widened`, the same forecasts widened by split conformal prediction (entry 131), and `chronos2_84_quantiles` and `chronos2_fcst_84_quantiles`, the quantiles of the two Chronos-2 settings (entries 129 and 130). Runs 11 to 14 were made once each, in this order, on the test days of H and Q. All four started after the widening commit `38e8f9f` at 2026-12-19T12:34:14Z (entries 131 and 132) and the opening commit `353d619` at 2026-12-19T12:51:14Z (entry 132). Runs 12, 13 and 14 each started after the rows of the run before were committed. The validation run of the LightGBM quantile command of 2026-11-26 was not repeated, and no run of this entry was repeated. The validation rows below are those of entries 91, 130 and 131.
+
+| Run | Command | Start | Rows committed |
+|---|---|---|---|
+| 11 | `python -m epf.evaluation.quantiles --split test` | 2026-12-19T14:32:39Z | `917a987` at 14:52:06Z |
+| 12 | `python -m epf.evaluation.widening --split test` | 2026-12-19T14:52:41Z | `5cc1379` at 14:55:54Z |
+| 13 | `python -m epf.evaluation.zero_shot_quantiles --model chronos2_84 --split test` | 2026-12-19T14:56:24Z | `77a261a` at 15:04:06Z |
+| 14 | `python -m epf.evaluation.zero_shot_quantiles --model chronos2_fcst_84 --split test` | 2026-12-19T15:04:37Z | `799c634` at 15:38:50Z |
+
+- Result: 90 test days, 2026-08-22 to 2026-11-19, with 2161 hours and 8644 quarter-hours per zone. The validation days are 2026-06-23 to 2026-08-21. A read-only script of the day, which is not committed, printed the tables below from `quantile_core.csv`, the newest row per model, split, experiment and zone. The coverage is the share of actual prices inside the interval: 0.25 to 0.75 for 50%, and 0.05 to 0.95 for 90%. The mean pinball is the mean pinball loss over the five levels, in EUR/MWh. The Mean is the mean over the seven zones. Every zone has the same number of market time units, so the Mean of a coverage row equals the pooled coverage. The mean pinball has no mean over the zones, because the zones differ in price level.
+
+Validation days, experiment H:
+
+| Method | Measure | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|---|
+| `lgbm_load_826_slow_quantiles` | coverage 50% | 0.3569 | 0.3660 | 0.3500 | 0.4222 | 0.3569 | 0.4382 | 0.4035 | 0.3848 |
+| `lgbm_load_826_slow_quantiles_widened` | coverage 50% | 0.4597 | 0.4611 | 0.4590 | 0.5500 | 0.4917 | 0.5375 | 0.5417 | 0.5001 |
+| `chronos2_84_quantiles` | coverage 50% | 0.3993 | 0.4271 | 0.4576 | 0.4306 | 0.4417 | 0.4396 | 0.4611 | 0.4367 |
+| `chronos2_fcst_84_quantiles` | coverage 50% | 0.4139 | 0.4104 | 0.4208 | 0.4125 | 0.4729 | 0.4903 | 0.5361 | 0.4510 |
+| `lgbm_load_826_slow_quantiles` | coverage 90% | 0.7361 | 0.6840 | 0.6896 | 0.8035 | 0.7493 | 0.8069 | 0.8069 | 0.7538 |
+| `lgbm_load_826_slow_quantiles_widened` | coverage 90% | 0.9167 | 0.8826 | 0.8597 | 0.9090 | 0.8924 | 0.9125 | 0.9278 | 0.9001 |
+| `chronos2_84_quantiles` | coverage 90% | 0.8535 | 0.8799 | 0.8667 | 0.8493 | 0.8597 | 0.8667 | 0.8826 | 0.8655 |
+| `chronos2_fcst_84_quantiles` | coverage 90% | 0.8167 | 0.8625 | 0.8611 | 0.8549 | 0.9104 | 0.9208 | 0.9292 | 0.8794 |
+| `lgbm_load_826_slow_quantiles` | mean pinball | 5.9865 | 6.5406 | 4.8508 | 3.7212 | 3.7210 | 4.9996 | 7.1718 |  |
+| `lgbm_load_826_slow_quantiles_widened` | mean pinball | 5.8157 | 6.2770 | 4.6489 | 3.6898 | 3.6390 | 4.9497 | 7.0877 |  |
+| `chronos2_84_quantiles` | mean pinball | 6.6543 | 5.5089 | 4.2477 | 3.7402 | 3.7768 | 5.0220 | 7.2991 |  |
+| `chronos2_fcst_84_quantiles` | mean pinball | 5.0379 | 5.0114 | 3.6520 | 3.6454 | 2.9075 | 4.4469 | 6.1509 |  |
+
+Validation days, experiment Q:
+
+| Method | Measure | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|---|
+| `lgbm_load_826_slow_quantiles` | coverage 50% | 0.3387 | 0.3234 | 0.3061 | 0.3533 | 0.3241 | 0.3828 | 0.3566 | 0.3407 |
+| `lgbm_load_826_slow_quantiles_widened` | coverage 50% | 0.5043 | 0.4778 | 0.4286 | 0.5297 | 0.5021 | 0.5286 | 0.5290 | 0.5000 |
+| `chronos2_84_quantiles` | coverage 50% | 0.4267 | 0.4288 | 0.4344 | 0.3922 | 0.3707 | 0.3905 | 0.4179 | 0.4087 |
+| `chronos2_fcst_84_quantiles` | coverage 50% | 0.4653 | 0.4821 | 0.4387 | 0.5318 | 0.5109 | 0.5427 | 0.5319 | 0.5005 |
+| `lgbm_load_826_slow_quantiles` | coverage 90% | 0.7372 | 0.6845 | 0.6392 | 0.7913 | 0.7785 | 0.7599 | 0.7387 | 0.7328 |
+| `lgbm_load_826_slow_quantiles_widened` | coverage 90% | 0.9302 | 0.8795 | 0.8620 | 0.9149 | 0.9151 | 0.8998 | 0.8986 | 0.9000 |
+| `chronos2_84_quantiles` | coverage 90% | 0.8774 | 0.8896 | 0.8804 | 0.7845 | 0.7991 | 0.8431 | 0.8448 | 0.8456 |
+| `chronos2_fcst_84_quantiles` | coverage 90% | 0.8806 | 0.9238 | 0.8583 | 0.8658 | 0.8939 | 0.9377 | 0.9288 | 0.8984 |
+| `lgbm_load_826_slow_quantiles` | mean pinball | 6.3174 | 6.9902 | 5.4789 | 4.2227 | 4.1038 | 5.1431 | 8.0063 |  |
+| `lgbm_load_826_slow_quantiles_widened` | mean pinball | 6.1567 | 6.6670 | 5.1790 | 4.1720 | 4.0255 | 5.0028 | 7.7676 |  |
+| `chronos2_84_quantiles` | mean pinball | 6.9357 | 5.8667 | 4.5252 | 4.1495 | 4.3314 | 5.4833 | 7.9701 |  |
+| `chronos2_fcst_84_quantiles` | mean pinball | 4.9404 | 5.2044 | 3.7264 | 3.9232 | 3.6163 | 4.8877 | 7.0993 |  |
+
+Test days, experiment H:
+
+| Method | Measure | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|---|
+| `lgbm_load_826_slow_quantiles` | coverage 50% | 0.3124 | 0.2999 | 0.2809 | 0.3901 | 0.3822 | 0.3211 | 0.3378 | 0.3321 |
+| `lgbm_load_826_slow_quantiles_widened` | coverage 50% | 0.3785 | 0.3591 | 0.3596 | 0.4729 | 0.4882 | 0.3892 | 0.4123 | 0.4085 |
+| `chronos2_84_quantiles` | coverage 50% | 0.3808 | 0.3975 | 0.4165 | 0.4739 | 0.4516 | 0.4206 | 0.4188 | 0.4228 |
+| `chronos2_fcst_84_quantiles` | coverage 50% | 0.3896 | 0.4044 | 0.3915 | 0.5359 | 0.5410 | 0.4688 | 0.4780 | 0.4585 |
+| `lgbm_load_826_slow_quantiles` | coverage 90% | 0.6835 | 0.6312 | 0.6145 | 0.7335 | 0.7228 | 0.6640 | 0.7062 | 0.6794 |
+| `lgbm_load_826_slow_quantiles_widened` | coverage 90% | 0.8038 | 0.7742 | 0.7663 | 0.8626 | 0.8431 | 0.7922 | 0.8237 | 0.8094 |
+| `chronos2_84_quantiles` | coverage 90% | 0.7996 | 0.7922 | 0.8394 | 0.8441 | 0.8561 | 0.8311 | 0.8297 | 0.8275 |
+| `chronos2_fcst_84_quantiles` | coverage 90% | 0.8070 | 0.8130 | 0.8214 | 0.9102 | 0.9283 | 0.9102 | 0.9098 | 0.8714 |
+| `lgbm_load_826_slow_quantiles` | mean pinball | 10.0638 | 11.2127 | 8.8046 | 5.4315 | 5.8949 | 10.6844 | 13.9668 |  |
+| `lgbm_load_826_slow_quantiles_widened` | mean pinball | 9.6572 | 10.7310 | 8.4417 | 5.3152 | 5.7421 | 10.3242 | 13.5423 |  |
+| `chronos2_84_quantiles` | mean pinball | 10.2486 | 10.1458 | 8.1459 | 5.6660 | 6.6027 | 9.5672 | 12.0044 |  |
+| `chronos2_fcst_84_quantiles` | mean pinball | 6.4007 | 7.8802 | 5.9781 | 4.4934 | 4.8649 | 7.7412 | 9.7808 |  |
+
+Test days, experiment Q:
+
+| Method | Measure | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|---|
+| `lgbm_load_826_slow_quantiles` | coverage 50% | 0.2884 | 0.2668 | 0.2478 | 0.3686 | 0.3800 | 0.2997 | 0.3303 | 0.3117 |
+| `lgbm_load_826_slow_quantiles_widened` | coverage 50% | 0.3823 | 0.3523 | 0.3473 | 0.5064 | 0.5139 | 0.3885 | 0.4242 | 0.4164 |
+| `chronos2_84_quantiles` | coverage 50% | 0.4109 | 0.4004 | 0.4017 | 0.4239 | 0.4129 | 0.4459 | 0.4278 | 0.4176 |
+| `chronos2_fcst_84_quantiles` | coverage 50% | 0.4624 | 0.4818 | 0.4275 | 0.5094 | 0.5606 | 0.5448 | 0.5612 | 0.5068 |
+| `lgbm_load_826_slow_quantiles` | coverage 90% | 0.6763 | 0.6296 | 0.5833 | 0.7288 | 0.7197 | 0.6370 | 0.6724 | 0.6639 |
+| `lgbm_load_826_slow_quantiles_widened` | coverage 90% | 0.8329 | 0.7945 | 0.7674 | 0.8726 | 0.8651 | 0.8047 | 0.8294 | 0.8238 |
+| `chronos2_84_quantiles` | coverage 90% | 0.8169 | 0.8407 | 0.8471 | 0.8294 | 0.8349 | 0.8515 | 0.8441 | 0.8378 |
+| `chronos2_fcst_84_quantiles` | coverage 90% | 0.8622 | 0.8876 | 0.8598 | 0.8992 | 0.9169 | 0.9168 | 0.9332 | 0.8965 |
+| `lgbm_load_826_slow_quantiles` | mean pinball | 9.8453 | 11.1141 | 8.9928 | 5.4627 | 5.9400 | 10.4969 | 14.0778 |  |
+| `lgbm_load_826_slow_quantiles_widened` | mean pinball | 9.3805 | 10.5199 | 8.5260 | 5.3402 | 5.7975 | 10.0430 | 13.5326 |  |
+| `chronos2_84_quantiles` | mean pinball | 10.6327 | 10.2033 | 8.8959 | 6.2315 | 7.2513 | 9.9327 | 12.7265 |  |
+| `chronos2_fcst_84_quantiles` | mean pinball | 6.5213 | 7.9448 | 6.3451 | 5.3362 | 5.8846 | 8.7838 | 10.8201 |  |
+
+The width of an interval is its mean width in EUR/MWh. The table gives one line per method: the mean width over the seven zones, of the 50% and of the 90% interval. It mixes zones of different price levels, so it only sets the methods side by side on the same zones and days. The width of each zone is in `quantile_core.csv`.
+
+| Method | Validation H | Validation Q | Test H | Test Q |
+|---|---|---|---|---|
+| `lgbm_load_826_slow_quantiles` | 19.0579 and 55.6631 | 18.0642 and 56.3652 | 28.4363 and 81.0012 | 26.4637 and 75.4448 |
+| `lgbm_load_826_slow_quantiles_widened` | 23.6303 and 73.5947 | 24.4407 and 77.6812 | 33.0087 and 98.9328 | 32.8402 and 96.7608 |
+| `chronos2_84_quantiles` | 22.1875 and 60.4981 | 23.8042 and 66.7691 | 35.3707 and 95.9017 | 39.3967 and 108.1865 |
+| `chronos2_fcst_84_quantiles` | 19.7845 and 54.0385 | 24.2839 and 69.9374 | 30.6308 and 83.7292 | 38.5611 and 108.6119 |
+
+SE_1 and SE_2 are near-duplicates (entry 48), so the Mean counts the north of Sweden about twice. The solar covariate of `chronos2_fcst_84` is empty in SE_1 to SE_4 (entry 126).
+
+- Reading, the test coverage of LightGBM: Both intervals are below the target in all seven zones on both experiments. The Mean is 0.3321 at 50% and 0.6794 at 90% on H, and 0.3117 and 0.6639 on Q. ES is furthest below the target in all four cases: 0.2809 and 0.6145 on H, 0.2478 and 0.5833 on Q.
+- Reading, the test coverage of the widened intervals: The 90% interval is below the target in all seven zones on both experiments. The 50% interval is below the target in all seven zones on H. On Q it is below the target in five zones and above the target in SE_1 (0.5064) and SE_2 (0.5139). The Mean is 0.4085 and 0.8094 on H, and 0.4164 and 0.8238 on Q. Furthest below the target are FR at 50% on H (0.3591), ES at 90% on H (0.7663), and ES on Q (0.3473 and 0.7674).
+- Reading, the test coverage of `chronos2_84`: Both intervals are below the target in all seven zones on both experiments. The Mean is 0.4228 and 0.8275 on H, and 0.4176 and 0.8378 on Q. Furthest below the target are DE_LU at 50% on H (0.3808), FR at 90% on H (0.7922), FR at 50% on Q (0.4004) and DE_LU at 90% on Q (0.8169).
+- Reading, the test coverage of `chronos2_fcst_84`: The zones fall on both sides of the target. On H the 50% interval is below the target in DE_LU, FR, ES, SE_3 and SE_4 and above the target in SE_1 and SE_2. It runs from 0.3896 (DE_LU) to 0.5410 (SE_2), with a Mean of 0.4585. The 90% interval on H is below the target in DE_LU, FR and ES and above the target in SE_1 to SE_4. It runs from 0.8070 (DE_LU) to 0.9283 (SE_2), with a Mean of 0.8714. On Q the 50% interval is below the target in DE_LU, FR and ES and above the target in SE_1 to SE_4. It runs from 0.4275 (ES) to 0.5612 (SE_4), with a Mean of 0.5068, above the target. The 90% interval on Q is below the target in DE_LU, FR, ES and SE_1 and above the target in SE_2, SE_3 and SE_4. It runs from 0.8598 (ES) to 0.9332 (SE_4), with a Mean of 0.8965. DE_LU, FR and ES are below both targets on both experiments. A Mean near the target here comes from zones below it and zones above it.
+- Reading, no interval: No gap to the target has an interval, for any method, zone or experiment.
+- Reading, the widening: The widening lifted the test coverage of LightGBM in every zone at both widths on both experiments. It lifted the pooled coverage, but not to the targets. Run 12 printed:
+
+```
+H 50% pooled coverage 0.3321 -> 0.4085
+H 90% pooled coverage 0.6794 -> 0.8094
+Q 50% pooled coverage 0.3117 -> 0.4164
+Q 90% pooled coverage 0.6639 -> 0.8238
+```
+
+- Reading, the widening on the validation days: The pooled coverage after the widening was 0.5001 and 0.9001 on H and 0.5000 and 0.9000 on Q. It is in-sample and close to the target by construction (entry 131). Why the test coverage stays below the targets was not measured.
+- Reading, the cost of the widening: The widened intervals are wider than those of LightGBM in every zone, on both splits and both experiments. In the test rows each widened width is the LightGBM width plus twice the widening of its zone in `widening_core.csv`: the largest difference is 1.87e-14 EUR/MWh. The Mean width rose from 28.4363 to 33.0087 at 50% and from 81.0012 to 98.9328 at 90% on H, and from 26.4637 to 32.8402 and from 75.4448 to 96.7608 on Q. Within each zone the mean pinball of the widened intervals is lower than that of LightGBM, in all seven zones on both experiments, on the test days and on the validation days. The 0.5 level is not moved (entry 131), and its pinball loss in the test rows is the same for both methods: the largest difference is 0.00e+00. So the change in the mean pinball comes from the four other levels.
+- Reading, the covariates in the intervals: `chronos2_fcst_84` and `chronos2_84` have the same context of 84 days. `chronos2_fcst_84` adds the calendar and the load, wind and solar forecast as covariates (entries 125 and 126). On the test days the covariate method holds a larger share of the prices in all seven zones at both widths on Q, and in six zones at both widths on H. In ES on H it holds less: 0.3915 against 0.4165 at 50%, and 0.8214 against 0.8394 at 90%. Its intervals are narrower in DE_LU, FR and ES at both widths on both experiments. On H they are also narrower in SE_2 and SE_3 at both widths and in SE_4 at 50%, and wider in SE_1 at both widths and in SE_4 at 90%. On Q they are wider in SE_1 to SE_4 at both widths. So at both widths it holds a larger share with a narrower interval in DE_LU, FR, SE_2 and SE_3 on H, and in DE_LU, FR and ES on Q. A larger share is not always nearer the target: the bullet on its coverage gives the zones above the target. Its mean pinball is lower than that of `chronos2_84` in all seven zones on both experiments, as on the validation days (entry 130).
+- Reading, the mean pinball within a zone: The mean pinball is in EUR/MWh, so it is compared within a zone only. On the test days `chronos2_fcst_84_quantiles` has the lowest mean pinball of the four methods in all seven zones on H and in six zones on Q. In SE_2 on Q the widened LightGBM intervals are lower: 5.7975 against 5.8846. In SE_1 on Q the two lie close: 5.3362 for `chronos2_fcst_84_quantiles` against 5.3402 for the widened intervals. On the validation days `chronos2_fcst_84_quantiles` has the lowest mean pinball in all seven zones on both experiments. No gap of the mean pinball has an interval, so none gives an order.
+- Checks: Every run passed every check in every zone on both experiments, and `grep -c FAIL` printed 0 for each log. Run 11 printed one check line per zone and experiment, with five checks: 90 scored days, 2161 or 8644 market time units, no empty quantile, every quantile is finite, and every row ascends after sorting. Run 12 printed the same five checks plus "no empty actual price". Runs 13 and 14 printed the five checks plus the median check, "the 0.5 level equals the saved point forecast", and it passed on all 14 lines of each run. Run 13 compared the 0.5 level with the saved test point forecasts of `chronos2_84` (entry 101), and run 14 with those of `chronos2_fcst_84` from run 9 (entry 133). Each run printed `Wrote 14 rows to` the path of `quantile_core.csv`. The file grew by 14 lines per run, from 57 lines to 71, 85, 99 and 113. Before each run it was copied byte for byte. After the run its first 57, 71, 85 or 99 lines equal the copy: `cmp` printed nothing. A sha256 of every file under `reports/results/`, before and after each run, differed for `quantile_core.csv` only. After each run the controller's `git diff --numstat` printed `14 0` for `quantile_core.csv` and no other file, and the full suite printed `1484 passed`. Run 12 left `widening_core.csv` byte for byte as committed. Its sha256, `5d23280e4ee7fe20d36467a7468c8be1f1bf7750287a5f39ed5fb8fd49452970`, is the same before run 11 and after run 12, and run 12 printed no `Wrote` line for it. Run 12 widened with the naive MAE of the validation days (entry 131). The naive MAE that it printed per zone equals the validation naive row of `backtest_core.csv` and the `naive_mae` of `widening_core.csv` in all 14 zone-experiments. One example is 34.9760 for DE_LU on H, where the test naive MAE is 68.9198. Its rows carry `"widening_days": "validation"` in `model_params`. The widened rows have a crossing share of 0.0000 in every zone on both splits. After the four runs the script of the tables printed 56 rows per split, and `quantile_core.csv` has 113 lines: 112 rows under a header.
+- Cost: The wall time runs from start to end by the clock of the shell, for both experiments. The peak memory is that of the printed lines. Run 11 took 997 seconds, with 322 to 347 MB on H and 370 to 372 MB on Q. Run 12 took 2 seconds, with 205 to 206 MB on H and 218 to 223 MB on Q. Run 13 took 297 seconds, with 1005 to 1028 MB on H and 1052 MB on Q. Run 14 took 1898 seconds, with 1049 to 1075 MB on H and 1217 to 1228 MB on Q. Everything ran on the CPU, with `device: cpu` in the config for Chronos-2 (entry 130). Why the run times differ was not measured. During each run two processes of the editor's Python language server were running. Their share of the time was not measured.
+- Limits: The validation coverage of the widened intervals is in-sample. The widening was measured on the same days and pooled over the zones, so the coverage is close to the target by construction (entry 131). Only the test days check the method. One widening per experiment and interval serves seven zones, so a zone can be off the target while the pool is on it. On the test days the pool is below both targets as well. The 60 validation days are one summer. The test days are in the autumn, when the naive forecast was much worse (entries 67 and 133). Whether this is why the widened coverage stays below the targets was not measured. ES has no wind and no solar forecast on 7 of the 90 test days, 2026-11-06 to 2026-11-12. LightGBM reads these forecasts, so its intervals and the widened ones do too, and so does `chronos2_fcst_84`. Their interval scores on those 7 days were not looked at alone. The error of the clock-change day 2026-10-25 was not looked at alone either. No bootstrap was run on the interval scores, so no gap here has an interval. The Chronos-2 quantiles are those of the model: they were not widened. The comparison file, the significance test and the slices do not hold the interval methods (entry 132, Limits). The test numbers are known from now on. They must not steer any later choice. No model was run for this entry beyond runs 11 to 14.
