@@ -111,7 +111,8 @@ backtest:
   # Levels of the quantile forecasts of the frozen LightGBM setting. A level and its mirror
   # around the median give an interval: 0.25 to 0.75 holds 50% and 0.05 to 0.95 holds 90%.
   quantile_levels: [0.05, 0.25, 0.5, 0.75, 0.95]
-  # Models that may be scored on the test days. Every other model is refused there.
+  # Models scored on the test days by 2026-11-27. With backtest.new_test_models below, they
+  # are the only models the test days are open to.
   # mstl_182 was added on 2026-11-25, after it was frozen and the owner said yes.
   # lgbm_load_826_slow was added on 2026-11-26, after it was frozen and the owner said yes
   # (docs/DECISIONS.md, entry 90).
@@ -119,11 +120,14 @@ backtest:
   # owner said yes (docs/DECISIONS.md, entry 101). The six zero-shot candidates that lost
   # stay refused.
   test_models: [naive, mstl_182, lgbm_load_826_slow, chronos2_84, timesfm25_84]
-  # Models opened to the test days beside test_models, by the owner's answers of 2026-12-19
-  # (docs/DECISIONS.md, entries 120 and 121). It starts empty. A name is added in its own
-  # commit, only after the commit of the pick or the method it belongs to. The comparison,
-  # significance and slices commands read test_models only.
-  new_test_models: []
+  # Models opened to the test days on 2026-12-19, each after the commit of the pick or the
+  # method it belongs to (docs/DECISIONS.md, entries 120 and 132): the covariate winner after
+  # its freeze, the price-only twin after its validation rows, and the four interval models
+  # after the widening file. The comparison, significance and slices commands read
+  # test_models only. The two covariate candidates that lost stay refused.
+  new_test_models: [chronos2_fcst_84, lgbm_price_826_slow, lgbm_load_826_slow_quantiles,
+                    lgbm_load_826_slow_quantiles_widened, chronos2_84_quantiles,
+                    chronos2_fcst_84_quantiles]
   price_column: price            # known through the end of D-1
   day_ahead_columns:              # day-ahead forecasts, known through the end of D
     - load_forecast

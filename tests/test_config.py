@@ -13,9 +13,11 @@ from epf.config import REPO_ROOT, load_config, ordered_zones
 from epf.data.clean import ENTSOE_NAMES
 from epf.data.market_time import split_starts
 from epf.data.validate import HOURLY, QUARTER_HOUR, WEATHER_TABLE, load_approved_gaps
+from epf.evaluation import widening
 from epf.evaluation.backtest import build_model
 from epf.evaluation.cutoff import cut_columns
 from epf.evaluation.quantiles import quantile_model
+from epf.evaluation.zero_shot_quantiles import zero_shot_quantile_model
 from epf.features.holiday_calendar import holiday_dates
 
 
@@ -133,16 +135,6 @@ def test_project_config_opens_the_test_days_to_naive_and_the_frozen_models_only(
     assert backtest["test_models"] == ["naive", backtest["statistical_baseline"],
                                        backtest["lightgbm_model"], backtest["chronos2_model"],
                                        backtest["timesfm25_model"]]
-
-
-def test_project_config_opens_the_test_days_to_no_new_model_yet():
-    backtest = load_config()["backtest"]
-    keys = list(backtest)
-
-    assert backtest["new_test_models"] == []
-    assert keys.index("new_test_models") == keys.index("test_models") + 1
-    assert backtest["test_models"] == ["naive", "mstl_182", "lgbm_load_826_slow",
-                                       "chronos2_84", "timesfm25_84"]
 
 
 def test_project_config_keeps_the_forecasts_under_the_folder_that_git_ignores():
@@ -385,11 +377,50 @@ def test_the_price_only_twin_differs_from_the_frozen_lightgbm_setting_in_its_gro
     assert {**twin, "groups": frozen["groups"]} == frozen
 
 
-def test_project_config_opens_the_test_days_to_no_covariate_or_lightgbm_candidate_that_lost():
-    backtest = load_config()["backtest"]
-    opened = set(backtest["test_models"]) | set(backtest["new_test_models"])
-    # chronos2_cov_model does not exist before the freeze, and get gives None then.
-    allowed = {backtest.get("chronos2_cov_model"), backtest["lightgbm_model"],
-               "lgbm_price_826_slow"}
+WINNER = "chronos2_fcst_84"
 
-    assert opened & (set(COV_CANDIDATES) | set(LGBM_CANDIDATES)) <= allowed
+# The candidates that lost, by family. None of them may see the test days.
+STATISTICAL_LOSERS = {"ets_28", "ets_56", "ets_91", "ets_182", "ets_364", "ets_auto_56",
+                      "mstl_28", "mstl_56", "mstl_91", "mstl_364", "arima_28",
+                      "arima_small_28", "arima_small_56", "arima_small_91"}
+LGBM_LOSERS = {"lgbm_price", "lgbm_fcst", "lgbm_load", "lgbm_all", "lgbm_load_826",
+               "lgbm_all_826", "lgbm_load_364", "lgbm_all_364", "lgbm_load_826_l1",
+               "lgbm_load_826_leaves15"}
+ZERO_SHOT_LOSERS = {"chronos2_14", "chronos2_28", "chronos2_56",
+                    "timesfm25_14", "timesfm25_28", "timesfm25_56"}
+COV_LOSERS = {"chronos2_fcst_84", "chronos2_load_84", "chronos2_all_84"} - {WINNER}
+
+
+def test_project_config_opens_the_test_days_to_the_runs_of_19_dec():
+    backtest = load_config()["backtest"]
+
+    assert backtest["chronos2_cov_model"] == WINNER
+    assert backtest["new_test_models"] == [
+        WINNER, "lgbm_price_826_slow", "lgbm_load_826_slow_quantiles",
+        "lgbm_load_826_slow_quantiles_widened", "chronos2_84_quantiles", f"{WINNER}_quantiles"]
+
+
+def test_every_name_of_the_second_test_list_is_a_name_that_a_command_scores():
+    config = load_config()
+    backtest = config["backtest"]
+    lightgbm = quantile_model(config).name
+
+    scored = {backtest["chronos2_cov_model"], "lgbm_price_826_slow", lightgbm,
+              lightgbm + widening.SUFFIX,
+              zero_shot_quantile_model(config, backtest["chronos2_model"]).name,
+              zero_shot_quantile_model(config, backtest["chronos2_cov_model"]).name}
+
+    assert set(backtest["new_test_models"]) == scored
+
+
+def test_project_config_opens_the_test_days_to_no_candidate_that_lost():
+    config = load_config()
+    backtest = config["backtest"]
+    losers = STATISTICAL_LOSERS | LGBM_LOSERS | ZERO_SHOT_LOSERS | COV_LOSERS
+
+    opened = set(backtest["test_models"]) | set(backtest["new_test_models"])
+
+    assert len(losers) == 32
+    assert losers <= set(config["models"])
+    assert not opened & losers
+    assert not opened & {name + "_quantiles" for name in losers}
