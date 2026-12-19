@@ -255,6 +255,12 @@ models:
                        groups: [price, calendar, load_forecast, wind_forecast, solar_forecast, actual_load]}
   lgbm_load_826_leaves15: {family: lgbm, objective: regression, trees: 100, params: {num_leaves: 15}, history_days: 826,
                            groups: [price, calendar, load_forecast, wind_forecast, solar_forecast, actual_load]}
+  # The price-only twin of the frozen setting lgbm_load_826_slow (docs/DECISIONS.md, entries
+  # 120 and 125). The same entry with the groups price and calendar only, so that the test days
+  # show what the load, wind and solar forecasts and actual load add to LightGBM (RQ2). It is
+  # not a candidate. It was named here before any run.
+  lgbm_price_826_slow: {family: lgbm, objective: regression, trees: 400, params: {learning_rate: 0.025}, history_days: 826,
+                        groups: [price, calendar]}
 
   # Candidates for the two zero-shot foundation models, compared on the validation days of
   # all seven zones on experiment H. They read the price history only and are not fitted.
@@ -273,6 +279,22 @@ models:
   timesfm25_28: {family: timesfm25, context_days: 28}
   timesfm25_56: {family: timesfm25, context_days: 56}
   timesfm25_84: {family: timesfm25, context_days: 84}
+
+  # Candidates for Chronos-2 with covariates, compared on the validation days of all seven
+  # zones on experiment H by the rule of docs/DECISIONS.md, entry 125, fixed before any run.
+  # They use the model section foundation_models.chronos2, as chronos2_84 does.
+  #   family        chronos2_cov (src/epf/models/chronos2_cov.py)
+  #   context_days  84, the context of the frozen setting chronos2_84
+  #   groups        the covariates: calendar, the keys of features.forecasts, actual_load and
+  #                 weather. Each candidate adds inputs to the one before it. A covariate that
+  #                 a zone does not have, such as the solar forecast of a Swedish zone, is
+  #                 handed over empty.
+  chronos2_fcst_84: {family: chronos2_cov, context_days: 84,
+                     groups: [calendar, load_forecast, wind_forecast, solar_forecast]}
+  chronos2_load_84: {family: chronos2_cov, context_days: 84,
+                     groups: [calendar, load_forecast, wind_forecast, solar_forecast, actual_load]}
+  chronos2_all_84: {family: chronos2_cov, context_days: 84,
+                    groups: [calendar, load_forecast, wind_forecast, solar_forecast, actual_load, weather]}
 
 # EDA 1 (docs/DECISIONS.md, entry 38). An hour is a spike when its price is above the mean
 # plus spike_sd standard deviations of the spike_window_days days before it. Both numbers

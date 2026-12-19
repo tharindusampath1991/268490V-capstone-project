@@ -177,7 +177,7 @@ def test_project_config_holds_candidates_of_every_model_family():
 
     families = {entry["family"] for entry in entries if "family" in entry}
 
-    assert families == {"arima", "ets", "mstl", "lgbm", "chronos2", "timesfm25"}
+    assert families == {"arima", "ets", "mstl", "lgbm", "chronos2", "chronos2_cov", "timesfm25"}
 
 
 PRICE_GROUPS = ["price", "calendar"]
@@ -214,6 +214,8 @@ LGBM_CANDIDATES = {
     "lgbm_load_826_slow": lgbm_entry(LOAD_GROUPS, 826, trees=400,
                                      params={"learning_rate": 0.025}),
     "lgbm_load_826_leaves15": lgbm_entry(LOAD_GROUPS, 826, params={"num_leaves": 15}),
+    "lgbm_price_826_slow": lgbm_entry(PRICE_GROUPS, 826, trees=400,
+                                      params={"learning_rate": 0.025}),
 }
 
 
@@ -324,7 +326,7 @@ def test_every_zero_shot_candidate_fits_its_model_on_the_15_minute_table():
     # and TimesFM 2.5 takes 16384 steps for the context and the horizon together.
     for entry in config["models"].values():
         steps = entry.get("context_days", 0) * 96
-        if entry.get("family") == "chronos2":
+        if entry.get("family") in ("chronos2", "chronos2_cov"):
             assert steps <= 8192
         if entry.get("family") == "timesfm25":
             assert steps + max_horizon <= 16384
@@ -349,3 +351,44 @@ def test_project_config_opens_the_test_days_to_no_zero_shot_setting_that_lost():
     opened = backtest["test_models"] + backtest["new_test_models"]
 
     assert set(opened) & set(ZERO_SHOT_CANDIDATES) == {"chronos2_84", "timesfm25_84"}
+
+
+FORECAST_COVARIATES = ["calendar", "load_forecast", "wind_forecast", "solar_forecast"]
+LOAD_COVARIATES = [*FORECAST_COVARIATES, "actual_load"]
+ALL_COVARIATES = [*LOAD_COVARIATES, "weather"]
+
+# The Chronos-2 covariate candidates A, B and C: each adds inputs to the one before it.
+COV_CANDIDATES = {
+    "chronos2_fcst_84": {"family": "chronos2_cov", "context_days": 84,
+                         "groups": FORECAST_COVARIATES},
+    "chronos2_load_84": {"family": "chronos2_cov", "context_days": 84, "groups": LOAD_COVARIATES},
+    "chronos2_all_84": {"family": "chronos2_cov", "context_days": 84, "groups": ALL_COVARIATES},
+}
+
+
+def test_project_config_holds_the_covariate_candidates():
+    models = load_config()["models"]
+
+    found = {name: entry for name, entry in models.items()
+             if entry.get("family") == "chronos2_cov"}
+
+    assert found == COV_CANDIDATES
+
+
+def test_the_price_only_twin_differs_from_the_frozen_lightgbm_setting_in_its_groups_only():
+    config = load_config()
+    frozen = config["models"][config["backtest"]["lightgbm_model"]]
+    twin = config["models"]["lgbm_price_826_slow"]
+
+    assert twin["groups"] == ["price", "calendar"]
+    assert {**twin, "groups": frozen["groups"]} == frozen
+
+
+def test_project_config_opens_the_test_days_to_no_covariate_or_lightgbm_candidate_that_lost():
+    backtest = load_config()["backtest"]
+    opened = set(backtest["test_models"]) | set(backtest["new_test_models"])
+    # chronos2_cov_model does not exist before the freeze, and get gives None then.
+    allowed = {backtest.get("chronos2_cov_model"), backtest["lightgbm_model"],
+               "lgbm_price_826_slow"}
+
+    assert opened & (set(COV_CANDIDATES) | set(LGBM_CANDIDATES)) <= allowed
