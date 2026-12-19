@@ -208,20 +208,9 @@ def run_group(config: dict, group: str, zones: list[Zone], split: str,
     for experiment in experiments:
         for zone in zones:
             outcome = zone_outcome(config, zone, experiment, split, model, name, run_info)
-            quantiles.print_outcome(zone.key, experiment, outcome)
-            failed = [check for check, passed in outcome.checks.items() if not passed]
-            if failed:
-                sys.exit(f"{zone.key} {experiment}: failed checks: {failed}. Nothing was "
-                         f"written for the {group} zones.")
+            quantiles.report_outcome(zone.key, experiment, group, outcome)
             outcomes.append((zone.key, experiment, outcome))
-
-    for zone_key, experiment, outcome in outcomes:
-        results.write_forecasts(REPO_ROOT / config["paths"]["forecasts"], model.name, experiment,
-                                split, zone_key, outcome.scored)
-    path = results.results_path(REPO_ROOT / config["paths"]["results"], quantiles.KIND, group)
-    rows = pd.DataFrame([outcome.row for _, _, outcome in outcomes])
-    results.append_rows(path, rows)
-    print(f"\nWrote {len(rows)} rows to {path}")
+    quantiles.write_group(config, group, split, model.name, outcomes)
 
 
 def run(config: dict, name: str, split: str, experiments: list[str] | None = None) -> None:

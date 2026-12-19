@@ -331,15 +331,39 @@ def run_group(config: dict, group: str, zones: list[Zone], split: str,
                                         history)
             except (FileNotFoundError, ValueError) as error:
                 sys.exit(f"{zone.key} {experiment}: {error}")
-            print_outcome(zone.key, experiment, outcome)
-            failed = [name for name, passed in outcome.checks.items() if not passed]
-            if failed:
-                sys.exit(f"{zone.key} {experiment}: failed checks: {failed}. Nothing was "
-                         f"written for the {group} zones.")
+            report_outcome(zone.key, experiment, group, outcome)
             outcomes.append((zone.key, experiment, outcome))
+    write_group(config, group, split, model.name, outcomes)
 
+
+def report_outcome(zone_key: str, experiment: str, group: str, outcome: ZoneQuantiles) -> None:
+    """Print the numbers and the checks of one zone and experiment, and stop on a failed check.
+
+    Input: the zone key, the experiment name, the zone group and the outcome.
+    Output: nothing. Ends the command with one line that names the failed
+        checks, before any file of the group is written.
+    """
+    print_outcome(zone_key, experiment, outcome)
+    failed = [name for name, passed in outcome.checks.items() if not passed]
+    if failed:
+        sys.exit(f"{zone_key} {experiment}: failed checks: {failed}. Nothing was "
+                 f"written for the {group} zones.")
+
+
+def write_group(config: dict, group: str, split: str, model_name: str,
+                outcomes: list[tuple[str, str, ZoneQuantiles]]) -> None:
+    """Write the forecasts and the results rows of one zone group, after all its checks passed.
+
+    Input: the config, the zone group, the split, the name of the model in
+        the results, and (zone key, experiment, outcome) per zone and
+        experiment, in the order they ran.
+    Output: nothing. Saves the sorted forecasts with the actual prices of
+        each outcome under paths.forecasts and the model name, adds the rows
+        to quantile_{group}.csv under paths.results and prints the line
+        Wrote N rows to that file.
+    """
     for zone_key, experiment, outcome in outcomes:
-        results.write_forecasts(REPO_ROOT / config["paths"]["forecasts"], model.name, experiment,
+        results.write_forecasts(REPO_ROOT / config["paths"]["forecasts"], model_name, experiment,
                                 split, zone_key, outcome.scored)
     path = results.results_path(REPO_ROOT / config["paths"]["results"], KIND, group)
     rows = pd.DataFrame([outcome.row for _, _, outcome in outcomes])

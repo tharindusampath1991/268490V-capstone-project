@@ -4,6 +4,7 @@ They use small synthetic tables, a temporary folder, no network and no data file
 The price is in EUR/MWh with a UTC index. Delivery days are in market time.
 """
 
+import inspect
 import json
 import re
 from datetime import date, timedelta
@@ -761,6 +762,25 @@ def test_a_zone_gets_the_history_days_it_is_given(tmp_path):
     # The validation days start on 2026-10-20. Five days of history start on 2026-10-15,
     # although the entry lgbm_small has 12.
     assert model.predicts[0].prices.index.min() == market_time("2026-10-15")
+
+
+def test_the_command_hands_every_zone_the_history_of_the_frozen_lightgbm_entry(
+        tmp_path, monkeypatch):
+    config = project_config(tmp_path)
+    save_tables(config)
+    original, seen = quantiles.quantile_zone, []
+
+    def spy(*arguments, **keywords):
+        bound = inspect.signature(original).bind(*arguments, **keywords)
+        seen.append(bound.arguments["history_days"])
+        return original(*arguments, **keywords)
+
+    monkeypatch.setattr(quantiles, "quantile_zone", spy)
+
+    run(config, "validation")
+
+    # Zones A and B on H and Q. lgbm_small has 12 days, and backtest.history_days is empty.
+    assert seen == [12, 12, 12, 12]
 
 
 # The command line.
