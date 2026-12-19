@@ -128,7 +128,8 @@ NODES = [
          "known on the day before.\nnaive, MSTL, LightGBM,\nChronos-2, TimesFM",
          MODULE, ("src/epf/evaluation/cutoff.py", "src/epf/models/naive.py",
                   "src/epf/models/stats.py", "src/epf/models/lgbm.py",
-                  "src/epf/models/chronos2.py", "src/epf/models/timesfm25.py",
+                  "src/epf/models/chronos2.py", "src/epf/models/chronos2_cov.py",
+                  "src/epf/models/timesfm25.py",
                   "src/epf/models/zero_shot.py", "src/epf/features/builder.py")),
     Node("backtest", "3. Backtest\none forecast per zone and\ndelivery day, then its score,\n"
          "and a LoRA timing trial",
