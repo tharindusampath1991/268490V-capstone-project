@@ -5,8 +5,9 @@ Usage, from the repo root:
 
 The model is the entry that backtest.lightgbm_model names, fitted once per
 level of backtest.quantile_levels (epf.models.lgbm.LgbmQuantileModel). Its
-name in the results is the name of the entry plus _quantiles. That name is
-not under backtest.test_models, so the test days are refused.
+name in the results is the name of the entry plus _quantiles. The test days
+are open to that name only when backtest.test_models or
+backtest.new_test_models lists it.
 
 The days, the cuts, the weather, the holidays, the history length and the
 days between two fits are those of the backtest command. For every delivery
@@ -367,9 +368,9 @@ def run(config: dict, split: str, experiments: list[str] | None = None) -> None:
         of EXPERIMENTS. None runs all of them.
     Output: nothing. Prints numbers and checks and writes the results rows
         and the forecasts. Ends with an error for an entry or levels that
-        the model refuses, for the test days, which backtest.test_models
-        does not open to this model, for an unknown split or experiment and
-        for a failed check.
+        the model refuses, for the test days, which neither
+        backtest.test_models nor backtest.new_test_models opens to this
+        model, for an unknown split or experiment and for a failed check.
     """
     experiments = list(EXPERIMENTS) if experiments is None else experiments
     try:

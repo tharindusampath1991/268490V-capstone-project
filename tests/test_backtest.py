@@ -16,6 +16,7 @@ from epf.data.splits import split_range
 from epf.data.validate import HOURLY, QUARTER_HOUR, WEATHER_TABLE, table_path
 from epf.evaluation.backtest import (
     backtest_zone,
+    check_split_allowed,
     count_checks,
     lag_check_days,
     matches_price_before,
@@ -266,6 +267,7 @@ def project_config(tmp_path, data_start: str = "2026-10-05") -> dict:
         "splits": {"validation_days": 5, "test_days": 10,
                    "validation_start": "2026-10-20", "test_start": "2026-10-25"},
         "backtest": {"refit_every_days": 7, "history_days": None, "test_models": ["naive"],
+                     "new_test_models": [],
                      "price_column": "price", "day_ahead_columns": ["load_forecast"],
                      "delayed_columns": ["actual_load"]},
         "models": {"naive": {"lag_days": 7}},
@@ -372,6 +374,51 @@ def test_run_refuses_the_test_days_for_a_model_that_is_not_listed(tmp_path):
         run(config, "naive", "test")
 
     assert not Path(config["paths"]["results"]).exists()
+
+
+GUARD_CONFIG = {"backtest": {"test_models": ["naive", "frozen"], "new_test_models": ["approved"]}}
+
+
+@pytest.mark.parametrize("name", ["frozen", "approved"])
+def test_the_test_days_are_open_to_a_name_of_either_list(name):
+    assert check_split_allowed(GUARD_CONFIG, name, "test") is None
+
+
+def test_the_test_days_refuse_a_name_of_neither_list_with_a_message_that_names_both_lists():
+    with pytest.raises(ValueError) as refused:
+        check_split_allowed(GUARD_CONFIG, "candidate", "test")
+
+    message = str(refused.value)
+    assert "'candidate'" in message and "test days" in message
+    assert "backtest.test_models lists ['naive', 'frozen']" in message
+    assert "backtest.new_test_models lists ['approved']" in message
+    assert "\n" not in message
+
+
+def test_the_validation_days_are_open_to_any_name():
+    assert check_split_allowed(GUARD_CONFIG, "candidate", "validation") is None
+
+
+@pytest.mark.parametrize("split", ["validation", "test"])
+def test_a_config_without_new_test_models_is_refused_on_every_split(split):
+    config = {"backtest": {"test_models": ["naive", "frozen"]}}
+
+    with pytest.raises(ValueError, match="backtest.new_test_models"):
+        check_split_allowed(config, "frozen", split)
+
+
+def test_run_scores_the_test_days_of_a_model_under_new_test_models_only(tmp_path):
+    config = project_config(tmp_path)
+    config["backtest"]["test_models"] = []
+    config["backtest"]["new_test_models"] = ["naive"]
+    save_tables(config)
+
+    run(config, "naive", "test")
+
+    core = saved(config, "backtest_core.csv")
+    assert core["split"].tolist() == ["test", "test"]
+    assert core["days"].tolist() == [10, 10]
+    assert core["mtus"].tolist() == [241, 964]
 
 
 def test_run_refuses_an_unknown_model(tmp_path):

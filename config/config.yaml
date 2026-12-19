@@ -112,7 +112,12 @@ backtest:
   # owner said yes (docs/DECISIONS.md, entry 101). The six zero-shot candidates that lost
   # stay refused.
   test_models: [naive, mstl_182, lgbm_load_826_slow, chronos2_84, timesfm25_84]
-  price_column: price             # known through the end of D-1
+  # Models opened to the test days beside test_models, by the owner's answers of 2026-12-19
+  # (docs/DECISIONS.md, entries 120 and 121). It starts empty. A name is added in its own
+  # commit, only after the commit of the pick or the method it belongs to. The comparison,
+  # significance and slices commands read test_models only.
+  new_test_models: []
+  price_column: price            # known through the end of D-1
   day_ahead_columns:              # day-ahead forecasts, known through the end of D
     - load_forecast
     - wind_onshore_forecast

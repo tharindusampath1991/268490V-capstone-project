@@ -790,6 +790,7 @@ def project_config(tmp_path) -> dict:
         "splits": {"validation_days": 5, "test_days": 10,
                    "validation_start": "2026-10-20", "test_start": "2026-10-25"},
         "backtest": {"refit_every_days": 7, "history_days": None, "test_models": ["naive"],
+                     "new_test_models": [],
                      "price_column": COLUMNS.price, "day_ahead_columns": list(COLUMNS.day_ahead),
                      "delayed_columns": list(COLUMNS.delayed), "weather_run_column": "run"},
         "open_meteo": {"variables": list(RULE.columns), "run_hour_utc": 0},

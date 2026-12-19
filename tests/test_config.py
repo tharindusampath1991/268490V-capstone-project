@@ -135,6 +135,16 @@ def test_project_config_opens_the_test_days_to_naive_and_the_frozen_models_only(
                                        backtest["timesfm25_model"]]
 
 
+def test_project_config_opens_the_test_days_to_no_new_model_yet():
+    backtest = load_config()["backtest"]
+    keys = list(backtest)
+
+    assert backtest["new_test_models"] == []
+    assert keys.index("new_test_models") == keys.index("test_models") + 1
+    assert backtest["test_models"] == ["naive", "mstl_182", "lgbm_load_826_slow",
+                                       "chronos2_84", "timesfm25_84"]
+
+
 def test_project_config_keeps_the_forecasts_under_the_folder_that_git_ignores():
     paths = load_config()["paths"]
 
@@ -334,6 +344,7 @@ def test_project_config_names_the_frozen_setting_of_each_zero_shot_model(key, fa
 
 
 def test_project_config_opens_the_test_days_to_no_zero_shot_setting_that_lost():
-    test_models = load_config()["backtest"]["test_models"]
+    backtest = load_config()["backtest"]
+    opened = backtest["test_models"] + backtest["new_test_models"]
 
-    assert set(test_models) & set(ZERO_SHOT_CANDIDATES) == {"chronos2_84", "timesfm25_84"}
+    assert set(opened) & set(ZERO_SHOT_CANDIDATES) == {"chronos2_84", "timesfm25_84"}

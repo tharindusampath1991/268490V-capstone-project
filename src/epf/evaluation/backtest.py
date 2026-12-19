@@ -7,7 +7,8 @@ One run scores a model on the validation or the test days, for experiment H
 (hourly table) and experiment Q (15-minute table) and every zone of the
 config. --experiment H or --experiment Q runs one of the two. The core zones
 run first and their files are written before the extra zones start. The test
-days are open only to the models listed under backtest.test_models.
+days are open only to the models listed under backtest.test_models or
+backtest.new_test_models.
 
 A model is an entry under models in the config, and --model takes its name.
 An entry may hold history_days, the days of history the model receives. An
@@ -219,11 +220,24 @@ def check_experiments(experiments: list[str]) -> None:
 
 
 def check_split_allowed(config: dict, model_name: str, split: str) -> None:
-    """Refuse the test days for a model that backtest.test_models does not list."""
-    allowed = config["backtest"]["test_models"]
-    if split == TEST and model_name not in allowed:
+    """Refuse the test days for a model that neither test-day list of the config holds.
+
+    Input: the config, with the lists backtest.test_models and
+        backtest.new_test_models, a model name and the split, VALIDATION or TEST.
+    Output: nothing. The validation days are open to every name.
+    Raises ValueError on every split when the config has no
+        backtest.new_test_models, and on the test days for a name that
+        neither list holds.
+    """
+    settings = config["backtest"]
+    if "new_test_models" not in settings:
+        raise ValueError("The config has no backtest.new_test_models, the second list of the "
+                         "models that may be scored on the test days.")
+    test_models, new_test_models = settings["test_models"], settings["new_test_models"]
+    if split == TEST and model_name not in test_models + new_test_models:
         raise ValueError(f"Model '{model_name}' may not be scored on the test days. "
-                         f"backtest.test_models lists {allowed}.")
+                         f"backtest.test_models lists {test_models}, "
+                         f"and backtest.new_test_models lists {new_test_models}.")
 
 
 def read_table(config: dict, table_name: str, zone_key: str, end: pd.Timestamp) -> pd.DataFrame:

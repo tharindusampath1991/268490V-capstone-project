@@ -7,7 +7,7 @@ Options:
     --experiment   a key of EXPERIMENTS. Without it the first one
     --split        validation or test. Without it validation. The test days
                    are open only when every model of --models stands under
-                   backtest.test_models
+                   backtest.test_models or backtest.new_test_models
     --without      a zone key. Adds block 5, the mean without that zone
     --bootstrap    the models of the bootstrap lines. Without it every model
                    but the winner
@@ -768,10 +768,11 @@ def check_request(request: Request, zone_keys: list[str]) -> None:
 def check_test_days_allowed(config: dict, request: Request) -> None:
     """Refuse the test days unless every model of the request may be scored on them.
 
-    Input: the config, with the allowed models under backtest.test_models,
-        and the request.
+    Input: the config, with the allowed models under backtest.test_models and
+        backtest.new_test_models, and the request.
     Raises ValueError that names the first model of the request that is not
-        listed, and the list. A request for the validation days is never refused.
+        listed, and both lists. A request for the validation days is refused
+        only when the config has no backtest.new_test_models.
     """
     for model in request.models:
         check_split_allowed(config, model, request.split)
@@ -785,9 +786,10 @@ def run(config: dict, request: Request) -> None:
         read before the first line is printed. The seed of the bootstrap is
         the seed of the config, set once for all groups. Ends with one line
         when the request does not fit together, the test days are asked for
-        a model that backtest.test_models does not list, a file does not
-        exist, a results file lacks a row of a model or the daily file holds
-        a row twice. The request is checked before a file is read.
+        a model that neither backtest.test_models nor backtest.new_test_models
+        lists, a file does not exist, a results file lacks a row of a model
+        or the daily file holds a row twice. The request is checked before a
+        file is read.
     """
     groups = zone_groups(config)
     seed = set_seed(config)

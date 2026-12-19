@@ -340,7 +340,7 @@ def project_config(tmp_path) -> dict:
                    "validation_start": "2026-10-20", "test_start": "2026-10-25"},
         "backtest": {"refit_every_days": 7, "history_days": None,
                      "lightgbm_model": "lgbm_small", "quantile_levels": list(LEVELS),
-                     "test_models": ["naive", "lgbm_small"],
+                     "test_models": ["naive", "lgbm_small"], "new_test_models": [],
                      "price_column": COLUMNS.price, "day_ahead_columns": list(COLUMNS.day_ahead),
                      "delayed_columns": list(COLUMNS.delayed), "weather_run_column": "run"},
         "open_meteo": {"variables": ["temperature_2m", "shortwave_radiation"],
@@ -535,9 +535,26 @@ def test_run_refuses_the_test_days_with_one_line_and_writes_nothing(tmp_path):
 
     assert refused.value.code == (
         "Model 'lgbm_small_quantiles' may not be scored on the test days. "
-        "backtest.test_models lists ['naive', 'lgbm_small'].")
+        "backtest.test_models lists ['naive', 'lgbm_small'], "
+        "and backtest.new_test_models lists [].")
     assert not Path(config["paths"]["results"]).exists()
     assert not Path(config["paths"]["forecasts"]).exists()
+
+
+def test_run_scores_the_test_days_when_new_test_models_lists_the_quantile_name(tmp_path):
+    config = project_config(tmp_path)
+    config["backtest"]["new_test_models"] = [NAME]
+    save_tables(config)
+
+    run(config, "test")
+
+    core = saved(config, "quantile_core.csv")
+    assert core["model"].tolist() == [NAME] * 2
+    assert core["split"].tolist() == ["test"] * 2
+    assert core["first_day"].tolist() == ["2026-10-25"] * 2
+    assert core["last_day"].tolist() == ["2026-11-03"] * 2
+    assert core["days"].tolist() == [10, 10]
+    assert core["mtus"].tolist() == [241, 964]
 
 
 def test_a_second_run_adds_rows_with_the_same_scores_and_writes_the_forecasts_again(tmp_path):
