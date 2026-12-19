@@ -337,7 +337,8 @@ def test_project_config_forbids_timesfm_to_cut_a_forecast_at_zero():
 
 
 @pytest.mark.parametrize("key, family, name", [("chronos2_model", "chronos2", "chronos2_84"),
-                                               ("timesfm25_model", "timesfm25", "timesfm25_84")])
+                                               ("timesfm25_model", "timesfm25", "timesfm25_84"),
+                                               ("chronos2_cov_model", "chronos2_cov", "chronos2_fcst_84")])
 def test_project_config_names_the_frozen_setting_of_each_zero_shot_model(key, family, name):
     config = load_config()
 
