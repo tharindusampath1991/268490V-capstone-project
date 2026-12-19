@@ -134,7 +134,7 @@ NODES = [
     Node("backtest", "3. Backtest\none forecast per zone and\ndelivery day, then its score,\n"
          "and a LoRA timing trial",
          COMMAND, ("src/epf/evaluation/backtest.py", "src/epf/evaluation/quantiles.py",
-                   "scripts/finetune_trial.py")),
+                   "src/epf/evaluation/zero_shot_quantiles.py", "scripts/finetune_trial.py")),
     Node("results", "Forecasts and results\n{folder}\nreports/results, CSV files",
          DATA, ("reports/results/backtest_core.csv", "reports/results/daily_core.csv",
                 "reports/results/quantile_core.csv"), key="forecasts"),

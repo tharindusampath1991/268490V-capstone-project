@@ -726,7 +726,8 @@ def test_a_zone_gets_the_days_cuts_weather_holidays_and_history_of_the_backtest(
     for zone in ordered_zones(config):
         point, quantile = PointRecorder("lgbm_small"), Recorder()
         backtest.backtest_zone(config, zone, experiment, "validation", point, run_info)
-        quantile_zone(config, zone, experiment, "validation", quantile, run_info)
+        quantile_zone(config, zone, experiment, "validation", quantile, run_info,
+                      backtest.model_history(config, "lgbm_small"))
 
         assert [inputs.delivery_day.day for inputs in quantile.fits] == [20, 22, 24]
         assert len(quantile.fits) == len(point.fits)
@@ -743,10 +744,23 @@ def test_a_validation_run_hands_the_model_no_row_of_the_test_days(tmp_path):
     save_tables(config)
     model = Recorder()
 
-    quantile_zone(config, ordered_zones(config)[0], "H", "validation", model, {})
+    quantile_zone(config, ordered_zones(config)[0], "H", "validation", model, {},
+                  backtest.model_history(config, "lgbm_small"))
 
     newest = max(inputs.day_ahead.index.max() for inputs in model.predicts)
     assert newest == market_time("2026-10-25") - timedelta(hours=1)
+
+
+def test_a_zone_gets_the_history_days_it_is_given(tmp_path):
+    config = project_config(tmp_path)
+    save_tables(config)
+    model = Recorder()
+
+    quantile_zone(config, ordered_zones(config)[0], "H", "validation", model, {}, 5)
+
+    # The validation days start on 2026-10-20. Five days of history start on 2026-10-15,
+    # although the entry lgbm_small has 12.
+    assert model.predicts[0].prices.index.min() == market_time("2026-10-15")
 
 
 # The command line.

@@ -13,13 +13,14 @@ import pytest
 
 from epf.data.market_time import delivery_days, hourly_index, quarter_hour_index
 from epf.evaluation.backtest import build_model, run, run_days
-from epf.evaluation.cutoff import Columns, day_inputs
+from epf.evaluation.cutoff import Columns, DayInputs, day_inputs
 from epf.models.chronos2 import Chronos2Model
 
 MARKET_TZ = "Europe/Berlin"
 COLUMNS = Columns(price="price", day_ahead=("load_forecast",), delayed=("actual_load",))
 SOURCE = {"model_id": "amazon/chronos-2", "revision": "abc123", "device": "cpu"}
 ENTRY = {"family": "chronos2", "context_days": 7}
+LEVELS = (0.05, 0.25, 0.5, 0.75, 0.95)
 
 
 class StubPipeline:
@@ -80,6 +81,12 @@ def model_and_stub(entry: dict = ENTRY) -> tuple[Chronos2Model, StubPipeline, Lo
     stub = StubPipeline()
     loader = Loader(stub)
     return Chronos2Model("candidate", entry, SOURCE, 42, load=loader), stub, loader
+
+
+def one_day(table: pd.DataFrame, day: str) -> DayInputs:
+    """The inputs of one hourly delivery day, cut as the backtest cuts them."""
+    day_start, day_end = market_time(day), market_time(day_after(day))
+    return day_inputs(table, day_start, day_end, hourly_index(day_start, day_end), COLUMNS)
 
 
 def forecasts(model: Chronos2Model, table: pd.DataFrame, first_day: str, count: int = 1,
@@ -199,6 +206,42 @@ def test_a_forecast_before_the_pipeline_is_loaded_is_refused():
 
     with pytest.raises(ValueError, match="candidate.*not been loaded"):
         model.predict(inputs)
+
+
+def test_predict_quantiles_answers_the_levels_in_the_order_given_without_sorting():
+    model, stub, _ = model_and_stub()
+    inputs = one_day(running_table("2026-06-01", "2026-07-03"), "2026-07-01")
+    model.fit(inputs)
+
+    frame = model.predict_quantiles(inputs, (0.95, 0.5, 0.05))
+
+    assert stub.calls[-1]["quantile_levels"] == [0.95, 0.5, 0.05]
+    assert list(frame.columns) == [0.95, 0.5, 0.05]
+    assert frame.index.equals(inputs.target_index)
+    # The last price before the day is 719, so the median of the first hour is 720.
+    assert frame.iloc[0].tolist() == [724.5, 720.0, 715.5]
+
+
+def test_the_half_level_of_predict_quantiles_is_the_forecast_of_predict():
+    model, stub, _ = model_and_stub()
+    inputs = one_day(running_table("2026-06-01", "2026-07-03"), "2026-07-01")
+    model.fit(inputs)
+
+    point = model.predict(inputs)
+    frame = model.predict_quantiles(inputs, LEVELS)
+
+    np.testing.assert_array_equal(frame[0.5].to_numpy(), point.to_numpy())
+    assert stub.calls[-1]["inputs"][0].tolist() == stub.calls[-2]["inputs"][0].tolist()
+    assert stub.calls[-1]["context_length"] == stub.calls[-2]["context_length"] == 168
+    assert stub.calls[-1]["prediction_length"] == 24
+
+
+def test_predict_quantiles_before_the_pipeline_is_loaded_is_refused():
+    model, _, _ = model_and_stub()
+    inputs = one_day(running_table("2026-06-01", "2026-07-03"), "2026-07-01")
+
+    with pytest.raises(ValueError, match="candidate.*not been loaded"):
+        model.predict_quantiles(inputs, LEVELS)
 
 
 def test_a_context_above_the_limit_of_the_model_is_refused():

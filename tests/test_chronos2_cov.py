@@ -601,3 +601,48 @@ def test_the_backtest_refuses_the_family_in_a_config_without_a_section(section):
 
     with pytest.raises(ValueError, match=f"'cov_7'.*chronos2_cov.*'{section}'"):
         build_model(config, "cov_7")
+
+
+class LevelStub:
+    """Answers level l of step k with the last target value plus k plus 10 times (l - 0.5).
+
+    It keeps every call, with the keyword options the wrapper hands over.
+    """
+
+    model_context_length = 8192
+
+    def __init__(self):
+        self.calls: list[dict] = []
+
+    def predict_quantiles(self, inputs, prediction_length, quantile_levels, **options):
+        self.calls.append({"inputs": inputs, "quantile_levels": list(quantile_levels), **options})
+        median = (np.asarray(inputs[0]["target"])[-1]
+                  + np.arange(1, prediction_length + 1, dtype=np.float32))
+        levels = np.array(quantile_levels, dtype=np.float32)
+        return [median[None, :, None] + 10 * (levels[None, None, :] - 0.5)], [median[None, :]]
+
+
+def test_the_half_level_of_predict_quantiles_is_the_forecast_of_predict_with_covariates():
+    stub = LevelStub()
+    model = chronos2_cov.Chronos2CovModel("candidate", ENTRY, SOURCE, FEATURES, 42,
+                                          load=lambda source, seed: stub)
+    table, weather = cov_table("2026-06-01", "2026-07-03"), cov_weather("2026-06-01", "2026-07-03")
+    day_start, day_end = market_time("2026-07-01"), market_time("2026-07-02")
+    inputs = day_inputs(table, day_start, day_end, hourly_index(day_start, day_end), COLUMNS,
+                        None, weather, RULE, frozenset({date(2026, 7, 1)}))
+    model.fit(inputs)
+
+    point = model.predict(inputs)
+    frame = model.predict_quantiles(inputs, (0.05, 0.25, 0.5, 0.75, 0.95))
+
+    assert list(frame.columns) == [0.05, 0.25, 0.5, 0.75, 0.95]
+    assert frame.index.equals(inputs.target_index)
+    assert stub.calls[-1]["quantile_levels"] == [0.05, 0.25, 0.5, 0.75, 0.95]
+    np.testing.assert_array_equal(frame[0.5].to_numpy(), point.to_numpy())
+    # The same dict reaches the pipeline. assert_array_equal counts NaN as equal to NaN.
+    first, second = stub.calls[-2]["inputs"][0], stub.calls[-1]["inputs"][0]
+    np.testing.assert_array_equal(first["target"], second["target"])
+    for key in ("past_covariates", "future_covariates"):
+        assert list(first[key]) == list(second[key])
+        for name in first[key]:
+            np.testing.assert_array_equal(first[key][name], second[key][name])

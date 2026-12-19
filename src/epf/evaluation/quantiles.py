@@ -47,6 +47,7 @@ import sys
 import time
 from dataclasses import dataclass
 from datetime import date
+from typing import Protocol
 
 import numpy as np
 import pandas as pd
@@ -71,6 +72,7 @@ from epf.evaluation.backtest import (
 )
 from epf.evaluation.cutoff import (
     Columns,
+    DayInputs,
     WeatherRule,
     check_columns,
     cut_columns,
@@ -93,6 +95,21 @@ class ZoneQuantiles:
     row: dict                 # one row of quantile_{group}.csv. Empty when a check failed.
     scored: pd.DataFrame      # the sorted quantiles and the actual price per market time unit
     checks: dict[str, bool]   # check name to passed
+
+
+class QuantileModel(Protocol):
+    """What the quantile loop asks of a model."""
+
+    name: str
+    levels: tuple[float, ...]
+    seed: int
+
+    @property
+    def params(self) -> dict: ...
+
+    def fit(self, inputs: DayInputs) -> None: ...
+
+    def predict_quantiles(self, inputs: DayInputs) -> pd.DataFrame: ...
 
 
 def quantile_model(config: dict) -> LgbmQuantileModel:
@@ -122,7 +139,7 @@ def quantile_model(config: dict) -> LgbmQuantileModel:
 
 
 def run_quantile_days(table: pd.DataFrame, days: list[Day], make_index: MakeIndex,
-                      model: LgbmQuantileModel, columns: Columns, refit_every_days: int,
+                      model: QuantileModel, columns: Columns, refit_every_days: int,
                       history_days: int | None = None, weather: pd.DataFrame | None = None,
                       rule: WeatherRule | None = None,
                       holidays: frozenset[date] = frozenset()) -> tuple[pd.DataFrame, float]:
@@ -252,17 +269,17 @@ def scored_frame(ordered: pd.DataFrame, actual: pd.Series) -> pd.DataFrame:
 
 
 def quantile_zone(config: dict, zone: Zone, experiment: str, split: str,
-                  model: LgbmQuantileModel, run_info: dict) -> ZoneQuantiles:
+                  model: QuantileModel, run_info: dict,
+                  history_days: int | None) -> ZoneQuantiles:
     """Run one zone and experiment, sort the quantiles, score them and run the checks.
 
     Input: the config, the zone, the experiment name (a key of EXPERIMENTS),
-        the split, the model and the row values that are the same for the
-        whole run.
+        the split, the model, the row values that are the same for the
+        whole run, and the days of history the model receives, None for all.
     Output: the results row, the sorted forecasts with the actual prices and
         the checks. When a check fails the row is empty and only the checks
         say why. The table, the days, the weather, the holidays and the days
-        between two fits are read as backtest_zone reads them. The history
-        length is that of the entry that backtest.lightgbm_model names.
+        between two fits are read as backtest_zone reads them.
     """
     table_name, make_index = EXPERIMENTS[experiment]
     market_tz = config["market"]["timezone"]
@@ -276,7 +293,7 @@ def quantile_zone(config: dict, zone: Zone, experiment: str, split: str,
 
     quantiles, seconds = run_quantile_days(
         table, days, make_index, model, columns, config["backtest"]["refit_every_days"],
-        model_history(config, config["backtest"]["lightgbm_model"]), weather, rule, holidays)
+        history_days, weather, rule, holidays)
     peak = results.peak_memory_mb()
     ordered, changed = sort_quantiles(quantiles)
     actual = table.loc[ordered.index, columns.price]
@@ -296,19 +313,22 @@ def quantile_zone(config: dict, zone: Zone, experiment: str, split: str,
 
 
 def run_group(config: dict, group: str, zones: list[Zone], split: str,
-              model: LgbmQuantileModel, run_info: dict, experiments: list[str]) -> None:
+              model: QuantileModel, run_info: dict, experiments: list[str]) -> None:
     """Run the experiments for the zones of one group, then write the files of the group.
 
+    The model receives the history of the entry that backtest.lightgbm_model names.
     Output: nothing. Prints one line of numbers and one line of checks per
         zone and experiment. Ends with an error and writes nothing when a
         table is missing, a model input is refused or a check fails.
     """
     print(f"\n===== {group} zones, {split} days, model {model.name} =====")
+    history = model_history(config, config["backtest"]["lightgbm_model"])
     outcomes = []
     for experiment in experiments:
         for zone in zones:
             try:
-                outcome = quantile_zone(config, zone, experiment, split, model, run_info)
+                outcome = quantile_zone(config, zone, experiment, split, model, run_info,
+                                        history)
             except (FileNotFoundError, ValueError) as error:
                 sys.exit(f"{zone.key} {experiment}: {error}")
             print_outcome(zone.key, experiment, outcome)
@@ -341,7 +361,7 @@ def print_outcome(zone_key: str, experiment: str, outcome: ZoneQuantiles) -> Non
     print(f"{zone_key:6s} {experiment}  " + " | ".join(marks), flush=True)
 
 
-def run_values(config: dict, model: LgbmQuantileModel, split: str) -> dict:
+def run_values(config: dict, model: QuantileModel, split: str) -> dict:
     """Return the row values that are the same for every zone and experiment of a run.
 
     They are the run values of a backtest row. history_days is that of the
