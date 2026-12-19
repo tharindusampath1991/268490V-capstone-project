@@ -1311,3 +1311,36 @@ The solar covariate of SE_1 to SE_4 is empty, like the solar feature of LightGBM
 - Alternative rejected: A second comparison on experiment Q with its own winner. It would give the model two settings.
 - Checks: `backtest_core.csv` grew by 7 lines and `daily_core.csv` by 420. No earlier line changed: their first 372 and 24361 lines equal, byte for byte, copies made before the run. No other file under `reports/results/` changed. The seven new rows carry the run start 2026-12-19T10:10:42Z. The naive MAE of the new rows equals that of the saved naive rows: the largest difference is 0.00e+00. Unlike the three run logs of entry 126, the log of this run holds no warning about unauthenticated requests to the Hugging Face hub. Why was not checked.
 - Limits: The setting was not tuned on the 15-minute prices. No bootstrap was run on experiment Q, so the gaps there have no interval. The 60 days are one summer. Why the Q value is higher than the H value in four zones was not measured. Why the day loops took 1054.9 seconds on Q against 217.2 on H was not measured either.
+
+## 128. The price-only twin of the frozen LightGBM setting on the validation days
+- Date: 2026-12-19. Picked by the owner on 2026-12-19 (entry 120, D10): the twin with the groups price and calendar, 400 trees, a learning rate of 0.025 and `history_days: 826`, named in the config before any run, scored on the validation days of H and Q and then once on the test days. Its config entry was committed in `f4c452e` at 2026-12-19T09:19:24Z, before any run of the day (entry 125). The run started at 2026-12-19T10:33:27Z. Proposed: the reading below and the rest of the entry wait for the owner's approval.
+- Decision: `lgbm_price_826_slow` was scored once on the validation days of experiments H and Q. It differs from `lgbm_load_826_slow` in its groups only: `[price, calendar]` against `[price, calendar, load_forecast, wind_forecast, solar_forecast, actual_load]`. It is no candidate and replaces nothing.
+- Result: 60 validation days, 2026-06-23 to 2026-08-21, 1440 hours and 5760 quarter-hours per zone. The run ended with exit code 0 and passed its four checks in all seven zones on both experiments. The rows below are those that `python -m epf.evaluation.tables --split validation` prints for these models, with `--experiment H` and with `--experiment Q`. Run time is the sum of the seven day loops in seconds. The command took 236 seconds from start to end for both experiments.
+
+Experiment H:
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean | Run time |
+|---|---|---|---|---|---|---|---|---|---|
+| `lgbm_load_826_slow` | 0.4909 | 0.5548 | 0.5707 | 0.6235 | 0.5122 | 0.4890 | 0.4797 | 0.5316 | 436.8 |
+| `lgbm_price_826_slow` | 0.7346 | 0.5989 | 0.6592 | 0.6517 | 0.6098 | 0.6336 | 0.5899 | 0.6397 | 149.6 |
+| `lgbm_price` | 0.7064 | 0.6547 | 0.7248 | 0.6277 | 0.5887 | 0.6617 | 0.6340 | 0.6569 | 1207.1 |
+| `mstl_182` | 0.7106 | 0.6521 | 0.7165 | 0.7317 | 0.6666 | 0.6596 | 0.6837 | 0.6887 | 565.9 |
+| `naive` | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 2.1 |
+
+Experiment Q:
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean | Run time |
+|---|---|---|---|---|---|---|---|---|---|
+| `lgbm_load_826_slow` | 0.5304 | 0.5784 | 0.6227 | 0.6911 | 0.6059 | 0.5040 | 0.5152 | 0.5782 | 215.3 |
+| `mstl_182` | 0.6611 | 0.6528 | 0.7160 | 0.7267 | 0.6682 | 0.6617 | 0.6955 | 0.6831 | 10603.2 |
+| `lgbm_price_826_slow` | 0.7754 | 0.6070 | 0.7364 | 0.7027 | 0.6751 | 0.6520 | 0.6353 | 0.6834 | 80.6 |
+| `naive` | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0 |
+
+SE_1 and SE_2 are near-duplicates (entry 48), so the mean counts the north of Sweden about twice.
+
+- What the numbers support: The differences below come from `python -m epf.evaluation.firmness` with `--winner lgbm_load_826_slow`, a bootstrap over the 60 days with 2000 resamples of whole days and seed 42. A plus sign means that the model named is worse than `lgbm_load_826_slow`. On experiment H the twin is +0.1087 (95% interval +0.0799 to +0.1404). On experiment Q it is +0.1059 (+0.0766 to +0.1379). So on these days the load, wind and solar forecast and actual load at D-2 together lower the error of LightGBM on both experiments. This pair is the RQ2 answer for LightGBM on the validation days. The other lines also lie outside zero: `lgbm_price` is +0.1260 (+0.0887 to +0.1702) on H, and `mstl_182` is +0.1588 (+0.1167 to +0.2062) on H and +0.1063 (+0.0663 to +0.1516) on Q.
+- What the numbers do not show: No bootstrap line of the two commands has an interval that holds zero. The bootstrap compares each model with `lgbm_load_826_slow` only. So the twin against `lgbm_price` (0.6397 and 0.6569 on H) and against `mstl_182` (0.6397 and 0.6887 on H, 0.6834 and 0.6831 on Q) has no interval. The pair does not split the gain between the forecasts and actual load. Entry 88 found that actual load adds nothing beside the forecasts: `lgbm_load` against `lgbm_fcst` is +0.0001 (-0.0035 to +0.0034). So the gap of this pair is mostly the gap of the day-ahead forecasts, but entry 88 measured that on all history with 100 trees, not on this window. `lgbm_price` differs from the twin in its window and its trees, so that pair says nothing about the inputs.
+- The other blocks of the firmness command: Of the models given, `lgbm_load_826_slow` is the best in all seven zones on both experiments. The twin is behind it in both halves of the days: 0.6508 and 0.6419 against 0.5375 and 0.5365 on H, and 0.6958 and 0.6812 against 0.5834 and 0.5795 on Q. Without SE_2 the twin has 0.6446 on H and 0.6848 on Q, against 0.5348 and 0.5736.
+- Checks: Both results files only grew, by 14 and 840 lines. Their first 379 and 24781 lines equal, byte for byte, copies made before the run, and no other file under `reports/results/` changed. The 14 new rows carry the run start 2026-12-19T10:33:29Z. The naive MAE of the new rows equals that of the saved naive rows: the largest difference is 0.00e+00 on both experiments. The firmness command computed the MAE and the relative MAE of 28 model and zone pairs on H and 21 on Q again from the forecast files. The largest relative difference to the saved rows is 0.0e+00. It found 0 forecasts outside the validation days, 0 actual prices that differ from the processed tables and 0 empty forecasts, with 60 days per model and zone. The line of `mstl_182` on H is the same as in entry 88.
+- Cost: The command took 236 seconds from start to end for both experiments. The day loops took 149.6 seconds on H and 80.6 on Q, with a peak memory of 300 MB and 306 MB. On the same days the day loops of `lgbm_load_826_slow` took 436.8 and 215.3 seconds (entries 88 and 99).
+- Limits: The 60 days are one summer. The bootstrap treats the days as independent, so its intervals are likely too narrow. On experiment Q the window of 826 days does not apply (entry 89). The twin reads no solar feature, so the empty Swedish solar forecast plays no role in it. The frozen setting has an empty solar feature in the four Swedish zones (entry 71). The ES days without a wind and a solar forecast, 2026-11-06 to 2026-11-12, lie in the test days, not here.
