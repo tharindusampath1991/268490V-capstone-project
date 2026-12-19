@@ -186,7 +186,7 @@ Once the tables are built, this scores the seasonal naive forecast on the 60 val
 - Results go to `reports/results/`, which is committed. Its three CSV files cover all seven zones. `backtest_core.csv` holds one row per run, zone and experiment. Each row has the metrics, the config entry of the model, the seed, the run time, the peak memory and the hardware. The `features` section of the config is not in the row. `daily_core.csv` holds the losses per delivery day. `quantile_core.csv` holds the scores of the quantile forecasts (see "LightGBM" below). A fourth file, `comparison_core.md`, is written by the comparison command from `backtest_core.csv` (see "Model comparison" below).
 - A run adds rows to `backtest_core.csv`, so a second run shows as a second set of rows.
 - Forecasts per market time unit are saved under `data/forecasts/`, which git ignores.
-- `--split test` scores the 90 test days. It works only for a model listed under `backtest.test_models` in the config: the naive forecast, `mstl_182`, the statistical baseline, `lgbm_load_826_slow`, the LightGBM model, and the two zero-shot settings `chronos2_84` and `timesfm25_84` (DECISIONS entries 50, 58, 67, 90 and 101). Each of the five test runs was done once, between 24 and 27 Nov 2026. None of them is run again.
+- `--split test` scores the 90 test days. It works only for a model listed under `backtest.test_models` or `backtest.new_test_models` in the config. `backtest.test_models` lists the naive forecast, `mstl_182`, the statistical baseline, `lgbm_load_826_slow`, the LightGBM model, and the two zero-shot settings `chronos2_84` and `timesfm25_84` (DECISIONS entries 50, 58, 67, 90 and 101). Each of these five test runs was done once, between 24 and 27 Nov 2026. `backtest.new_test_models` lists the six names that the test-day runs of 19 Dec 2026 needed (DECISIONS entries 121 and 132). Of these, `chronos2_fcst_84`, Chronos-2 with covariates, and `lgbm_price_826_slow`, the price-only twin of the LightGBM model, were each scored on the test days once on 19 Dec 2026 (DECISIONS entries 133 and 134). None of these test runs is run again.
 
 MAE and RMSE are in EUR/MWh. Price levels differ several-fold between zones, so zones are compared on relative MAE only.
 
@@ -310,7 +310,7 @@ This prints how firm the choice between the settings is:
 
 - It prints the MAE computed again from the saved forecasts, the mean by half of the days, the zones each setting wins, a bootstrap over whole delivery days, the mean without one zone, the relative MAE by hour and by week, the days on which the winner is worse than the naive forecast, and the share of its error in its 6 worst days.
 - It only reads: the saved rows, the processed tables and the forecasts under `data/forecasts/`. So the backtest of every named setting must have run on the machine first. It takes about 5 seconds and writes no file.
-- It reads the validation days. It refuses the test days unless every named model is listed under `backtest.test_models` (DECISIONS entry 83).
+- It reads the validation days. It refuses the test days unless every named model is listed under `backtest.test_models` or `backtest.new_test_models` (DECISIONS entries 83 and 121).
 
 ### Quantile forecasts
 
@@ -323,7 +323,7 @@ The same setting also gives prediction intervals:
 - It fits one set of trees per level, for the levels 0.05, 0.25, 0.50, 0.75 and 0.95 (`backtest.quantile_levels`). The features, the window and the parameters are those of `lgbm_load_826_slow`.
 - The levels are fitted apart, so their values can cross. The command sorts the five values of each market time unit before it scores them, and reports the share of market time units that sorting changed.
 - It adds one row per zone and experiment to `reports/results/quantile_core.csv`: the pinball loss per level, the coverage and the width of the 50% and the 90% interval, and the crossing share. A second run adds a second set of rows.
-- It scores the validation days only and takes about 18 minutes. The test days are refused (DECISIONS entry 91).
+- It scored the validation days in about 18 minutes (DECISIONS entry 91). The test days are open to it only while `lgbm_load_826_slow_quantiles` is listed under `backtest.test_models` or `backtest.new_test_models`. It scored the test days once on 19 Dec 2026, in 997 seconds, about 17 minutes (DECISIONS entries 132 and 135). Neither run is made again.
 
 Means over the seven zones on the 60 validation days:
 
@@ -332,7 +332,7 @@ Means over the seven zones on the 60 validation days:
 | H | 5.2845 | 0.3848 | 0.7538 | 0.2027 |
 | Q | 5.7518 | 0.3407 | 0.7328 | 0.3027 |
 
-The intervals are too narrow in every zone and on both experiments: the 90% interval holds about 75% of the prices on H and about 73% on Q. They are reported as they are and were not widened. The values per zone are in DECISIONS entry 91.
+The intervals are too narrow in every zone and on both experiments: the 90% interval holds about 75% of the prices on H and about 73% on Q. These rows are reported as they are, and the intervals widened by `python -m epf.evaluation.widening` stand in rows of their own, under `lgbm_load_826_slow_quantiles_widened` (DECISIONS entry 131). The values per zone are in DECISIONS entry 91.
 
 ## Zero-shot foundation models
 

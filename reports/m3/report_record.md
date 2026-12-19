@@ -182,21 +182,241 @@ When the code was built, each cut was moved on purpose once, and 16 or 17 tests 
 
 ## 4. Models
 
-Planned for Sat 19 Dec.
+Sources of this part: `config/config.yaml` (`models`, `backtest`, `foundation_models`), `docs/DECISIONS.md` entries 50 to 52, 54, 64, 66, 67, 71, 87 to 91, 93 to 99, 101, 120, 121 and 124 to 135, and `docs/MODEL_NOTES.md`. The rows of every point forecast are in `reports/results/backtest_core.csv` and `reports/results/daily_core.csv`. The forecasts per market time unit are under `data/forecasts/`, which git ignores (`docs/DECISIONS.md` entry 54).
+
+Every model below runs through the same backtest, for all seven zones on experiments H and Q. Each has one setting for all zones. Every model gets only the inputs of part 3, through `DayInputs` (`docs/DECISIONS.md` entry 51).
+
+### `naive`, the seasonal naive forecast
+
+- What it reads: the price only.
+- Its setting: each market time unit of D gets the price at the same wall-clock time in Europe/Berlin 7 calendar days earlier (`models.naive.lag_days`). Where that time does not exist on D-7 or exists twice, it takes the price exactly 168 hours before the target (`docs/DECISIONS.md` entry 52).
+- How the setting was chosen: it was not tuned. `lag_days` is the definition of the model (`docs/DECISIONS.md` entry 52, Limit).
+- Its role: it is the reference of the relative MAE. It was scored on the validation and on the test days on 2026-11-24, each once (`docs/DECISIONS.md` entry 50).
+
+### `mstl_182`, the statistical baseline
+
+- What it reads: the price history only (`docs/DECISIONS.md` entry 64).
+- Its setting: MSTL of `statsforecast` with a daily and a weekly season, fitted on the last 182 days and refitted every 7 days (`docs/PROJECT_CONTEXT.md` §5). On experiment Q the seasons are 96 and 672 quarter-hours (`docs/DECISIONS.md` entry 66).
+- How the setting was chosen: from 15 settings of AutoARIMA, AutoETS and MSTL, on the validation days of experiment H, by the rule below (`docs/DECISIONS.md` entry 64).
+- Its runs: the validation days of H and Q, and the test days once on 2026-11-25 (`docs/DECISIONS.md` entries 64, 66 and 67). The config names it under `backtest.statistical_baseline`.
+
+### `lgbm_load_826_slow`, the LightGBM model
+
+- What it reads: the feature groups price, calendar, load forecast, wind forecast, solar forecast and actual load at D-2. The solar features of the four Swedish zones are empty (`docs/DECISIONS.md` entries 71 and 88).
+- Its setting: the squared error, 400 trees with a learning rate of 0.025, the other LightGBM defaults, and a moving window of 826 days, refitted every 7 days (`docs/DECISIONS.md` entry 88). On experiment Q the 15-minute table starts on 2025-10-01, so the window of 826 days does not apply there (`docs/DECISIONS.md` entry 89).
+- How the setting was chosen: from 11 candidates, on the validation days of experiment H, by the rule below (`docs/DECISIONS.md` entries 87 and 88).
+- Its runs: the validation days of H and Q, and the test days once on 2026-11-26 (`docs/DECISIONS.md` entries 88 to 90). The config names it under `backtest.lightgbm_model`.
+
+### `lgbm_price_826_slow`, the price-only twin of the LightGBM model
+
+- What it reads: the feature groups price and calendar only.
+- Its setting: everything else is that of `lgbm_load_826_slow`: 400 trees, a learning rate of 0.025 and `history_days: 826` (`docs/DECISIONS.md` entries 120, D10, and 128).
+- How the setting was chosen: no rule picked it. It is no candidate and replaces nothing. The owner named it in D10 (`docs/DECISIONS.md` entry 120). It was set in the config in commit `f4c452e`, before any run of 19 Dec 2026 (`docs/DECISIONS.md` entries 125 and 128).
+- Its role: the twin against `lgbm_load_826_slow` is the RQ2 answer for LightGBM. The two differ in their feature groups only (`docs/DECISIONS.md` entries 128 and 134).
+- Its runs: the validation days of H and Q, and the test days once, both on 2026-12-19 (`docs/DECISIONS.md` entries 128 and 134).
+
+### `chronos2_84` and `timesfm25_84`, the zero-shot settings
+
+- What they read: the price history only. They fit nothing. For each delivery day they read the last 84 days of prices before the price cut: 2016 hours or 8064 quarter-hours (`docs/DECISIONS.md` entry 94, `docs/PROJECT_CONTEXT.md` §5).
+- Their setting: the context of 84 days. The point forecast is the median of each model (`docs/DECISIONS.md` entry 95). The options of TimesFM are fixed, with `infer_is_positive: false`, because prices go negative (`docs/DECISIONS.md` entry 96). The model IDs and the pinned revisions are in the config under `foundation_models`: `amazon/chronos-2` and `google/timesfm-2.5-200m-pytorch` (`docs/DECISIONS.md` entry 93).
+- How the setting was chosen: from four context lengths per model, 14, 28, 56 and 84 days, on the validation days of experiment H, by the rule below (`docs/DECISIONS.md` entries 97 and 98).
+- Their runs: the validation days of H and Q, and the test days once on 2026-11-27 (`docs/DECISIONS.md` entries 98, 99 and 101). The config names them under `backtest.chronos2_model` and `backtest.timesfm25_model`.
+
+### `chronos2_fcst_84`, Chronos-2 with covariates
+
+- What it reads: the price history of the last 84 days, and covariates. The covariates are the calendar and the day-ahead load, wind and solar forecast. They stand on the market time units of the context as past covariates, and on those of D as future covariates (`docs/DECISIONS.md` entries 124 and 126).
+- The calendar: `hour`, `quarter_hour` on experiment Q only, and `weekday` from 0 on Monday to 6 on Sunday, all as numbers. A holiday counts as a Sunday. A 0/1 holiday column would enter the model at about 12.2 after its scaling, where usual values lie near plus or minus 2 (`docs/DECISIONS.md` entries 120 and 124).
+- Empty values: NaN is handed over as it is, and the model masks it. A zone that lacks one of the summed columns gets the sum of the columns it has. Only DE_LU has an offshore wind column, so in the other six zones the wind covariate is the onshore forecast. The solar covariate of SE_1 to SE_4 is empty (`docs/DECISIONS.md` entry 124).
+- Its setting: the family `chronos2_cov` in `src/epf/models/chronos2_cov.py`, with the groups `calendar`, `load_forecast`, `wind_forecast` and `solar_forecast` and 84 days of context. It uses the model section of `chronos2_84`, so the same pinned revision. The point forecast is the 0.5 quantile (`docs/DECISIONS.md` entries 124 and 126).
+- How the setting was chosen: from three nested candidates, on the validation days of experiment H, by the rule below. `chronos2_load_84` adds actual load at D-2, and `chronos2_all_84` adds weather too (`docs/DECISIONS.md` entries 125 and 126). The three are a tie inside the noise, so the freeze means that the rule picks this setting (`docs/DECISIONS.md` entry 126).
+- Its runs: the validation days of H and Q, and the test days once, all on 2026-12-19 (`docs/DECISIONS.md` entries 126, 127 and 133). The two candidates that lost have no test row. The config names it under `backtest.chronos2_cov_model`.
+
+### How a setting was chosen
+
+- The rule, in the words of `docs/DECISIONS.md` entry 64, which entries 87, 97 and 125 repeat: "The winner is the setting with the lowest mean relative MAE over the seven zones on the validation days of experiment H, among the settings whose run passes every check. Run time is reported and does not decide."
+- Since entry 87 the rule adds, and entries 97 and 125 keep: "A mean clearly below 0.42, the low end of the published range (PROJECT_CONTEXT §7), starts a search for leakage before a winner is named."
+- The tie-break, for two settings with the same mean to four decimals: the shorter context wins for the zero-shot settings (`docs/DECISIONS.md` entry 97), and fewer inputs win for the covariate candidates, A before B before C (`docs/DECISIONS.md` entry 125).
+- The rule and the candidates were written down before the runs. For the covariate candidates they were committed in `f4c452e` at 2026-12-19T09:19:24Z, before the first run at 2026-12-19T09:32:01Z (`docs/DECISIONS.md` entries 125 and 126).
+- After the pick, the winner is scored on the validation days of experiment Q with the same entry. No setting was tuned on experiment Q (`docs/DECISIONS.md` entries 66, 89, 99 and 127).
+- A frozen setting is scored on the test days once, after the owner's yes (`docs/DECISIONS.md` entries 67, 90, 101, 133 and 134). The test days are open only to a name under `backtest.test_models` or `backtest.new_test_models` (`docs/DECISIONS.md` entries 121 and 132).
+- One mean of a frozen setting has been below 0.42: that of `chronos2_fcst_84` on the test days of experiment H. The work then stopped, as `docs/PROJECT_CONTEXT.md` §7 asks. A read-only audit then looked for a leak, and the owner answered "No leak found, go on" (`docs/DECISIONS.md` entry 133). The result belongs to part 7.
+
+### The interval models
+
+Four interval methods were scored on the validation and the test days (`docs/DECISIONS.md` entry 135):
+
+- `lgbm_load_826_slow_quantiles`: the quantile forecasts of the frozen LightGBM setting at the levels 0.05, 0.25, 0.5, 0.75 and 0.95, one set of trees per level (`docs/DECISIONS.md` entry 91).
+- `lgbm_load_826_slow_quantiles_widened`: the same forecasts, widened by split conformal prediction on the validation days (`docs/DECISIONS.md` entry 131).
+- `chronos2_84_quantiles` and `chronos2_fcst_84_quantiles`: the quantiles that the two Chronos-2 settings give at the same five levels (`docs/DECISIONS.md` entries 129 and 130).
+
+Their rows are in `reports/results/quantile_core.csv`. Their results belong to part 8.
 
 ## 5. Evaluation method
 
-Planned for Sat 19 Dec.
+Sources of this part: `docs/PROJECT_CONTEXT.md` §4 and §7, `docs/DECISIONS.md` entries 29, 53 to 55, 83, 91, 114 to 116, 129 and 131. This part gives the methods only. The results belong to parts 6 to 8.
+
+### The split by time
+
+The split is by time, with absolute dates (`docs/DECISIONS.md` entry 29). The validation days are 2026-06-23 to 2026-08-21, 60 days. The test days are 2026-08-22 to 2026-11-19, 90 days. Train is every day before the validation days. The table of the splits stands in part 2.
+
+Settings are chosen on the validation days only. The test days are scored once per frozen setting, after the owner's yes (part 4, "How a setting was chosen").
+
+### Point metrics
+
+- MAE and RMSE are in EUR/MWh. Each is pooled over all market time units of one zone, experiment and split (`docs/DECISIONS.md` entry 53).
+- The relative MAE is the MAE of the model divided by the MAE of the seasonal naive forecast `naive` on the same market time units (`docs/PROJECT_CONTEXT.md` §7, `docs/DECISIONS.md` entry 53). Lower is better. Below 1 means better than the naive forecast.
+- Zones are compared on the relative MAE only, because their price levels differ several-fold (`docs/PROJECT_CONTEXT.md` §7).
+- No metric divides by a price, because a price can be zero or negative. So there is no MAPE (`docs/PROJECT_CONTEXT.md` §3, `docs/DECISIONS.md` entry 53).
+- The losses per delivery day stand in `reports/results/daily_core.csv`: the market time units, the MAE and the MSE of each day (`docs/DECISIONS.md` entry 53).
+
+### How firm a choice is
+
+`python -m epf.evaluation.firmness` computes the MAE again from the forecast files, the mean by half of the days, the zones each model wins, a bootstrap over whole delivery days, the mean without one zone, and the relative MAE by hour and by week (`docs/DECISIONS.md` entry 83). The bootstrap draws 2000 resamples of whole days with seed 42 (`docs/DECISIONS.md` entry 98). It treats the days as independent, so its intervals are likely too narrow (`docs/DECISIONS.md` entry 83, Limits). It was used on the validation days only.
+
+### The Diebold-Mariano test
+
+The test compares two models per experiment and zone on the loss of each delivery day: the sum of the absolute errors of its market time units. It is two-sided. The variance has n-1 in its divisor and no autocovariance term, and the lag-1 autocorrelation of the differences stands beside each test. The p-value comes from the normal distribution through `math.erfc` (`docs/DECISIONS.md` entries 114, D6, and 115). The details stand in part 6.2.
+
+### The error slices
+
+The slices cut the absolute error of each model by six rules: all, spike, negative price, weekend, holiday and each hour of the day. The relative MAE of a slice is the MAE of the model divided by the MAE of `naive` on the same market time units (`docs/DECISIONS.md` entry 116). The details stand in part 6.3.
+
+### Intervals
+
+- The interval models give five levels: 0.05, 0.25, 0.5, 0.75 and 0.95 (`config/config.yaml`, `backtest.quantile_levels`, `docs/DECISIONS.md` entry 91).
+- The pinball loss at level q is the mean of max(q·e, (q − 1)·e), with e the actual price minus the forecast. The mean pinball is the mean over the five levels, in EUR/MWh (`docs/DECISIONS.md` entries 53 and 91).
+- The coverage is the share of actual prices inside an interval, bounds included: 0.25 to 0.75 for the 50% interval, and 0.05 to 0.95 for the 90% interval (`docs/DECISIONS.md` entries 53 and 130).
+- The width is the mean width of an interval in EUR/MWh, per zone. It has no mean over the zones, because the zones differ in price level (`docs/DECISIONS.md` entry 135). The crossing share is the share of market time units whose five values the sort changed (`docs/DECISIONS.md` entry 91).
+- The pinball loss and the width are in EUR/MWh, so they are compared within a zone only (`docs/DECISIONS.md` entry 91, Limits).
+- For the Chronos-2 quantiles, the unsorted 0.5 level must equal the saved point forecast exactly, or the command writes nothing for the zone group (`docs/DECISIONS.md` entry 129).
+
+### The conformal widening
+
+`python -m epf.evaluation.widening` widens the LightGBM intervals by split conformal prediction (`docs/DECISIONS.md` entry 131):
+
+- The score of a market time unit is `max(low - y, y - high)` divided by the naive MAE of its zone on the validation days. Here y is the actual price, and low and high are the bounds of the interval. The score is negative inside the interval.
+- Per experiment and interval, the scores of the seven zones are pooled. With n scores and an interval of p percent, k = ceil((n + 1) p / 100), and q is the k-th smallest score.
+- The widening of a zone in EUR/MWh is q times its naive MAE on the validation days. The levels 0.05 and 0.95 move out by the widening of the 90% interval, and 0.25 and 0.75 by that of the 50% interval. The level 0.5 stays.
+- q is measured on the validation days and saved in `reports/results/widening_core.csv`. The test days use the widening of that file, so the naive MAE of the test days is never read.
+
+### Cost
+
+Every results row holds the cost of its zone and experiment (`docs/DECISIONS.md` entries 54 and 55):
+
+- `wall_seconds`: `time.perf_counter()` around the day loop of one zone and experiment. It holds the cuts, the fits and the forecasts, and not the read of the table or the write of the results.
+- `peak_memory_mb`: the peak working set of the whole process, read after the loop, with `psutil`.
+- `hardware`: one line from `platform` and `psutil`.
+
+Every row also holds the config entry of the model and the seed (`docs/DECISIONS.md` entry 54).
 
 ## 6. Results for RQ1
 
-Sources of this part: `reports/results/significance_core_validation.md`, `reports/results/significance_core_test.md`, `reports/results/slices_core_validation.md` and `reports/results/slices_core_test.md`. Two commands wrote them on 2026-12-18: `python -m epf.evaluation.significance` and `python -m epf.evaluation.slices`. The checks of these files and their run times are in `docs/MODEL_NOTES.md`, "Significance test and error slices".
+Sources of this part: `reports/results/comparison_core.md`, which `python -m epf.evaluation.comparison` writes (`docs/DECISIONS.md` entries 103 and 104). Then `reports/results/significance_core_validation.md`, `reports/results/significance_core_test.md`, `reports/results/slices_core_validation.md` and `reports/results/slices_core_test.md`. Two commands wrote these four on 2026-12-18: `python -m epf.evaluation.significance` and `python -m epf.evaluation.slices`. The checks of these files and their run times are in `docs/MODEL_NOTES.md`, "Significance test and error slices".
 
-The five models are the names under `backtest.test_models` in the config: `naive`, `mstl_182`, `lgbm_load_826_slow`, `chronos2_84` and `timesfm25_84`. Their relative MAE per zone stands in `reports/results/comparison_core.md`. This part adds two things. The significance test asks if the gap between two models is larger than chance. The error slices show the error on parts of the days.
+RQ1 holds the five models under `backtest.test_models` in the config: `naive`, `mstl_182`, `lgbm_load_826_slow`, `chronos2_84` and `timesfm25_84`. This part gives their relative MAE per zone, from `reports/results/comparison_core.md`. It then adds two things. The significance test asks if the gap between two models is larger than chance. The error slices show the error on parts of the days. The covariate setting `chronos2_fcst_84` and the twin `lgbm_price_826_slow` belong to RQ2, in part 7.
 
 The validation days are 2026-06-23 to 2026-08-21, 60 days. The test days are 2026-08-22 to 2026-11-19, 90 days. Each of the two commands read the test days once, on 2026-12-18, after the owner's go (`docs/DECISIONS.md` entry 114). The test numbers must not steer any later choice.
 
-### 6.1 Significance test
+### 6.1 Relative MAE of the five models
+
+#### Method
+
+The relative MAE is the MAE of the model divided by the MAE of the seasonal naive forecast on the same days, and lower is better (part 5). Each of the five models has one setting for all seven zones (part 4). Each was scored once on the test days, between 24 and 27 Nov 2026 (`docs/DECISIONS.md` entries 50, 67, 90 and 101).
+
+The four tables are those of `reports/results/comparison_core.md`, "## Relative MAE". On 2026-12-19 `python -m epf.evaluation.tables --models naive mstl_182 lgbm_load_826_slow chronos2_84 timesfm25_84`, with `--experiment H` or `Q` and `--split validation` or `test`, printed the same four tables. The rows are sorted by the mean, the lowest first.
+
+#### Validation days, experiment H
+
+Source: `reports/results/comparison_core.md`, "Relative MAE, experiment H, validation days, core zones".
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| lgbm_load_826_slow | 0.4909 | 0.5548 | 0.5707 | 0.6235 | 0.5122 | 0.4890 | 0.4797 | 0.5316 |
+| chronos2_84 | 0.5874 | 0.5071 | 0.5463 | 0.6217 | 0.5893 | 0.5335 | 0.5006 | 0.5551 |
+| timesfm25_84 | 0.6398 | 0.6308 | 0.6763 | 0.6796 | 0.6525 | 0.5787 | 0.5508 | 0.6298 |
+| mstl_182 | 0.7106 | 0.6521 | 0.7165 | 0.7317 | 0.6666 | 0.6596 | 0.6837 | 0.6887 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+#### Validation days, experiment Q
+
+Source: the same file, "Relative MAE, experiment Q, validation days, core zones".
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| lgbm_load_826_slow | 0.5304 | 0.5784 | 0.6227 | 0.6911 | 0.6059 | 0.5040 | 0.5152 | 0.5782 |
+| chronos2_84 | 0.6147 | 0.5272 | 0.5860 | 0.6436 | 0.6478 | 0.5550 | 0.5115 | 0.5837 |
+| timesfm25_84 | 0.6820 | 0.6716 | 0.6992 | 0.6544 | 0.6268 | 0.6172 | 0.5568 | 0.6440 |
+| mstl_182 | 0.6611 | 0.6528 | 0.7160 | 0.7267 | 0.6682 | 0.6617 | 0.6955 | 0.6831 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+#### Test days, experiment H
+
+Source: the same file, "Relative MAE, experiment H, test days, core zones".
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| lgbm_load_826_slow | 0.4048 | 0.4854 | 0.5155 | 0.4752 | 0.4296 | 0.5061 | 0.4846 | 0.4716 |
+| chronos2_84 | 0.4568 | 0.4773 | 0.5446 | 0.5426 | 0.5496 | 0.5242 | 0.4608 | 0.5080 |
+| timesfm25_84 | 0.4807 | 0.5127 | 0.6070 | 0.5548 | 0.5563 | 0.5679 | 0.4936 | 0.5390 |
+| mstl_182 | 0.4831 | 0.5151 | 0.6137 | 0.6439 | 0.6486 | 0.5499 | 0.5116 | 0.5666 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+#### Test days, experiment Q
+
+Source: the same file, "Relative MAE, experiment Q, test days, core zones".
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| lgbm_load_826_slow | 0.4028 | 0.4789 | 0.5245 | 0.4936 | 0.4440 | 0.5030 | 0.5079 | 0.4792 |
+| chronos2_84 | 0.4718 | 0.4914 | 0.5889 | 0.5945 | 0.5946 | 0.5344 | 0.4920 | 0.5382 |
+| timesfm25_84 | 0.4915 | 0.5232 | 0.6433 | 0.5840 | 0.6008 | 0.5855 | 0.5236 | 0.5646 |
+| mstl_182 | 0.4901 | 0.5182 | 0.6181 | 0.6496 | 0.6466 | 0.5512 | 0.5101 | 0.5691 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+#### Cost
+
+Source: the same file, "## Cost".
+
+| Model | H validation, s | Q validation, s | H test, s | Q test, s | Peak memory, MB |
+|---|---|---|---|---|---|
+| naive | 2.1 | 1.0 | 3.0 | 1.3 | 161 |
+| mstl_182 | 565.9 | 10603.2 | 1047.6 | 15959.8 | 249 |
+| lgbm_load_826_slow | 436.8 | 215.3 | 694.5 | 472.2 | 340 |
+| chronos2_84 | 58.7 | 157.6 | 82.4 | 224.3 | 1064 |
+| timesfm25_84 | 153.8 | 389.0 | 243.8 | 599.2 | 2170 |
+
+The seconds are the day loops of the zones added up, not the whole command. What a model loads on its first fit, such as weights, is loaded once per command and counts in the loop of the first zone that the command runs.
+
+The peak memory is the highest peak of the whole process over the rows of a model. It holds Python, the imported packages, the tables and what the model loads.
+
+Hardware, from the same file: AMD64 Family 26 Model 36 Stepping 0, AuthenticAMD | 12 cores, 24 threads | 59.6 GB RAM | Windows 11.
+
+#### What the numbers show
+
+- The order of the four models beside `naive` is the same in all four tables: `lgbm_load_826_slow`, `chronos2_84`, `timesfm25_84`, `mstl_182` (`docs/DECISIONS.md` entry 101). Every value of the four models is below 1. Source: the four tables.
+- The mean of `lgbm_load_826_slow` is below that of `chronos2_84` by 0.0235 on validation H, 0.0055 on validation Q, 0.0364 on test H and 0.0590 on test Q (`docs/DECISIONS.md` entry 101).
+- The zones do not all keep that order. `chronos2_84` is below `lgbm_load_826_slow` in FR, ES and SE_1 on validation H, and in FR, ES, SE_1 and SE_4 on validation Q. On the test days it is below in FR and SE_4 on H, and in SE_4 on Q (`docs/DECISIONS.md` entries 99 and 101, and the four tables).
+- On the validation days of experiment H the bootstrap does not settle `chronos2_84` against `lgbm_load_826_slow`. `lgbm_load_826_slow` is -0.0239 (95% interval -0.0546 to +0.0038) against `chronos2_84`, so the interval holds zero (`docs/DECISIONS.md` entry 98). `chronos2_84` is ahead of `timesfm25_84`: -0.0737 (-0.1019 to -0.0446). `mstl_182` is +0.1349 (+0.0975 to +0.1798) against `chronos2_84` (`docs/DECISIONS.md` entry 98).
+- The mean of each of the four models is lower on the test days than on the validation days, on both experiments. The reason is that of `docs/DECISIONS.md` entries 67, 90 and 101: the price of 7 days before was a much worse forecast in the autumn. On experiment H the mean MAE of the naive forecast over the seven zones rose from 29.63 to 54.83 EUR/MWh, that of `chronos2_84` from 16.17 to 27.28 and that of `timesfm25_84` from 18.34 to 29.07 (`docs/DECISIONS.md` entry 101). On experiment Q that of the naive forecast rose from 30.08 to 55.39 (`docs/DECISIONS.md` entry 133). So the models did not become more accurate in EUR/MWh.
+- The cost: `mstl_182` has the longest day loops in all four columns, up to 10603.2 seconds on validation Q and 15959.8 on test Q. `chronos2_84` has the shortest beside `naive` in all four columns. `timesfm25_84` has the highest peak memory, 2170 MB. Source: the cost table.
+
+#### Limits
+
+The notes of the file, word for word:
+
+- ES: 7 of the 90 test days, 2026-11-06 to 2026-11-12, have no wind forecast and no solar forecast. lgbm_load_826_slow reads these inputs. The other four models read prices only.
+- SE_1 and SE_2 give near-duplicate results. They are two zones, but not two independent pieces of evidence, and the mean counts the north of Sweden about twice.
+- SE_4 has the most solar generation of the Swedish zones and no usable solar forecast.
+- The 60 validation days, 2026-06-23 to 2026-08-21, are one summer.
+
+Further limits:
+
+- No bootstrap was run on the test days, so the test gaps have no interval (`docs/DECISIONS.md` entry 101). The significance test of 6.2 gives a p-value per pair and zone instead.
+- The bootstrap of the validation days treats the days as independent, so its intervals are likely too narrow (`docs/DECISIONS.md` entry 98).
+- The seconds are day loops, not commands. Each cell comes from one run, and the run times are noisy, because other processes ran on the machine. A test column covers 90 days and a validation column 60, so the columns are not compared with each other directly (`docs/DECISIONS.md` entry 104).
+- The error of the clock-change day 2026-10-25 was not looked at alone (`docs/DECISIONS.md` entry 101).
+
+### 6.2 Significance test
 
 #### Method
 
@@ -392,7 +612,7 @@ Further limits:
 - The source of the daily-sum form of the test is not verified yet.
 - The gap between the normal distribution and Student t: at a statistic of 2.00 and 60 days the two-sided p-value is 0.0455 with the normal distribution and 0.0501 with Student t on 59 degrees of freedom. On the validation days 2 of the 140 tests change side of 0.05, both in the pair `lgbm_load_826_slow` against `chronos2_84`. On the test days none changes side. Source: the one-off check named above, outside the repo. No module and no test of the repo computes a t p-value. The owner decided the normal distribution (`docs/DECISIONS.md` entry 114, D6).
 
-### 6.2 Error slices
+### 6.3 Error slices
 
 #### Method
 
