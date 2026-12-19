@@ -16,9 +16,10 @@ forecast groups of features.forecasts, actual_load and weather. The forecast
 sums and the weather hour come from the functions of epf.features.builder,
 so LightGBM and Chronos-2 line them up by one rule. No lag is handed over.
 
-An empty value is handed over as NaN, and the model masks it. A zone without
-a column gets that covariate all empty, so every zone has the same keys.
-Nothing is filled.
+An empty value is handed over as NaN, and the model masks it. A covariate
+whose columns a zone lacks entirely is all empty. A forecast group sums the
+columns the zone has, as in the feature builder. So every zone has the same
+keys. Nothing is filled.
 
 The answer is the 0.5 quantile of Chronos-2 for each market time unit of D,
 in EUR/MWh, on a UTC index.
