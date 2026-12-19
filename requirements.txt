@@ -17,6 +17,8 @@ nbconvert==7.17.2
 numpy==2.5.5
 # statsforecast 2.1.1 requires pandas below 3.0.
 pandas==2.3.3
+# Not imported by the code. Chronos2Pipeline.fit needs it for finetune_mode="lora".
+peft==0.22.0
 # Reads the peak memory of a backtest run and the cores and memory of the machine.
 psutil==7.2.2
 # Not imported by the code. pandas needs it to read and write Parquet files (DECISIONS entry 3).
