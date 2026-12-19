@@ -3550,7 +3550,7 @@ Checked on 19 Dec 2026 before the first validation run, against the installed so
 
 - Each candidate has 84 days of context: 2016 hours or 8064 quarter-hours, as `chronos2_84` has.
 - The variates are the target and one per past covariate. A one-off check outside the repo printed the counts on 19 Dec 2026. It read the config only and called `covariates` of `chronos2_cov.py` on a synthetic day. On Q each candidate has one more variate, `quarter_hour`.
-- Each candidate adds one kind of input to the one before it, as `lgbm_fcst`, `lgbm_load` and `lgbm_all` did (entry 125). `chronos2_load_84` holds the inputs of `lgbm_load_826_slow` (entry 120).
+- Each candidate adds one kind of input to the one before it, as `lgbm_fcst`, `lgbm_load` and `lgbm_all` did (entry 125). `chronos2_load_84` holds the same kinds of input as `lgbm_load_826_slow` (entry 120).
 - The candidates are entries under `models` in `config/config.yaml`, with the key `groups`. The two that lost stay there so that their rows can be reproduced (entry 126).
 - 84 days before the first validation day is 2026-03-31. That is inside the weather period, which starts on 2024-03-15 (entry 125).
 
@@ -3564,7 +3564,7 @@ Fixed and committed before the runs, in commit `f4c452e` at 2026-12-19T09:19:24Z
 - Run time is reported and does not decide.
 - The three candidates compete with each other.
 - A mean clearly below 0.42 starts a search for leakage before a winner is named.
-- Two settings with the same mean to four decimals: the one with fewer inputs wins, A before B before C.
+- Two settings with the same mean to four decimals: the one with fewer inputs wins, `chronos2_fcst_84` before `chronos2_load_84` before `chronos2_all_84`.
 - The winner then runs on the validation days of experiment Q.
 
 ### 5. Validation results, experiment H
@@ -3754,7 +3754,7 @@ What it shows:
 - **The winner is ahead of the frozen LightGBM setting.** `lgbm_load_826_slow` is +0.0570 (+0.0306 to +0.0817). `mstl_182` is +0.2158 (+0.1771 to +0.2608).
 - **By hour of the day** the mean of the winner is below those of `chronos2_84` and `lgbm_load_826_slow` in all 24 hours (block 6a). Its error grows from 0.3428 at hour 0 to 0.5491 at hour 22.
 - Without SE_2 the three candidates have 0.4756, 0.4761 and 0.4767, and the winner stays first.
-- The winner has a daily MAE above the naive forecast on 59 of the 420 days of all zones. `chronos2_84` had 80 on the same days. The 6 worst days of the winner hold 19.0% of its error in FR and 40.8% in SE_1.
+- The winner has a daily MAE above the naive forecast on 59 of the 420 days of all zones. `chronos2_84` had 80 on the same days (block 6d in section 7 of "Chronos-2 zero-shot"). The 6 worst days of the winner hold 19.0% of its error in FR and 40.8% in SE_1.
 - So the freeze means that the rule picks this setting. It does not show that the setting is better than `chronos2_load_84` and `chronos2_all_84` (entry 126).
 
 ### 7. Experiment Q, validation
@@ -4002,7 +4002,7 @@ What the tables show:
 - **The winner against LightGBM.** The mean of the winner is 0.0820 below that of `lgbm_load_826_slow` on H and 0.0544 below on Q. On H it is lower in all seven zones. On Q it is higher in SE_1 by 0.0161 and in SE_2 by 0.0390 (entry 133).
 - **RQ2 for LightGBM.** The mean of the twin is 0.1434 higher than that of `lgbm_load_826_slow` on H and 0.1361 higher on Q. It is higher in all seven zones on both experiments. The gaps run from 0.0951 in SE_4 to 0.2493 in DE_LU on H, and from 0.0766 in SE_1 to 0.2583 in DE_LU on Q (entry 134).
 - **The twin against `mstl_182`.** On the test days `mstl_182` is below the twin on both experiments. The twin is below `mstl_182` in SE_1 and SE_2 only, on both experiments (entry 134).
-- **The lower means.** All means are lower than on the validation days, for the reason of entries 67, 90 and 101: the naive forecast was much worse in the autumn. Over the seven zones the mean MAE of naive rose from 29.63 to 54.83 EUR/MWh on H, and that of the winner from 13.66 to 20.89 (entry 133). So the winner did not become more accurate in EUR/MWh.
+- **The lower means.** All means are lower than on the validation days, for the reason of entries 67, 90 and 101: the naive forecast was much worse in the autumn. From the validation to the test days the MAE of the naive forecast rose in every zone on both experiments, and so did the MAE of the winner. On H, for example, the naive MAE rose from 34.98 to 68.92 EUR/MWh in DE_LU and from 18.44 to 31.25 in SE_1. The MAE of the winner rose from 15.23 to 19.66 in DE_LU and from 11.10 to 13.65 in SE_1. So the winner did not become more accurate in EUR/MWh. A read-only snippet printed these values from the newest rows of `backtest_core.csv`.
 - No bootstrap was run on the test days, so none of these gaps has an interval.
 
 **The ES look.** 7 of the 90 ES test days, 2026-11-06 to 2026-11-12, have no wind and no solar forecast. A read-only script of the day printed the relative MAE in ES inside and outside these days, pooled over the market time units of the days:
@@ -4057,7 +4057,7 @@ The test numbers are known from now on. They must not steer any later choice.
 - It built 8 inputs of the model: DE_LU on 2026-08-22, 2026-10-25 and 2026-11-19 and ES on 2026-11-09, each on H and Q. In all 8 the price context ends with the last market time unit of D-1 and holds no price of D.
 - Every covariate array equals its own computation from the day-ahead columns of the processed table or from the calendar. 88 arrays were compared, 44 past and 44 future, and none differed. Actual load is no key of the winner.
 - With every price, actual load and weather value of the zone replaced by noise, every covariate array stayed the same.
-- A search between each covariate and the price, at shifts of up to one day either way, found no correlation above 0.999 in absolute value. At no shift did a covariate equal the price, or lie within 0.01 of it, at every unit where both values exist. These tests were on whole shifted vectors.
+- A search between each covariate and the price, at shifts of up to one day either way, found no correlation above 0.999 in absolute value. At no shift did a covariate equal the price, or lie within 0.01 of it, at every unit where both values exist. These tests were on whole shifted vectors. A first version of the search printed one hit, a correlation of 0.9995 in absolute value that rested on 3 finite pairs of 24, so the search was rewritten to need at least half of the part as valid pairs (entry 133).
 - In the saved test forecasts of `chronos2_fcst_84`, `lgbm_load_826_slow` and `chronos2_84`, no forecast equals its actual price, and no day has a daily MAE below 1 EUR/MWh.
 - From the validation to the test days the winner fell by 0.0850 on H and by 0.0664 on Q. The four earlier models fell by 0.0471 to 0.1221 on H and by 0.0455 to 0.1140 on Q. So the fall of the winner lies inside their range.
 - The weights are older than the test days: the pinned revision was last changed on 2026-06-05 (entry 93).
@@ -4094,7 +4094,7 @@ The owner answered "No leak found, go on" (entry 133). What the audit could not 
 - The solar covariate is empty in SE_1 to SE_4, and SE_4 has the most solar. An all-empty covariate still moves the forecast (section 2).
 - The calendar cannot tell a holiday from a Sunday.
 - The winner and `lgbm_load_826_slow` read the day-ahead wind and solar forecasts. ENTSO-E defines them as the last one submitted before 18:00 on D-1, after the 12:00 gate closure (PROJECT_CONTEXT §5). The files carry no publication time and no version history. They were downloaded on 22 and 24 Nov 2026, after the test days, and ENTSO-E can add a value days later. So a value sent after the origin cannot be told apart from the value known at the origin. The audit could not rule this out (entry 133). The RQ2 gaps of both models rest on these values.
-- The audit built the input of 8 of the 1260 zone-days of H and Q, and it made no forecast again. Its search between covariates and price was linear and within one day of shift. It shows what goes into the model, not what Chronos-2 does with it (entry 133).
+- The audit built 8 of the 1260 inputs of H and Q (4 of the 630 zone-days), and it made no forecast again. Its search between covariates and price was linear and within one day of shift. It shows what goes into the model, not what Chronos-2 does with it (entry 133).
 - The wind and solar forecasts could not be compared with any outcome, because the tables hold no actual wind or solar generation (entry 133).
 - The twin pair does not split the gain between the day-ahead forecasts and actual load at D-2 (entry 128).
 - On experiment Q the window of 826 days of the twin does not apply, because the 15-minute table starts on 2025-10-01 (entry 89).
@@ -4137,7 +4137,7 @@ Each method was scored on the test days once, after the owner said yes (section 
   - `chronos2_84_quantiles`: 0.4228 and 0.8275 on H, 0.4176 and 0.8378 on Q.
   - `chronos2_fcst_84_quantiles`: 0.4585 and 0.8714 on H, 0.5068 and 0.8965 on Q.
 - The targets are 0.50 and 0.90. The first three methods are below both targets in the mean on both experiments. The zones of `chronos2_fcst_84_quantiles` fall on both sides of the target. DE_LU, FR and ES are below both targets on both experiments.
-- The widening lifted the test coverage of LightGBM in every zone at both widths on both experiments, but not to the targets. On the validation days its coverage is in-sample and close to the target by construction (entry 131).
+- The widening lifted the test coverage of LightGBM in every zone at both widths on both experiments. It lifted the pooled coverage, but not to the targets. Run 12 printed the pooled coverage before and after the widening: H 50% 0.3321 -> 0.4085, H 90% 0.6794 -> 0.8094, Q 50% 0.3117 -> 0.4164 and Q 90% 0.6639 -> 0.8238. On the validation days its coverage is in-sample and close to the target by construction (entry 131).
 - On the test days `chronos2_fcst_84_quantiles` has the lowest mean pinball of the four methods in all seven zones on H and in six on Q. No gap of the mean pinball has an interval, so this does not show that one method is better.
 - The LoRA timing trial measured 121.66 seconds per step on H at batch 256 and 52.69 seconds on Q at batch 32. 1000 steps of each would take 48.43 hours, against a night of 10 hours. So the trial stopped, and no fine-tune was started. D13 of `docs/M3_PLAN.md` §7 waits for the owner.
 
@@ -4354,7 +4354,7 @@ Experiment Q, width and mean pinball in EUR/MWh:
 What the tables show (entry 135):
 
 - **LightGBM.** Both intervals are below the target in all seven zones on both experiments. ES is furthest below the target in all four cases: 0.2809 and 0.6145 on H, 0.2478 and 0.5833 on Q.
-- **The widened intervals.** The 90% interval is below the target in all seven zones on both experiments. The 50% interval is below the target in all seven zones on H. On Q it is below the target in five zones and above it in SE_1 (0.5064) and SE_2 (0.5139). The widening lifted the coverage in every zone at both widths on both experiments, but not to the targets. Run 12 printed:
+- **The widened intervals.** The 90% interval is below the target in all seven zones on both experiments. The 50% interval is below the target in all seven zones on H. On Q it is below the target in five zones and above it in SE_1 (0.5064) and SE_2 (0.5139). The widening lifted the coverage in every zone at both widths on both experiments. It lifted the pooled coverage, but not to the targets. Run 12 printed:
 
 ```
 H 50% pooled coverage 0.3321 -> 0.4085
@@ -4366,7 +4366,7 @@ Q 90% pooled coverage 0.6639 -> 0.8238
 - **`chronos2_84_quantiles`.** Both intervals are below the target in all seven zones on both experiments.
 - **`chronos2_fcst_84_quantiles`.** The zones fall on both sides of the target. DE_LU, FR and ES are below both targets on both experiments. On Q the Mean of the 50% interval, 0.5068, is above the target. A Mean near the target here comes from zones below it and zones above it.
 - **The cost of the widening.** The widened intervals are wider than those of LightGBM in every zone, on both splits and both experiments. In the test rows each widened width is the LightGBM width plus twice the widening of its zone in `widening_core.csv`: the largest difference is 1.87e-14 EUR/MWh. Within each zone the mean pinball of the widened intervals is lower than that of LightGBM, in all seven zones on both experiments, on both splits. The 0.5 level is not moved, and its pinball loss is the same for both methods: the largest difference is 0.00e+00. So the change of the mean pinball comes from the four other levels.
-- **The covariates in the intervals.** `chronos2_fcst_84` and `chronos2_84` have the same context of 84 days. On the test days the covariate method holds a larger share of the prices in all seven zones at both widths on Q, and in six zones at both widths on H. In ES on H it holds less: 0.3915 against 0.4165 at 50%, and 0.8214 against 0.8394 at 90%. Its intervals are narrower in DE_LU, FR and ES at both widths on both experiments. A larger share is not always nearer the target: SE_1 to SE_4 lie above it on Q at 50%. Its mean pinball is lower than that of `chronos2_84` in all seven zones on both experiments.
+- **The covariates in the intervals.** `chronos2_fcst_84` and `chronos2_84` have the same context of 84 days. On the test days the covariate method holds a larger share of the prices in all seven zones at both widths on Q, and in six zones at both widths on H. In ES on H it holds less: 0.3915 against 0.4165 at 50%, and 0.8214 against 0.8394 at 90%. Its intervals are narrower in DE_LU, FR and ES at both widths on both experiments. A larger share is not always nearer the target. In SE_1 on H at 50% the covariate method holds 0.5359 against 0.4739, which is 0.0359 above the target against 0.0261 below it. This is the one case on the test days where its larger share lies farther from the target. Its mean pinball is lower than that of `chronos2_84` in all seven zones on both experiments.
 - **The mean pinball within a zone.** `chronos2_fcst_84_quantiles` has the lowest mean pinball of the four methods in all seven zones on H and in six zones on Q. In SE_2 on Q the widened LightGBM intervals are lower: 5.7975 against 5.8846. In SE_1 on Q the two lie close: 5.3362 against 5.3402. No gap of the mean pinball has an interval, so none gives an order of the methods.
 - Why the test coverage stays below the targets was not measured.
 
@@ -4404,7 +4404,7 @@ The test numbers are known from now on. They must not steer any later choice.
 
 **The coverage before the widening.** The coverage before the widening that runs 8 and 12 printed equals the coverage of `lgbm_load_826_slow_quantiles` in the tables above (entries 131 and 135).
 
-**The tests.** `tests/test_widening.py` has 24 tests on hand values and small synthetic files, without network and without a file under `data/` (entry 131). Entry 129 added 26 tests for the Chronos-2 quantiles, 20 of them in `tests/test_zero_shot_quantiles.py`. They use a stub pipeline. Among them are a point file changed by 0.001, which fails the median check and writes no file. The full suite printed `1484 passed` after each of runs 11 to 14 (entry 135).
+**The tests.** `tests/test_widening.py` has 24 tests on hand values and small synthetic files, without network and without a file under `data/` (entry 131). Entry 129 added 26 tests for the Chronos-2 quantiles, 20 of them in `tests/test_zero_shot_quantiles.py`. They use a stub pipeline. Among them is a test whose point file is changed by 0.001. It fails the median check and writes no file. The full suite printed `1484 passed` after each of runs 11 to 14 (entry 135).
 
 ### 6. The LoRA timing trial
 
