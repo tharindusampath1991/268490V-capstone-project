@@ -139,11 +139,12 @@ NODES = [
          DATA, ("reports/results/backtest_core.csv", "reports/results/daily_core.csv",
                 "reports/results/quantile_core.csv"), key="forecasts"),
     Node("compare", "4. Compare\nresults table, comparison\nfile, figures, firmness,\n"
-         "significance test, slices",
+         "significance test, slices,\nwidening of the intervals",
          COMMAND, ("src/epf/evaluation/tables.py", "src/epf/evaluation/comparison.py",
                    "src/epf/evaluation/comparison_figures.py", "src/epf/evaluation/firmness.py",
                    "src/epf/evaluation/significance.py", "src/epf/evaluation/slices.py",
-                   "src/epf/evaluation/diagnostic_figures.py")),
+                   "src/epf/evaluation/diagnostic_figures.py",
+                   "src/epf/evaluation/widening.py")),
     Node("report", "Comparison files\ncomparison_core.md,\nsignificance and slices\n"
          "files, result figures",
          DATA, ("reports/results/comparison_core.md",
@@ -154,7 +155,8 @@ NODES = [
                 "reports/results/slices_core_validation.csv",
                 "reports/results/slices_core_validation.md",
                 "reports/results/slices_core_test.csv",
-                "reports/results/slices_core_test.md", "reports/figures")),
+                "reports/results/slices_core_test.md", "reports/results/widening_core.csv",
+                "reports/figures")),
     Node("explore", "Explore (EDA)\nprice and driver figures,\ntrain days only, and\n"
          "feature frames to look at",
          COMMAND, ("src/epf/eda/price_figures.py", "src/epf/eda/driver_figures.py",
