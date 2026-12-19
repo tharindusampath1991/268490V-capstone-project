@@ -25,6 +25,9 @@ paths:
   # Feature frames per zone and experiment, written by the features command for inspection.
   # Under data/, which git ignores. The backtest never reads them.
   features: data/features
+  # Checkpoints of the LoRA timing trial (scripts/finetune_trial.py). Under data/, which git
+  # ignores. No step reads them.
+  finetune_trial: data/finetune_trial
   crosscheck_report: docs/price_crosscheck.md
   # Results for zones whose Energy-Charts data is for private and internal use only.
   # Under data/, which git ignores. Never commit this file.

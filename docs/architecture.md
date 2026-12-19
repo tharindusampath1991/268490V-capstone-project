@@ -15,7 +15,7 @@ flowchart LR
     build["2. Build<br/>clean the raw files,<br/>write the tables,<br/>validate them"]
     processed[("Modelling tables<br/>data/processed<br/>hourly, 15-minute and<br/>weather, one file per zone")]
     rule_and_models[["Leakage rule and models<br/>a model sees only what is<br/>known on the day before.<br/>naive, MSTL, LightGBM,<br/>Chronos-2, TimesFM"]]
-    backtest["3. Backtest<br/>one forecast per zone and<br/>delivery day, then its score"]
+    backtest["3. Backtest<br/>one forecast per zone and<br/>delivery day, then its score,<br/>and a LoRA timing trial"]
     results[("Forecasts and results<br/>data/forecasts<br/>reports/results, CSV files")]
     compare["4. Compare<br/>results table, comparison<br/>file, figures, firmness,<br/>significance test, slices"]
     report[("Comparison files<br/>comparison_core.md,<br/>significance and slices<br/>files, result figures")]
@@ -72,7 +72,7 @@ A folder under `data/` is not in git. `NODES` names it by its key under `paths` 
 | 2. Build | command | `src/epf/data/build_dataset.py`, `src/epf/data/clean.py`, `src/epf/data/validate.py` |
 | Modelling tables | data | The folder of the config key `processed`, `data/processed` |
 | Leakage rule and models | module | `src/epf/evaluation/cutoff.py`, `src/epf/models/naive.py`, `src/epf/models/stats.py`, `src/epf/models/lgbm.py`, `src/epf/models/chronos2.py`, `src/epf/models/timesfm25.py`, `src/epf/models/zero_shot.py`, `src/epf/features/builder.py` |
-| 3. Backtest | command | `src/epf/evaluation/backtest.py`, `src/epf/evaluation/quantiles.py` |
+| 3. Backtest | command | `src/epf/evaluation/backtest.py`, `src/epf/evaluation/quantiles.py`, `scripts/finetune_trial.py` |
 | Forecasts and results | data | The folder of the config key `forecasts`, `data/forecasts`, and `reports/results/backtest_core.csv`, `reports/results/daily_core.csv`, `reports/results/quantile_core.csv` |
 | 4. Compare | command | `src/epf/evaluation/tables.py`, `src/epf/evaluation/comparison.py`, `src/epf/evaluation/comparison_figures.py`, `src/epf/evaluation/firmness.py`, `src/epf/evaluation/significance.py`, `src/epf/evaluation/slices.py`, `src/epf/evaluation/diagnostic_figures.py` |
 | Comparison files | data | `reports/results/comparison_core.md`, `reports/results/significance_core_validation.csv`, `reports/results/significance_core_validation.md`, `reports/results/significance_core_test.csv`, `reports/results/significance_core_test.md`, `reports/results/slices_core_validation.csv`, `reports/results/slices_core_validation.md`, `reports/results/slices_core_test.csv`, `reports/results/slices_core_test.md`, and `results_relative_mae.png`, `results_forecast_week.png`, `results_significance_validation.png`, `results_significance_test.png`, `results_slices_H_validation.png`, `results_slices_Q_validation.png`, `results_slices_H_test.png` and `results_slices_Q_test.png` in `reports/figures` |
@@ -89,7 +89,7 @@ A folder under `data/` is not in git. `NODES` names it by its key under `paths` 
 
 **Modelling tables.** Three tables per zone: `hourly` for experiment H, `quarter_hour` for experiment Q, and `weather`. The index is UTC. Gaps stay empty. No step after the build reads the raw files.
 
-**3. Backtest.** `backtest.py` makes one forecast per zone and delivery day and scores it. `quantiles.py` does the same for the quantile forecasts of one model setting, with the functions of the backtest. The command reads the table of a zone once. For every delivery day the loop cuts it with the leakage rule and hands the result to the model. The actual prices of the day stay in the loop until the model has answered.
+**3. Backtest.** `backtest.py` makes one forecast per zone and delivery day and scores it. `quantiles.py` does the same for the quantile forecasts of one model setting, with the functions of the backtest. The command reads the table of a zone once. For every delivery day the loop cuts it with the leakage rule and hands the result to the model. The actual prices of the day stay in the loop until the model has answered. `scripts/finetune_trial.py` stands in this box but makes no forecast. It times a few steps of a LoRA fine-tune of Chronos-2 on the train prices, on this CPU, and prints the seconds per step and the peak memory. It writes no results row.
 
 **Leakage rule and models.** This box is the code that the backtest uses for every delivery day.
 
@@ -112,6 +112,7 @@ The picture shows the main path of the data. It leaves these out:
 - Every command reads the config. The arrow is drawn once, to the first step. `config/approved_gaps.yaml` stands in the config box, and only the build reads it.
 - The two data checks also write. `scripts/check_coverage.py` downloads through the raw folder and writes `docs/coverage_gate.md`. `src/epf/data/crosscheck_prices.py` saves the Energy-Charts prices in the raw folder and writes `docs/price_crosscheck.md`, for the zones whose Energy-Charts prices have an open licence. It writes a second report under `data/local/`, for the zones whose prices are for private use only. That file is not in git.
 - The build reads the modelling tables back to validate them. Only the write is drawn.
+- `scripts/finetune_trial.py` writes its checkpoints to the folder of the config key `finetune_trial`, `data/finetune_trial`, which git ignores. No box shows that folder, because no step reads it. The script loads Chronos-2 through `models/chronos2.py` and reads the modelling tables through `evaluation/backtest.py`.
 - In step 4, `firmness.py`, `comparison_figures.py` and `slices.py` also read the forecast files. `firmness.py` and `slices.py` read the price column of the modelling tables: `firmness.py` to check the actual prices in the forecast files, `slices.py` to find the spike and the negative prices. The arrow from the modelling tables to step 4 is not drawn. `diagnostic_figures.py` reads only the two CSV files of a split that `significance.py` and `slices.py` wrote. They stand in the box Comparison files, and the arrow from that box back to step 4 is not drawn.
 - `features/build.py` stands in the Explore box and imports `features/builder.py`, the leakage rule and parts of `evaluation/backtest.py`. The arrow of the module box is drawn once, to the backtest.
 - Inside the module box, the model modules and `features/builder.py` import the leakage rule, `lgbm.py` imports `features/builder.py`, and `features/builder.py` imports `source_times` from `models/naive.py`.

@@ -149,6 +149,7 @@ def test_project_config_keeps_the_forecasts_under_the_folder_that_git_ignores():
     paths = load_config()["paths"]
 
     assert Path(paths["forecasts"]).parts[0] == "data"
+    assert Path(paths["finetune_trial"]).parts[0] == "data"
     assert Path(paths["results"]).parts[0] == "reports"
 
 

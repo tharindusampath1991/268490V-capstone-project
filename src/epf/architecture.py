@@ -130,8 +130,10 @@ NODES = [
                   "src/epf/models/stats.py", "src/epf/models/lgbm.py",
                   "src/epf/models/chronos2.py", "src/epf/models/timesfm25.py",
                   "src/epf/models/zero_shot.py", "src/epf/features/builder.py")),
-    Node("backtest", "3. Backtest\none forecast per zone and\ndelivery day, then its score",
-         COMMAND, ("src/epf/evaluation/backtest.py", "src/epf/evaluation/quantiles.py")),
+    Node("backtest", "3. Backtest\none forecast per zone and\ndelivery day, then its score,\n"
+         "and a LoRA timing trial",
+         COMMAND, ("src/epf/evaluation/backtest.py", "src/epf/evaluation/quantiles.py",
+                   "scripts/finetune_trial.py")),
     Node("results", "Forecasts and results\n{folder}\nreports/results, CSV files",
          DATA, ("reports/results/backtest_core.csv", "reports/results/daily_core.csv",
                 "reports/results/quantile_core.csv"), key="forecasts"),
