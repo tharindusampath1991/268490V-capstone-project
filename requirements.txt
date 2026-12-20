@@ -4,6 +4,8 @@
 chronos-forecasting==2.3.2
 entsoe-py==1.0.0
 holidays==0.109
+# Imported by tests/test_chronos2_cov.py, which finds the cached weights and runs offline.
+huggingface_hub==2.5.0
 # Not imported by the code. nbconvert needs it as the kernel that runs the EDA notebooks.
 ipykernel==7.4.0
 # Used through its native API only (lightgbm.train and Dataset). The native API runs
@@ -34,6 +36,8 @@ statsforecast==2.1.1
 timesfm[torch]==3.0.2
 # Runs both foundation models. On Windows the wheel on PyPI is the CPU build (2.15.0+cpu).
 torch==2.15.0
+# Imported by scripts/finetune_trial.py and its test: the step timer is a TrainerCallback.
+transformers==5.24.1
 
 # The project's own package (src/epf), installed in editable mode.
 -e .

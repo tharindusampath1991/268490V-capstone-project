@@ -1,4 +1,4 @@
-"""Quantile forecasts of the frozen LightGBM setting, scored on the validation days.
+"""Quantile forecasts of the frozen LightGBM setting, scored on the validation or test days.
 
 Usage, from the repo root:
     .venv\\Scripts\\python -m epf.evaluation.quantiles --split validation
