@@ -142,6 +142,7 @@ def test_project_config_keeps_the_forecasts_under_the_folder_that_git_ignores():
 
     assert Path(paths["forecasts"]).parts[0] == "data"
     assert Path(paths["finetune_trial"]).parts[0] == "data"
+    assert Path(paths["finetuned"]).parts[0] == "data"
     assert Path(paths["results"]).parts[0] == "reports"
 
 
@@ -169,7 +170,8 @@ def test_project_config_holds_candidates_of_every_model_family():
 
     families = {entry["family"] for entry in entries if "family" in entry}
 
-    assert families == {"arima", "ets", "mstl", "lgbm", "chronos2", "chronos2_cov", "timesfm25"}
+    assert families == {"arima", "ets", "mstl", "lgbm", "chronos2", "chronos2_cov", "chronos2_ft",
+                        "timesfm25"}
 
 
 PRICE_GROUPS = ["price", "calendar"]
@@ -318,7 +320,7 @@ def test_every_zero_shot_candidate_fits_its_model_on_the_15_minute_table():
     # and TimesFM 2.5 takes 16384 steps for the context and the horizon together.
     for entry in config["models"].values():
         steps = entry.get("context_days", 0) * 96
-        if entry.get("family") in ("chronos2", "chronos2_cov"):
+        if entry.get("family") in ("chronos2", "chronos2_cov", "chronos2_ft"):
             assert steps <= 8192
         if entry.get("family") == "timesfm25":
             assert steps + max_horizon <= 16384
@@ -330,7 +332,8 @@ def test_project_config_forbids_timesfm_to_cut_a_forecast_at_zero():
 
 @pytest.mark.parametrize("key, family, name", [("chronos2_model", "chronos2", "chronos2_84"),
                                                ("timesfm25_model", "timesfm25", "timesfm25_84"),
-                                               ("chronos2_cov_model", "chronos2_cov", "chronos2_fcst_84")])
+                                               ("chronos2_cov_model", "chronos2_cov", "chronos2_fcst_84"),
+                                               ("chronos2_ft_model", "chronos2_ft", "chronos2_ft_84")])
 def test_project_config_names_the_frozen_setting_of_each_zero_shot_model(key, family, name):
     config = load_config()
 
@@ -366,6 +369,28 @@ def test_project_config_holds_the_covariate_candidates():
              if entry.get("family") == "chronos2_cov"}
 
     assert found == COV_CANDIDATES
+
+
+# The one fine-tuned Chronos-2 setting of the owner's answer D14 (docs/DECISIONS.md, entry 137).
+FINETUNED = {"chronos2_ft_84": {"family": "chronos2_ft", "context_days": 84, "steps": 200,
+                                "batch_size": {"H": 256, "Q": 32}, "learning_rate": 1.0e-5,
+                                "lora_rank": 8, "lora_alpha": 16}}
+
+
+def test_project_config_holds_the_one_fine_tuned_setting():
+    models = load_config()["models"]
+
+    found = {name: entry for name, entry in models.items()
+             if entry.get("family") == "chronos2_ft"}
+
+    assert found == FINETUNED
+
+
+def test_project_config_does_not_open_the_test_days_to_the_fine_tuned_setting_yet():
+    backtest = load_config()["backtest"]
+
+    assert "chronos2_ft_84" not in backtest["test_models"]
+    assert "chronos2_ft_84" not in backtest["new_test_models"]
 
 
 def test_the_price_only_twin_differs_from_the_frozen_lightgbm_setting_in_its_groups_only():

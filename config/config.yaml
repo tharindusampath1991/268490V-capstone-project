@@ -28,6 +28,9 @@ paths:
   # Checkpoints of the LoRA timing trial (scripts/finetune_trial.py). Under data/, which git
   # ignores. No step reads them.
   finetune_trial: data/finetune_trial
+  # LoRA adapters of the fine-tuned Chronos-2 setting, one per experiment, written once by the
+  # fine-tune command and read by the backtest. Under data/, which git ignores.
+  finetuned: data/finetuned
   crosscheck_report: docs/price_crosscheck.md
   # Results for zones whose Energy-Charts data is for private and internal use only.
   # Under data/, which git ignores. Never commit this file.
@@ -108,6 +111,10 @@ backtest:
   # Of the three candidates of the family chronos2_cov under models it had the lowest mean
   # relative MAE over the seven zones on the validation days of experiment H. Never change it.
   chronos2_cov_model: chronos2_fcst_84
+  # The fine-tuned Chronos-2 setting, set on 2026-12-20 (docs/DECISIONS.md, entry 137, D14).
+  # It is the one setting of the family chronos2_ft under models. It had no candidates and
+  # picks nothing. Never change it.
+  chronos2_ft_model: chronos2_ft_84
   # Levels of the quantile forecasts of the frozen LightGBM setting. A level and its mirror
   # around the median give an interval: 0.25 to 0.75 holds 50% and 0.05 to 0.95 holds 90%.
   quantile_levels: [0.05, 0.25, 0.5, 0.75, 0.95]
@@ -303,6 +310,22 @@ models:
                      groups: [calendar, load_forecast, wind_forecast, solar_forecast, actual_load]}
   chronos2_all_84: {family: chronos2_cov, context_days: 84,
                     groups: [calendar, load_forecast, wind_forecast, solar_forecast, actual_load, weather]}
+
+  # The one fine-tuned Chronos-2 setting (docs/DECISIONS.md, entry 137, D14). Not a candidate.
+  # Price only, like chronos2_84, and the model section foundation_models.chronos2. A LoRA
+  # adapter is fitted once per experiment on the train days of all seven zones together, by
+  # python -m epf.models.finetune, and saved under paths.finetuned. It was named here before
+  # any fit.
+  #   family         chronos2_ft (src/epf/models/chronos2_ft.py)
+  #   context_days   84, the context of chronos2_84
+  #   steps          training steps of each experiment
+  #   batch_size     series windows per step, per experiment: those of the timing trial
+  #                  (docs/DECISIONS.md, entry 123)
+  #   learning_rate  of the LoRA fit
+  #   lora_rank      rank of the LoRA matrices
+  #   lora_alpha     scale of the LoRA update
+  chronos2_ft_84: {family: chronos2_ft, context_days: 84, steps: 200, batch_size: {H: 256, Q: 32},
+                   learning_rate: 1.0e-5, lora_rank: 8, lora_alpha: 16}
 
 # EDA 1 (docs/DECISIONS.md, entry 38). An hour is a spike when its price is above the mean
 # plus spike_sd standard deviations of the spike_window_days days before it. Both numbers

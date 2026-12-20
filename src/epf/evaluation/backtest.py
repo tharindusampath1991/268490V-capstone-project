@@ -63,7 +63,7 @@ from epf.evaluation.cutoff import (
 from epf.evaluation.metrics import daily_losses, mae, relative_mae, rmse
 from epf.features.builder import feature_settings
 from epf.features.holiday_calendar import holiday_dates
-from epf.models import chronos2, chronos2_cov, lgbm, timesfm25
+from epf.models import chronos2, chronos2_cov, chronos2_ft, lgbm, timesfm25
 from epf.models.naive import SeasonalNaive
 from epf.models.stats import StatsModel
 from epf.models.zero_shot import source_settings
@@ -175,13 +175,16 @@ def build_model(config: dict, name: str) -> Model:
     foundation_models and the seed of the config. An entry of the family
     chronos2_cov is Chronos-2 with covariates: it gets the section
     foundation_models.chronos2, the feature settings and the seed, and it
-    needs the sections features and open_meteo too. An entry of any other
-    family is a statistical model.
+    needs the sections features and open_meteo too. An entry of the family
+    chronos2_ft is Chronos-2 with a LoRA adapter per experiment: it gets the
+    section foundation_models.chronos2, the folder of paths.finetuned and
+    the seed. An entry of any other family is a statistical model.
     Raises ValueError for a name that has no entry, for an entry without a
         family, for an lgbm or chronos2_cov entry in a config without one
         of the sections features and open_meteo, for a chronos2,
-        chronos2_cov or timesfm25 entry in a config without its section
-        under foundation_models and for settings that the model refuses.
+        chronos2_cov, chronos2_ft or timesfm25 entry in a config without
+        its section under foundation_models and for settings that the model
+        refuses.
     """
     entries = config["models"]
     if name not in entries:
@@ -202,6 +205,11 @@ def build_model(config: dict, name: str) -> Model:
         return chronos2_cov.Chronos2CovModel(name, entries[name],
                                              source_settings(config, chronos2.FAMILY),
                                              feature_settings(config), set_seed(config))
+    if entries[name]["family"] == chronos2_ft.FAMILY:
+        return chronos2_ft.Chronos2FtModel(name, entries[name],
+                                           source_settings(config, chronos2.FAMILY),
+                                           REPO_ROOT / config["paths"]["finetuned"],
+                                           set_seed(config))
     if entries[name]["family"] == lgbm.FAMILY:
         check_feature_sections(config, name, lgbm.FAMILY)
         return lgbm.LgbmModel(name, entries[name], feature_settings(config), cut_columns(config),
