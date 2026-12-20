@@ -132,9 +132,11 @@ backtest:
   # its freeze, the price-only twin after its validation rows, and the four interval models
   # after the widening file. The comparison, significance and slices commands read
   # test_models only. The two covariate candidates that lost stay refused.
+  # chronos2_ft_84 was added on 2026-12-20, after its validation rows, as the owner decided
+  # (docs/DECISIONS.md, entry 137, D15).
   new_test_models: [chronos2_fcst_84, lgbm_price_826_slow, lgbm_load_826_slow_quantiles,
                     lgbm_load_826_slow_quantiles_widened, chronos2_84_quantiles,
-                    chronos2_fcst_84_quantiles]
+                    chronos2_fcst_84_quantiles, chronos2_ft_84]
   price_column: price            # known through the end of D-1
   day_ahead_columns:              # day-ahead forecasts, known through the end of D
     - load_forecast

@@ -386,11 +386,11 @@ def test_project_config_holds_the_one_fine_tuned_setting():
     assert found == FINETUNED
 
 
-def test_project_config_does_not_open_the_test_days_to_the_fine_tuned_setting_yet():
+def test_project_config_opens_the_test_days_to_the_fine_tuned_setting_through_the_second_list():
     backtest = load_config()["backtest"]
 
     assert "chronos2_ft_84" not in backtest["test_models"]
-    assert "chronos2_ft_84" not in backtest["new_test_models"]
+    assert "chronos2_ft_84" in backtest["new_test_models"]
 
 
 def test_the_price_only_twin_differs_from_the_frozen_lightgbm_setting_in_its_groups_only():
@@ -416,13 +416,14 @@ ZERO_SHOT_LOSERS = {"chronos2_14", "chronos2_28", "chronos2_56",
 COV_LOSERS = {"chronos2_fcst_84", "chronos2_load_84", "chronos2_all_84"} - {WINNER}
 
 
-def test_project_config_opens_the_test_days_to_the_runs_of_19_dec():
+def test_project_config_opens_the_test_days_to_the_runs_of_19_and_20_dec():
     backtest = load_config()["backtest"]
 
     assert backtest["chronos2_cov_model"] == WINNER
     assert backtest["new_test_models"] == [
         WINNER, "lgbm_price_826_slow", "lgbm_load_826_slow_quantiles",
-        "lgbm_load_826_slow_quantiles_widened", "chronos2_84_quantiles", f"{WINNER}_quantiles"]
+        "lgbm_load_826_slow_quantiles_widened", "chronos2_84_quantiles", f"{WINNER}_quantiles",
+        "chronos2_ft_84"]
 
 
 def test_every_name_of_the_second_test_list_is_a_name_that_a_command_scores():
@@ -433,7 +434,8 @@ def test_every_name_of_the_second_test_list_is_a_name_that_a_command_scores():
     scored = {backtest["chronos2_cov_model"], "lgbm_price_826_slow", lightgbm,
               lightgbm + widening.SUFFIX,
               zero_shot_quantile_model(config, backtest["chronos2_model"]).name,
-              zero_shot_quantile_model(config, backtest["chronos2_cov_model"]).name}
+              zero_shot_quantile_model(config, backtest["chronos2_cov_model"]).name,
+              backtest["chronos2_ft_model"]}
 
     assert set(backtest["new_test_models"]) == scored
 
