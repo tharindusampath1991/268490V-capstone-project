@@ -132,9 +132,21 @@ def test_project_config_holds_the_backtest_defaults_of_the_forecast_protocol():
 def test_project_config_opens_the_test_days_to_naive_and_the_frozen_models_only():
     backtest = load_config()["backtest"]
 
+    # The order of the owner's answer D16 (docs/DECISIONS.md, entry 137). Colours follow it.
     assert backtest["test_models"] == ["naive", backtest["statistical_baseline"],
-                                       backtest["lightgbm_model"], backtest["chronos2_model"],
-                                       backtest["timesfm25_model"]]
+                                       backtest["lightgbm_model"], "lgbm_price_826_slow",
+                                       backtest["chronos2_model"], backtest["timesfm25_model"],
+                                       backtest["chronos2_cov_model"],
+                                       backtest["chronos2_ft_model"]]
+
+
+def test_project_config_shows_four_models_in_the_forecast_week():
+    config = load_config()
+    backtest = config["backtest"]
+
+    assert config["comparison"]["week_models"] == [
+        backtest["statistical_baseline"], backtest["lightgbm_model"],
+        backtest["chronos2_cov_model"], backtest["chronos2_ft_model"]]
 
 
 def test_project_config_keeps_the_forecasts_under_the_folder_that_git_ignores():
@@ -386,11 +398,14 @@ def test_project_config_holds_the_one_fine_tuned_setting():
     assert found == FINETUNED
 
 
-def test_project_config_opens_the_test_days_to_the_fine_tuned_setting_through_the_second_list():
+def test_project_config_opens_the_test_days_to_the_fine_tuned_setting_through_both_lists():
     backtest = load_config()["backtest"]
 
-    assert "chronos2_ft_84" not in backtest["test_models"]
+    # new_test_models keeps the record of what opened on 19 and 20 Dec (entry 137, D16).
+    assert "chronos2_ft_84" in backtest["test_models"]
     assert "chronos2_ft_84" in backtest["new_test_models"]
+    both = set(backtest["test_models"]) & set(backtest["new_test_models"])
+    assert both == {"lgbm_price_826_slow", "chronos2_fcst_84", "chronos2_ft_84"}
 
 
 def test_the_price_only_twin_differs_from_the_frozen_lightgbm_setting_in_its_groups_only():

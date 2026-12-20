@@ -126,12 +126,17 @@ backtest:
   # chronos2_84 and timesfm25_84 were added on 2026-11-27, after they were frozen and the
   # owner said yes (docs/DECISIONS.md, entry 101). The six zero-shot candidates that lost
   # stay refused.
-  test_models: [naive, mstl_182, lgbm_load_826_slow, chronos2_84, timesfm25_84]
+  # lgbm_price_826_slow, chronos2_fcst_84 and chronos2_ft_84 were added on 2026-12-20, after
+  # each was scored on the test days once, as the owner decided (docs/DECISIONS.md, entry 137,
+  # D16). They also stay under new_test_models.
+  test_models: [naive, mstl_182, lgbm_load_826_slow, lgbm_price_826_slow, chronos2_84,
+                timesfm25_84, chronos2_fcst_84, chronos2_ft_84]
   # Models opened to the test days on 2026-12-19, each after the commit of the pick or the
   # method it belongs to (docs/DECISIONS.md, entries 120 and 132): the covariate winner after
   # its freeze, the price-only twin after its validation rows, and the four interval models
   # after the widening file. The comparison, significance and slices commands read
-  # test_models only. The two covariate candidates that lost stay refused.
+  # test_models only, so the four interval models stand in none of their files. The two
+  # covariate candidates that lost stay refused.
   # chronos2_ft_84 was added on 2026-12-20, after its validation rows, as the owner decided
   # (docs/DECISIONS.md, entry 137, D15).
   new_test_models: [chronos2_fcst_84, lgbm_price_826_slow, lgbm_load_826_slow_quantiles,
@@ -177,14 +182,17 @@ features:
 # they name zones, and no zone name stands in code.
 comparison:
   notes:
-    - "ES: 7 of the 90 test days, 2026-11-06 to 2026-11-12, have no wind forecast and no solar forecast. lgbm_load_826_slow reads these inputs. The other four models read prices only."
+    - "ES: 7 of the 90 test days, 2026-11-06 to 2026-11-12, have no wind forecast and no solar forecast. lgbm_load_826_slow and chronos2_fcst_84 read these inputs. lgbm_price_826_slow reads prices and the calendar, and the other five models read prices only."
     - "SE_1 and SE_2 give near-duplicate results. They are two zones, but not two independent pieces of evidence, and the mean counts the north of Sweden about twice."
     - "SE_4 has the most solar generation of the Swedish zones and no usable solar forecast."
     - "The 60 validation days, 2026-06-23 to 2026-08-21, are one summer."
+    - "chronos2_ft_84 was fitted once on the train days before its runs. The cost table holds its day loops only, and its training cost is in reports/results/finetune_core.csv."
   # The models that the forecast week figure shows beside naive, which it always shows: at
   # most 4, each once and under backtest.test_models. Each keeps its colour of the relative
-  # MAE figure.
-  week_models: [mstl_182, lgbm_load_826_slow, chronos2_84, timesfm25_84]
+  # MAE figure. The four of the owner's answer D16 (docs/DECISIONS.md, entry 137): the
+  # statistical baseline, the frozen LightGBM setting, Chronos-2 with covariates and the
+  # fine-tuned Chronos-2.
+  week_models: [mstl_182, lgbm_load_826_slow, chronos2_fcst_84, chronos2_ft_84]
 
 # Zero-shot foundation models (PROJECT_CONTEXT section 6). One section per family. Every
 # entry of that family under models reads it, and it is copied into the results rows of
