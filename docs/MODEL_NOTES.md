@@ -4508,3 +4508,571 @@ The LoRA timing trial, from entry 123:
 - Runs 11 to 14 were made once each. Do not run `python -m epf.evaluation.quantiles --split test`, `python -m epf.evaluation.widening --split test` or `python -m epf.evaluation.zero_shot_quantiles --split test` for either setting again without asking.
 - The trial writes no results row. Its checkpoints go to `data/finetune_trial/`. It took 28 minutes 24 seconds.
 - The tables of sections 3 and 4, the zone seconds and the cross-checks were printed by read-only scripts outside the repo. Their printed output is in this file and in entries 130, 131 and 135.
+
+## Chronos-2 LoRA fine-tune
+
+Fitted, scored on the validation and the test days and brought into the comparison on 20 Dec 2026, in UTC (DECISIONS entries 137 to 146). The owner picked the one setting, the two fits, the test-day run and the eight models of the comparison in entry 137 (D13 to D16). The other parts of entries 142 to 146 are proposed and wait for the owner. The setting is `chronos2_ft_84`, the family `chronos2_ft` in `src/epf/models/chronos2_ft.py` (entry 138). Its two adapters were fitted by `python -m epf.models.finetune` (entry 139). It is the Chronos-2 of `chronos2_84` with a LoRA adapter per experiment, fitted on the train prices of the seven zones. Like `chronos2_84` it reads the price history only.
+
+The training cost is in `reports/results/finetune_core.csv`, one row per experiment. The forecast rows are in `reports/results/backtest_core.csv` and `daily_core.csv`. With the header, these two files had 421 and 28141 lines before the validation run, 435 and 28981 after it, and 449 and 30241 after the test run (`wc -l` of the two files and of the copies `backtest_core_before_val.csv`, `daily_core_before_val.csv`, `backtest_core_before_test.csv` and `daily_core_before_test.csv`).
+
+The run logs of the day are kept in `.superpowers/sdd/2026-12-20-m3-day-3/runs/`, which is not committed: `fit_H.txt`, `fit_Q.txt`, `val.txt`, `test.txt`, `tables_val.txt`, `tables_test.txt`, `firmness_val.txt`, `gateE_red.txt`, `pytest_overlap.log` and the nine `cmd_*.txt`. Below they are named `runs/...`. The ledger of the day is `.superpowers/sdd/plan/progress.md`, and the plan of day 3 is `.superpowers/sdd/2026-12-20-m3-day-3/plan.md`. Neither is committed. Each number below names its file. The commit times come from `git log`, in UTC.
+
+The setting was scored on the test days once, after its validation rows were committed (section 5). SE_1 and SE_2 are near-duplicates (DECISIONS entry 48), so the seven zones are not seven independent results.
+
+### In short
+
+- The setting: `amazon/chronos-2` at the commit `29ec3766d36d6f73f0696f85560a422f50e8498c`, with a LoRA adapter of rank 8 and alpha 16, a learning rate of 1e-5 and 84 days of context. 200 steps on H at batch 256 and 200 steps on Q at batch 32, each fitted once on the train days of the seven zones together, with seed 42. 1206912 of 120684576 parameters are trainable (`finetune_core.csv`). One setting and no candidates. Its validation result picks nothing (entry 137, D14).
+- The fits ran on the CPU of the laptop. H took 25774.38 seconds of training, 128.87 seconds per step, with a peak of 47298 MB. Q took 10342.70 seconds, 51.71 seconds per step, with a peak of 32080 MB (`finetune_core.csv`). The timing trial had measured 121.66 and 52.69 seconds per step (entry 123).
+- Mean relative MAE over the seven zones: 0.5528 on validation H, 0.5796 on validation Q, 0.5046 on test H and 0.5328 on test Q. `chronos2_84` has 0.5551, 0.5837, 0.5080 and 0.5382 on the same days (`runs/tables_val.txt`, `runs/tables_test.txt`, `reports/results/comparison_core.md`).
+- RQ3: the fine-tuned setting is lower than `chronos2_84` by 0.0023, 0.0041, 0.0034 and 0.0054, computed as differences of the table means. It is lower in all seven zones on validation H, test H and test Q, and in six on validation Q, where SE_4 is 0.0001 higher (sections 3 and 5).
+- On validation H the bootstrap gives `chronos2_84` minus `chronos2_ft_84` as +0.0023 (95% interval -0.0005 to +0.0051). The interval holds zero. The fine-tuned setting is better in 95.4% of the resamples (`runs/firmness_val.txt`, block 4).
+- The Diebold-Mariano test of the pair gives a p-value below 0.05 in no zone on validation H, in SE_2 on validation Q, in SE_3 and SE_4 on test H, and in DE_LU and SE_4 on test Q. Each of these zones favours the fine-tuned setting. The other zones are not significant (section 6).
+- The test mean on H, 0.5046, is not below 0.42, so no search for leakage was needed (entry 137, D15).
+- Day loops of the seven zones added up: 51.2 seconds on validation H, 139.3 on validation Q, 74.8 on test H and 207.4 on test Q, with a peak of 1516 MB. `chronos2_84` has 58.7, 157.6, 82.4 and 224.3 seconds and 1064 MB (`comparison_core.md`, "## Cost").
+- Since 20 Dec 2026 `backtest.test_models` holds eight models, and the comparison, the significance test and the slices hold all eight (section 8).
+
+### 1. The setting
+
+The config entry, as `model_params` of `finetune_core.csv` holds it with the model section `foundation_models.chronos2`:
+
+| Key | Value |
+|---|---|
+| `family` | `chronos2_ft` |
+| `context_days` | 84 |
+| `steps` | 200 |
+| `batch_size` | 256 on H, 32 on Q |
+| `learning_rate` | 1e-05 |
+| `lora_rank` | 8 |
+| `lora_alpha` | 16 |
+| `model_id` | `amazon/chronos-2` |
+| `revision` | `29ec3766d36d6f73f0696f85560a422f50e8498c` |
+| `device` | `cpu` |
+
+- The owner picked these values in entry 137, D14: one setting, no candidates, price only like `chronos2_84`, a context of 84 days, the LoRA settings of entry 123 and the library's other trainer settings. The config entry was committed in `36f4ed3` at 2026-12-20T07:43:55Z (entry 138), before the H fit started at 08:17:04Z (`runs/fit_H.txt`).
+- The rows of `backtest_core.csv` also hold `"adapters": {"H": "chronos2_ft_84/H", "Q": "chronos2_ft_84/Q"}` (entry 138). A read-only snippet of 2026-12-21, which wrote no file, printed the `model_params` of the rows.
+- The fit reads the train prices of the seven zones, one series per zone, to 2026-06-22. The cut is 00:00 market time on 2026-06-23. No validation price goes into the fit (entry 139).
+- Each adapter was fitted once and is never fitted again. `chronos2_84` fits nothing (entry 138, Limits).
+- The forecast is that of `chronos2_84`: the last 84 days of prices before the price cut as the context, and the 0.5 quantile as the point forecast (entry 138).
+- The q and k weights of the group attention get no gradient, because the fit hands one series per group. After the smoke fit 24 of 97 target weights were unchanged, and all 24 are these q and k weights (entry 139).
+
+### 2. The two fits
+
+Each fit ran once, in Git Bash with `HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1`, in the background, one at a time: `.venv/Scripts/python -m epf.models.finetune --model chronos2_ft_84 --experiment H`, then the same with `--experiment Q` (the plan of day 3, Gate B). The lines of `runs/fit_H.txt` as printed, without the progress bar, the load bar and the peft warning:
+
+```
+start 2026-12-20T08:17:04Z
+Start: the fit of chronos2_ft_84 on experiment H, 2026-12-20T08:17:13Z
+Hardware: AMD64 Family 26 Model 36 Stepping 0, AuthenticAMD | 12 cores, 24 threads | 55.6 GB RAM | Windows 11
+{'loss': '3.095', 'grad_norm': '0.6234', 'learning_rate': '5.05e-06', 'epoch': '0.5'}
+{'loss': '3.038', 'grad_norm': '0.6791', 'learning_rate': '5e-08', 'epoch': '1'}
+{'train_runtime': '2.577e+04', 'train_samples_per_second': '1.987', 'train_steps_per_second': '0.008', 'train_loss': '3.067', 'epoch': '1'}
+Fit: 25774.38 s of training, peak 47298 MB, train loss 3.066538848876953
+Wrote 1 row to C:\Repo\268490V-capstone-project\reports\results\finetune_core.csv
+End: 2026-12-20T15:26:47Z
+exit 0
+end 2026-12-20T15:26:50Z
+```
+
+The lines of `runs/fit_Q.txt`, in the same way:
+
+```
+start 2026-12-20T15:27:01Z
+Start: the fit of chronos2_ft_84 on experiment Q, 2026-12-20T15:27:11Z
+Hardware: AMD64 Family 26 Model 36 Stepping 0, AuthenticAMD | 12 cores, 24 threads | 55.6 GB RAM | Windows 11
+{'loss': '4.702', 'grad_norm': '2.189', 'learning_rate': '5.05e-06', 'epoch': '0.5'}
+{'loss': '4.635', 'grad_norm': '3.447', 'learning_rate': '5e-08', 'epoch': '1'}
+{'train_runtime': '1.034e+04', 'train_samples_per_second': '0.619', 'train_steps_per_second': '0.019', 'train_loss': '4.669', 'epoch': '1'}
+Fit: 10342.70 s of training, peak 32080 MB, train loss 4.668597412109375
+Wrote 1 row to C:\Repo\268490V-capstone-project\reports\results\finetune_core.csv
+End: 2026-12-20T18:19:35Z
+exit 0
+end 2026-12-20T18:19:36Z
+```
+
+Each fit also printed a `Record:` line with the values of its row. The two rows of `finetune_core.csv`:
+
+| Fit | Start and end of the row (UTC) | Steps | Batch | `train_seconds` | Seconds per step | Train loss | Peak memory (MB) |
+|---|---|---|---|---|---|---|---|
+| H | 08:17:14 to 15:26:47 | 200 | 256 | 25774.38 | 128.87 | 3.0665 | 47298 |
+| Q | 15:27:12 to 18:19:34 | 200 | 32 | 10342.70 | 51.71 | 4.6686 | 32080 |
+
+- `train_seconds` is the `perf_counter` time around `fit`, which holds the copy of the model and the save of the adapter. The seconds per step are `train_seconds` divided by the steps (entry 139). The trainer's own `train_runtime` is 2.577e+04 seconds on H and 1.034e+04 on Q. The progress bars ended at `200/200 [7:09:30<00:00, 128.85s/it]` and `200/200 [2:52:21<00:00, 51.71s/it]`.
+- Both rows name the hardware line above, seed 42, 1206912 trainable and 120684576 total parameters.
+- The trainer logs the loss every 100 steps (entry 139). It fell from 3.095 at step 100 to 3.038 at step 200 on H, and from 4.702 to 4.635 on Q. The train loss is the mean that the trainer logs at the end. No validation loss was computed, because the command hands no `validation_inputs` to the fit (entry 139).
+- Each log holds the peft warning of entry 122, Limits: "Could not find a config file in amazon/chronos-2 - will assume that the vocabulary was not modified."
+
+**Against the timing trial.** The trial measured 121.66 seconds per step on H at batch 256, with a peak of 46762 MB, and 52.69 seconds per step on Q at batch 32, with a peak of 32080 MB (entry 123).
+
+| Fit | Trial, seconds per step | Fit, seconds per step | Fit minus trial (s) | Trial peak (MB) | Fit peak (MB) |
+|---|---|---|---|---|---|
+| H | 121.66 | 128.87 | +7.21 | 46762 | 47298 |
+| Q | 52.69 | 51.71 | -0.98 | 32080 | 32080 |
+
+- The two differences are computed from the two named numbers of each row.
+- The trial's step excludes the load of the weights, the copy of the model and the save (entry 123, Limits). The seconds per step of a fit hold the copy and the save. So the two are not measured in the same way.
+- The owner put the two fits at "about 9.7 hours, plus loading and saving" (entry 137, D13). The log of H ran from 08:17:04Z to 15:26:50Z and that of Q from 15:27:01Z to 18:19:36Z. From the start of H to the end of Q is 10 hours 2 minutes 32 seconds, computed as the difference of the two times.
+
+**The step times of the progress bars.** The bar of H showed 167.01 s/it after step 1, 163.84 after step 5 and 157.96 after step 8. It showed 127.64 after step 50, 147.36 after step 98, 150.15 after step 112, 123.82 after step 150 and 114.14 after step 199. The bar of Q showed 56.33 s/it after step 1, 56.70 after step 22, 51.65 after step 100 and 51.36 after step 200. These are the rates that the bar printed. Why some steps were slower was not measured.
+
+**What else ran during the fits.** The owner allowed code and document work during the fits, and no other model (entry 137, D13). `runs/pytest_overlap.log` holds the start and the end of every pytest run of the day. 13 of them lie inside the H fit, from 08:17:04Z to 15:26:50Z:
+
+| Run in the log | Start (UTC) | End (UTC) | Printed |
+|---|---|---|---|
+| task3-red | 08:22:52 | 08:23:02 | 2 errors in 5.63s |
+| task3-red-diag | 08:23:07 | 08:23:13 | 1 failed, 23 deselected in 3.13s |
+| task3-red-group | 08:24:30 | 08:24:44 | 1 error in 7.68s |
+| task3-red-plots | 08:24:51 | 08:25:07 | 1 failed, 29 passed in 12.47s |
+| task3-green | 08:25:48 | 08:26:19 | 151 passed in 28.17s |
+| task3-full | 08:26:42 | 08:30:41 | 1586 passed, 1 skipped in 231.33s (0:03:51) |
+| task3-fix-red | 08:38:25 | 08:38:45 | 13 failed, 30 passed in 15.40s |
+| task3-fix-green | 08:39:17 | 08:39:41 | 159 passed in 21.50s |
+| task3-fix-full | 08:39:47 | 08:43:04 | 1594 passed, 1 skipped in 189.91s (0:03:09) |
+| task3-rereview | 08:45:24 | 08:45:38 | 43 passed in 10.77s |
+| task3-commit | 08:46:07 | 08:49:26 | 1594 passed, 1 skipped in 193.11s (0:03:13) |
+| task4-commit | 09:02:29 | 09:05:43 | 1594 passed, 1 skipped in 186.52s (0:03:06) |
+| task6a-commit | 10:46:17 | 10:49:40 | 1594 passed, 1 skipped in 196.76s (0:03:16) |
+
+- 5 of the 13 are full suites: task3-full, task3-fix-full, task3-commit, task4-commit and task6a-commit. The other 8 ran a few test files.
+- The run before the H fit, task2-commit, ended at 08:09:47Z. The run after the Q fit, fits-commit, started at 18:19:53Z.
+- No pytest run lies inside the Q fit, from 15:27:01Z to 18:19:36Z. The ledger rules that none ran: once the H adapter existed, the real-weights test of `tests/test_chronos2_ft.py` would load it and forecast a day, a model run that D13 rules out during a fit.
+- Tasks 3, 4 and 6a of the plan, with their implementer and review subagents, ran during the H fit (ledger). The overlap log does not record them. Their share of the CPU was not measured.
+
+**After the fits.** The ledger records that the H line of `finetune_core.csv` equals the copy made before the Q fit. The full suite printed `1595 passed in 103.86s (0:01:43)`, from 18:19:53Z to 18:21:39Z (fits-commit), and the real-weights test ran without a skip (ledger). The rows were committed in `054dc65` at 18:21:53Z.
+
+### 3. Validation results
+
+60 validation days, 2026-06-23 to 2026-08-21, 1440 hours or 5760 quarter-hours per zone. One run of `HF_HUB_OFFLINE=1 .venv/Scripts/python -m epf.evaluation.backtest --model chronos2_ft_84 --split validation`, for H and Q (the plan of day 3, Gate D). It started at 18:21:58Z, after `054dc65`, and ended at 18:25:15Z with exit code 0 (`runs/val.txt`). Its rows carry the run start 2026-12-20T18:21:59Z.
+
+As `python -m epf.evaluation.tables --split validation --models chronos2_ft_84 chronos2_84 chronos2_fcst_84 lgbm_load_826_slow mstl_182 naive` printed it with `--experiment H` and with `--experiment Q` (`runs/tables_val.txt`):
+
+```
+Relative MAE, experiment H, validation days, core zones
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| chronos2_fcst_84 | 0.4353 | 0.4654 | 0.4775 | 0.6022 | 0.4688 | 0.4707 | 0.4022 | 0.4746 |
+| lgbm_load_826_slow | 0.4909 | 0.5548 | 0.5707 | 0.6235 | 0.5122 | 0.4890 | 0.4797 | 0.5316 |
+| chronos2_ft_84 | 0.5841 | 0.5028 | 0.5427 | 0.6209 | 0.5873 | 0.5332 | 0.4987 | 0.5528 |
+| chronos2_84 | 0.5874 | 0.5071 | 0.5463 | 0.6217 | 0.5893 | 0.5335 | 0.5006 | 0.5551 |
+| mstl_182 | 0.7106 | 0.6521 | 0.7165 | 0.7317 | 0.6666 | 0.6596 | 0.6837 | 0.6887 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+Relative MAE, experiment Q, validation days, core zones
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| chronos2_fcst_84 | 0.4264 | 0.4656 | 0.4741 | 0.5987 | 0.5388 | 0.4861 | 0.4484 | 0.4912 |
+| lgbm_load_826_slow | 0.5304 | 0.5784 | 0.6227 | 0.6911 | 0.6059 | 0.5040 | 0.5152 | 0.5782 |
+| chronos2_ft_84 | 0.6053 | 0.5265 | 0.5792 | 0.6423 | 0.6398 | 0.5527 | 0.5116 | 0.5796 |
+| chronos2_84 | 0.6147 | 0.5272 | 0.5860 | 0.6436 | 0.6478 | 0.5550 | 0.5115 | 0.5837 |
+| mstl_182 | 0.6611 | 0.6528 | 0.7160 | 0.7267 | 0.6682 | 0.6617 | 0.6955 | 0.6831 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+```
+
+Per zone, as the run printed it (`runs/val.txt`). The MAE and the RMSE are in EUR/MWh. The seconds are the day loop of the zone:
+
+```
+DE_LU  H  days 60  mtus 1440  empty 0  MAE 20.43  RMSE 36.82  relative MAE 0.5841  10.50 s  peak 1015 MB
+FR     H  days 60  mtus 1440  empty 0  MAE 17.14  RMSE 25.29  relative MAE 0.5028  6.75 s  peak 1021 MB
+ES     H  days 60  mtus 1440  empty 0  MAE 13.18  RMSE 19.33  relative MAE 0.5427  6.72 s  peak 1026 MB
+SE_1   H  days 60  mtus 1440  empty 0  MAE 11.45  RMSE 19.86  relative MAE 0.6209  6.86 s  peak 1030 MB
+SE_2   H  days 60  mtus 1440  empty 0  MAE 11.73  RMSE 19.65  relative MAE 0.5873  6.78 s  peak 1030 MB
+SE_3   H  days 60  mtus 1440  empty 0  MAE 15.98  RMSE 23.03  relative MAE 0.5332  6.80 s  peak 1031 MB
+SE_4   H  days 60  mtus 1440  empty 0  MAE 22.80  RMSE 36.18  relative MAE 0.4987  6.83 s  peak 1035 MB
+DE_LU  Q  days 60  mtus 5760  empty 0  MAE 21.38  RMSE 40.40  relative MAE 0.6053  20.24 s  peak 1510 MB
+FR     Q  days 60  mtus 5760  empty 0  MAE 18.34  RMSE 28.45  relative MAE 0.5265  19.73 s  peak 1514 MB
+ES     Q  days 60  mtus 5760  empty 0  MAE 14.21  RMSE 21.23  relative MAE 0.5792  19.56 s  peak 1514 MB
+SE_1   Q  days 60  mtus 5760  empty 0  MAE 12.08  RMSE 20.92  relative MAE 0.6423  19.70 s  peak 1514 MB
+SE_2   Q  days 60  mtus 5760  empty 0  MAE 13.00  RMSE 21.57  relative MAE 0.6398  19.93 s  peak 1514 MB
+SE_3   Q  days 60  mtus 5760  empty 0  MAE 16.79  RMSE 25.09  relative MAE 0.5527  19.89 s  peak 1514 MB
+SE_4   Q  days 60  mtus 5760  empty 0  MAE 23.72  RMSE 39.21  relative MAE 0.5116  20.25 s  peak 1514 MB
+```
+
+`chronos2_84` minus `chronos2_ft_84`, per zone and for the Mean, computed from the two rows of each table above. A positive value means that the fine-tuned setting is lower:
+
+| Run | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| Validation H | 0.0033 | 0.0043 | 0.0036 | 0.0008 | 0.0020 | 0.0003 | 0.0019 | 0.0023 |
+| Validation Q | 0.0094 | 0.0007 | 0.0068 | 0.0013 | 0.0080 | 0.0023 | -0.0001 | 0.0041 |
+
+What the tables show:
+
+- On both experiments the fine-tuned setting stands third of the six, after `chronos2_fcst_84` and `lgbm_load_826_slow` and right before `chronos2_84`.
+- It is lower than `chronos2_84` in all seven zones on H, by 0.0003 in SE_3 to 0.0043 in FR. On Q it is lower in six zones and 0.0001 higher in SE_4, 0.5116 against 0.5115. The largest gap on Q is 0.0094 in DE_LU.
+- It is above `lgbm_load_826_slow` on both experiments, 0.5528 against 0.5316 on H and 0.5796 against 0.5782 on Q.
+- The validation result is set against `chronos2_84` for RQ3 and picks nothing (entry 137, D14).
+
+### 4. How firm the gap is
+
+The output of `python -m epf.evaluation.firmness --winner chronos2_ft_84 --models chronos2_ft_84 chronos2_84 chronos2_fcst_84 lgbm_load_826_slow mstl_182 --without SE_2` (the plan of day 3, Gate D), printed from 2026-12-20T18:25:33Z to 18:25:37Z with exit code 0 (`runs/firmness_val.txt`). The flag `--winner` names the model that every other is compared with. Here it picks nothing.
+
+```
+Experiment H, validation days 2026-06-23 to 2026-08-21, zones ['DE_LU', 'FR', 'ES', 'SE_1', 'SE_2', 'SE_3', 'SE_4']
+
+1. Recompute from the forecast files, without the harness metrics
+   35 model and zone pairs. Largest relative difference of MAE and relative MAE to the saved rows: 0.0e+00
+   forecasts outside the validation days or not 1440 per zone: 0. Actual prices that differ from the processed table: 0. Empty forecasts: 0
+   (these three counts are over the files of the given models and of naive)
+   mean of the daily MAE values, weighted by their market time units, against the pooled MAE, largest relative difference: 3.6e-16. Days per model and zone: [60]
+   largest difference of one daily MAE in the daily file to the forecast files: 0.0e+00 EUR/MWh
+
+2. Mean relative MAE over the 7 zones, by half of the days
+                    first 30 days  last 30 days  all 60 days
+chronos2_fcst_84           0.4875        0.4662       0.4746
+lgbm_load_826_slow         0.5375        0.5365       0.5316
+chronos2_ft_84             0.5695        0.5434       0.5528
+chronos2_84                0.5728        0.5446       0.5551
+mstl_182                   0.7135        0.6694       0.6887
+
+3. How often is each model the best of the 5 in a zone, and its median and mean over the zones
+                    zones won  median over zones   mean
+chronos2_fcst_84            7             0.4688 0.4746
+lgbm_load_826_slow          0             0.5122 0.5316
+chronos2_ft_84              0             0.5427 0.5528
+chronos2_84                 0             0.5463 0.5551
+mstl_182                    0             0.6837 0.6887
+   best model per zone: {'DE_LU': 'chronos2_fcst_84', 'FR': 'chronos2_fcst_84', 'ES': 'chronos2_fcst_84', 'SE_1': 'chronos2_fcst_84', 'SE_2': 'chronos2_fcst_84', 'SE_3': 'chronos2_fcst_84', 'SE_4': 'chronos2_fcst_84'}
+
+4. Bootstrap over the 60 days (2000 resamples of whole days, seed 42):
+   difference in mean relative MAE over the 7 zones, other model minus chronos2_ft_84
+   chronos2_fcst_84    mean -0.0786   95% interval -0.1011 to -0.0583   share of resamples where chronos2_ft_84 is better: 0.0%
+   lgbm_load_826_slow  mean -0.0216   95% interval -0.0527 to +0.0069   share of resamples where chronos2_ft_84 is better: 7.1%
+   chronos2_84         mean +0.0023   95% interval -0.0005 to +0.0051   share of resamples where chronos2_ft_84 is better: 95.4%
+   mstl_182            mean +0.1373   95% interval +0.1002 to +0.1815   share of resamples where chronos2_ft_84 is better: 100.0%
+
+5. Mean relative MAE over the 6 zones without SE_2
+chronos2_fcst_84     0.4756
+lgbm_load_826_slow   0.5348
+chronos2_ft_84       0.5471
+chronos2_84          0.5494
+mstl_182             0.6924
+
+6a. Relative MAE by hour of the day (Europe/Berlin), mean over the 7 zones
+      chronos2_fcst_84  lgbm_load_826_slow  chronos2_ft_84  chronos2_84  mstl_182
+hour                                                                             
+0               0.3428              0.5150          0.3528       0.3523    0.4327
+1               0.3688              0.5220          0.3837       0.3841    0.4939
+2               0.3760              0.5103          0.3984       0.3979    0.5307
+3               0.3867              0.4925          0.4166       0.4152    0.5457
+4               0.3994              0.4847          0.4377       0.4363    0.5625
+5               0.4168              0.4923          0.4650       0.4664    0.5663
+6               0.4587              0.5329          0.4995       0.4983    0.5614
+7               0.4743              0.5202          0.5164       0.5143    0.6097
+8               0.4757              0.5096          0.5188       0.5182    0.6252
+9               0.4624              0.5179          0.5260       0.5286    0.6706
+10              0.4971              0.5549          0.5585       0.5627    0.7670
+11              0.5153              0.5555          0.5794       0.5838    0.8101
+12              0.5203              0.5873          0.5890       0.5924    0.8833
+13              0.5265              0.5888          0.5870       0.5910    0.9127
+14              0.5166              0.5661          0.5762       0.5803    0.8891
+15              0.5116              0.5517          0.5764       0.5787    0.8246
+16              0.5061              0.5453          0.5909       0.5939    0.7661
+17              0.4884              0.5203          0.6225       0.6282    0.7292
+18              0.4682              0.5066          0.6108       0.6146    0.6940
+19              0.5038              0.5182          0.6278       0.6302    0.7271
+20              0.5086              0.5339          0.6278       0.6302    0.7342
+21              0.5320              0.5674          0.6575       0.6605    0.7397
+22              0.5491              0.5910          0.6796       0.6841    0.7526
+23              0.5449              0.6378          0.6767       0.6818    0.7776
+
+6b. Relative MAE of chronos2_ft_84 by hour of the day (Europe/Berlin) and zone
+      DE_LU     FR     ES   SE_1   SE_2   SE_3   SE_4   mean
+hour                                                        
+0    0.4341 0.4121 0.4446 0.3426 0.3075 0.2552 0.2737 0.3528
+1    0.4889 0.4738 0.3488 0.3671 0.3474 0.3248 0.3353 0.3837
+2    0.5090 0.4421 0.3666 0.3951 0.3678 0.3559 0.3525 0.3984
+3    0.5385 0.4163 0.3984 0.4264 0.4024 0.3802 0.3536 0.4166
+4    0.5608 0.4144 0.4106 0.4714 0.4383 0.4039 0.3644 0.4377
+5    0.5504 0.5100 0.3765 0.5282 0.4941 0.4159 0.3799 0.4650
+6    0.5554 0.5979 0.4350 0.5636 0.5327 0.4251 0.3871 0.4995
+7    0.5450 0.6013 0.4765 0.5796 0.5439 0.4566 0.4117 0.5164
+8    0.5950 0.5646 0.4812 0.5745 0.5601 0.4406 0.4159 0.5188
+9    0.6274 0.4986 0.4753 0.5649 0.5211 0.4988 0.4956 0.5260
+10   0.6410 0.4771 0.5415 0.6096 0.5556 0.5472 0.5372 0.5585
+11   0.6569 0.4544 0.6047 0.6337 0.5912 0.5526 0.5620 0.5794
+12   0.6216 0.4669 0.6001 0.6468 0.6406 0.5947 0.5526 0.5890
+13   0.5680 0.4350 0.6168 0.6664 0.6576 0.6158 0.5495 0.5870
+14   0.5291 0.4310 0.6466 0.6839 0.6599 0.5800 0.5028 0.5762
+15   0.4892 0.4331 0.6644 0.7100 0.6867 0.5602 0.4913 0.5764
+16   0.5355 0.4518 0.6532 0.6841 0.6686 0.5971 0.5461 0.5909
+17   0.6167 0.5293 0.7070 0.7119 0.6670 0.5816 0.5439 0.6225
+18   0.6137 0.5565 0.6262 0.7417 0.6680 0.5494 0.5202 0.6108
+19   0.6080 0.5116 0.5392 0.7486 0.6804 0.6949 0.6118 0.6278
+20   0.6124 0.5916 0.4843 0.7282 0.6979 0.6809 0.5994 0.6278
+21   0.5924 0.6152 0.6014 0.7302 0.6729 0.7176 0.6728 0.6575
+22   0.6367 0.6365 0.6055 0.7507 0.6979 0.7348 0.6947 0.6796
+23   0.6398 0.6742 0.5696 0.7430 0.7345 0.6870 0.6885 0.6767
+
+6c. Mean relative MAE over the 7 zones by calendar week (Monday to Sunday)
+            days  chronos2_fcst_84  lgbm_load_826_slow  chronos2_ft_84  chronos2_84  mstl_182
+week from                                                                                    
+2026-06-22     6            0.6874              0.6621          0.7456       0.7525    0.9158
+2026-06-29     7            0.5383              0.5974          0.6875       0.6831    0.8159
+2026-07-06     7            0.3290              0.3495          0.3871       0.3926    0.5112
+2026-07-13     7            0.4911              0.6023          0.5685       0.5761    0.7895
+2026-07-20     7            0.5236              0.6420          0.6117       0.6083    0.8905
+2026-07-27     7            0.5126              0.5809          0.6076       0.6073    0.8294
+2026-08-03     7            0.4802              0.5356          0.5878       0.5885    0.7632
+2026-08-10     7            0.3880              0.4741          0.4352       0.4426    0.4999
+2026-08-17     5            0.4751              0.5285          0.5567       0.5578    0.6011
+
+6d. Days of chronos2_ft_84: delivery days with a daily MAE above naive, and the share of its summed absolute error in its 6 worst days
+       days above naive  of days share in the 6 worst days
+DE_LU                10       60                     27.5%
+FR                   11       60                     20.2%
+ES                   11       60                     21.1%
+SE_1                 14       60                     40.2%
+SE_2                 13       60                     39.2%
+SE_3                  8       60                     22.4%
+SE_4                 10       60                     24.6%
+   daily MAE above naive on 77 of the 420 days of all zones
+```
+
+What it shows:
+
+- **The RQ3 gap is not settled on these days.** `chronos2_84` minus the fine-tuned setting is +0.0023 (95% interval -0.0005 to +0.0051). The interval holds zero. The fine-tuned setting is better in 95.4% of the resamples (block 4).
+- **The halves agree.** The fine-tuned setting is below `chronos2_84` in both halves of the days: 0.5695 against 0.5728 in the first 30 days and 0.5434 against 0.5446 in the last 30 (block 2).
+- **Without SE_2** it has 0.5471 against 0.5494 for `chronos2_84` (block 5).
+- **By hour of the day** it is lower than `chronos2_84` in 17 of the 24 hours: hours 1, 5 and 9 to 23. It is higher in hours 0, 2, 3, 4, 6, 7 and 8. Counted from block 6a.
+- **By week** it is lower than `chronos2_84` in 6 of the 9 weeks. It is higher in the weeks from 2026-06-29, 2026-07-20 and 2026-07-27. Counted from block 6c.
+- **Against the other models.** `chronos2_fcst_84` is -0.0786 (-0.1011 to -0.0583) and wins all seven zones. `lgbm_load_826_slow` is -0.0216 (-0.0527 to +0.0069), an interval that holds zero. `mstl_182` is +0.1373 (+0.1002 to +0.1815) (blocks 3 and 4).
+- The fine-tuned setting has a daily MAE above the naive forecast on 77 of the 420 days of all zones. Its 6 worst days hold 20.2% of its error in FR and 40.2% in SE_1 (block 6d).
+- The firmness command was not run on experiment Q or on the test days.
+
+### 5. Test run
+
+The test days were opened to the setting in `8457981` at 2026-12-20T18:29:45Z, after the validation rows were committed in `49a204a` at 18:27:22Z. That commit adds `chronos2_ft_84` to `backtest.new_test_models` (`git show 8457981`). The owner approved one backtest of the frozen setting on the test days of H and Q, after its validation rows are committed (entry 137, D15).
+
+One run of `python -m epf.evaluation.backtest --model chronos2_ft_84 --split test`, for H and Q, on the 90 test days, 2026-08-22 to 2026-11-19 (the plan of day 3, Gate E). It started at 18:29:49Z and ended at 18:34:39Z with exit code 0 (`runs/test.txt`). Its rows carry the run start 2026-12-20T18:29:50Z. The test days hold the 25-hour day 2026-10-25, so a zone has 2161 hours and 8644 quarter-hours. The rows were committed in `8c6bebf` at 18:36:33Z.
+
+The tables of the test days, as `python -m epf.evaluation.tables` printed them for the six models of section 3 (`runs/tables_test.txt`):
+
+```
+Relative MAE, experiment H, test days, core zones
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| chronos2_fcst_84 | 0.2853 | 0.3787 | 0.4078 | 0.4367 | 0.4094 | 0.4292 | 0.3800 | 0.3896 |
+| lgbm_load_826_slow | 0.4048 | 0.4854 | 0.5155 | 0.4752 | 0.4296 | 0.5061 | 0.4846 | 0.4716 |
+| chronos2_ft_84 | 0.4549 | 0.4763 | 0.5423 | 0.5394 | 0.5454 | 0.5187 | 0.4550 | 0.5046 |
+| chronos2_84 | 0.4568 | 0.4773 | 0.5446 | 0.5426 | 0.5496 | 0.5242 | 0.4608 | 0.5080 |
+| mstl_182 | 0.4831 | 0.5151 | 0.6137 | 0.6439 | 0.6486 | 0.5499 | 0.5116 | 0.5666 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+Relative MAE, experiment Q, test days, core zones
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| chronos2_fcst_84 | 0.2862 | 0.3836 | 0.4308 | 0.5097 | 0.4830 | 0.4703 | 0.4104 | 0.4248 |
+| lgbm_load_826_slow | 0.4028 | 0.4789 | 0.5245 | 0.4936 | 0.4440 | 0.5030 | 0.5079 | 0.4792 |
+| chronos2_ft_84 | 0.4623 | 0.4895 | 0.5810 | 0.5887 | 0.5878 | 0.5343 | 0.4858 | 0.5328 |
+| chronos2_84 | 0.4718 | 0.4914 | 0.5889 | 0.5945 | 0.5946 | 0.5344 | 0.4920 | 0.5382 |
+| mstl_182 | 0.4901 | 0.5182 | 0.6181 | 0.6496 | 0.6466 | 0.5512 | 0.5101 | 0.5691 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+```
+
+Per zone, as the run printed it (`runs/test.txt`):
+
+```
+DE_LU  H  days 90  mtus 2161  empty 0  MAE 31.35  RMSE 46.56  relative MAE 0.4549  13.85 s  peak 1015 MB
+FR     H  days 90  mtus 2161  empty 0  MAE 30.18  RMSE 45.37  relative MAE 0.4763  10.06 s  peak 1018 MB
+ES     H  days 90  mtus 2161  empty 0  MAE 24.93  RMSE 37.37  relative MAE 0.5423  10.11 s  peak 1022 MB
+SE_1   H  days 90  mtus 2161  empty 0  MAE 16.86  RMSE 29.29  relative MAE 0.5394  10.32 s  peak 1026 MB
+SE_2   H  days 90  mtus 2161  empty 0  MAE 19.88  RMSE 33.67  relative MAE 0.5454  10.15 s  peak 1026 MB
+SE_3   H  days 90  mtus 2161  empty 0  MAE 30.03  RMSE 41.77  relative MAE 0.5187  10.21 s  peak 1027 MB
+SE_4   H  days 90  mtus 2161  empty 0  MAE 36.38  RMSE 52.97  relative MAE 0.4550  10.11 s  peak 1027 MB
+DE_LU  Q  days 90  mtus 8644  empty 0  MAE 32.02  RMSE 48.71  relative MAE 0.4623  30.10 s  peak 1513 MB
+FR     Q  days 90  mtus 8644  empty 0  MAE 31.31  RMSE 46.15  relative MAE 0.4895  29.57 s  peak 1515 MB
+ES     Q  days 90  mtus 8644  empty 0  MAE 26.97  RMSE 41.20  relative MAE 0.5810  29.46 s  peak 1515 MB
+SE_1   Q  days 90  mtus 8644  empty 0  MAE 18.82  RMSE 32.52  relative MAE 0.5887  29.16 s  peak 1516 MB
+SE_2   Q  days 90  mtus 8644  empty 0  MAE 21.84  RMSE 37.14  relative MAE 0.5878  29.65 s  peak 1516 MB
+SE_3   Q  days 90  mtus 8644  empty 0  MAE 31.17  RMSE 43.78  relative MAE 0.5343  29.93 s  peak 1516 MB
+SE_4   Q  days 90  mtus 8644  empty 0  MAE 39.19  RMSE 57.52  relative MAE 0.4858  29.55 s  peak 1516 MB
+```
+
+`chronos2_84` minus `chronos2_ft_84`, computed as in section 3:
+
+| Run | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| Test H | 0.0019 | 0.0010 | 0.0023 | 0.0032 | 0.0042 | 0.0055 | 0.0058 | 0.0034 |
+| Test Q | 0.0095 | 0.0019 | 0.0079 | 0.0058 | 0.0068 | 0.0001 | 0.0062 | 0.0054 |
+
+What the tables show:
+
+- On both experiments the fine-tuned setting stands third of the six, right before `chronos2_84`, as on the validation days.
+- It is lower than `chronos2_84` in all seven zones on both experiments. On H the gaps run from 0.0010 in FR to 0.0058 in SE_4, and on Q from 0.0001 in SE_3 to 0.0095 in DE_LU.
+- Against `lgbm_load_826_slow` its mean is higher, 0.5046 against 0.4716 on H and 0.5328 against 0.4792 on Q. It is lower in FR and SE_4 on H and in SE_4 on Q.
+- Every mean of the tables but that of `naive`, which is 1.0000 on both splits, is lower than on the validation days. The fine-tuned setting fell by 0.0482 on H and by 0.0468 on Q, and `chronos2_84` by 0.0471 and 0.0455, computed as differences of the table means.
+- No bootstrap was run on the test days, so these gaps have no interval. The significance test of section 6 gives a p-value per zone.
+- The test numbers are known from now on. They must not steer any later choice.
+
+**The leakage rule.** The owner's rule for this run: "If its mean relative MAE on the test days of H is below 0.42, stop for a leakage search before anything else" (entry 137, D15). The mean on H is 0.5046, so the rule did not stop the run, and no search for leakage was made. The lowest relative MAE of a row is 0.4549, DE_LU on H. The mean on Q is 0.5328. The adapters were fitted on train days only, to 2026-06-22, by a guard that ends a fit whose series reach 2026-06-23 (entry 139).
+
+### 6. The Diebold-Mariano test of the pair
+
+From `reports/results/significance_core_validation.md` and `significance_core_test.md`, which `python -m epf.evaluation.significance` wrote again on 2026-12-20 with eight models (section 8). The method, in the words of the files: the loss of a day is the sum of the absolute errors of its market time units. d is the loss of the first model of a pair minus the loss of the second. The p-value is two-sided and comes from the normal distribution. "A positive statistic means that the first model has the higher loss, so the second model is better." In the pair `chronos2_84 vs chronos2_ft_84` a positive statistic therefore favours the fine-tuned setting.
+
+| Run | Row | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 |
+|---|---|---|---|---|---|---|---|---|
+| Validation H, 60 days | p-value | 0.0889 | 0.0678 | 0.1810 | 0.8289 | 0.6697 | 0.9003 | 0.6069 |
+| Validation H, 60 days | statistic | 1.7010 | 1.8260 | 1.3376 | 0.2161 | 0.4266 | 0.1253 | 0.5145 |
+| Validation Q, 60 days | p-value | 0.2033 | 0.8503 | 0.0906 | 0.8112 | 0.0272 | 0.6177 | 0.9786 |
+| Validation Q, 60 days | statistic | 1.2721 | 0.1887 | 1.6922 | 0.2389 | 2.2086 | 0.4992 | -0.0268 |
+| Test H, 90 days | p-value | 0.1828 | 0.4623 | 0.1592 | 0.1777 | 0.0610 | 0.0049 | 0.0016 |
+| Test H, 90 days | statistic | 1.3321 | 0.7351 | 1.4077 | 1.3478 | 1.8732 | 2.8164 | 3.1523 |
+| Test Q, 90 days | p-value | 0.0162 | 0.5961 | 0.1882 | 0.1492 | 0.1425 | 0.9797 | 0.0228 |
+| Test Q, 90 days | statistic | 2.4047 | 0.5301 | 1.3160 | 1.4422 | 1.4667 | 0.0254 | 2.2760 |
+
+- Zones with a p-value below 0.05, from the row `chronos2_84 vs chronos2_ft_84` of the count tables: 0 on validation H, 1 on validation Q (SE_2), 2 on test H (SE_3 and SE_4) and 2 on test Q (DE_LU and SE_4). Each favours the fine-tuned setting. `chronos2_84` is better in no zone of any run.
+- 27 of the 28 statistics are positive. The one negative is SE_4 on validation Q, -0.0268, with a p-value of 0.9786.
+- The lag-1 autocorrelation of d lies inside the band of the files in 27 of the 28 tests of the pair. The one outside is SE_4 on test Q, -0.2547 against a band of plus or minus 0.207.
+
+The other pairs with the fine-tuned setting, from the four tables "Zones with a p-value below 0.05". Each cell gives the zones where the first model is better, where the fine-tuned setting is better, and where the gap is not significant:
+
+| Pair | Validation H | Validation Q | Test H | Test Q |
+|---|---|---|---|---|
+| naive vs chronos2_ft_84 | 0, 7, 0 | 0, 7, 0 | 0, 7, 0 | 0, 7, 0 |
+| mstl_182 vs chronos2_ft_84 | 0, 7, 0 | 0, 4, 3 | 0, 5, 2 | 0, 0, 7 |
+| lgbm_load_826_slow vs chronos2_ft_84 | 1, 0, 6 | 0, 0, 7 | 3, 0, 4 | 4, 0, 3 |
+| lgbm_price_826_slow vs chronos2_ft_84 | 0, 5, 2 | 0, 5, 2 | 0, 6, 1 | 0, 5, 2 |
+| chronos2_84 vs chronos2_ft_84 | 0, 0, 7 | 0, 1, 6 | 0, 2, 5 | 0, 2, 5 |
+| timesfm25_84 vs chronos2_ft_84 | 0, 4, 3 | 0, 5, 2 | 0, 4, 3 | 0, 2, 5 |
+| chronos2_fcst_84 vs chronos2_ft_84 | 5, 0, 2 | 6, 0, 1 | 7, 0, 0 | 7, 0, 0 |
+
+The notes of the files hold: no p-value is corrected for the number of tests, and each file now holds 392 tests.
+
+### 7. Error slices
+
+From `reports/results/slices_core_validation.md` and `slices_core_test.md`, which `python -m epf.evaluation.slices` wrote again on 2026-12-20 with eight models. The Mean over the seven zones of the relative MAE per slice, for the two Chronos-2 settings that read prices only. An empty cell is an empty Mean of the file: a zone has no unit of the slice, or the MAE of naive is zero there.
+
+| Slice | Model | Validation H | Validation Q | Test H | Test Q |
+|---|---|---|---|---|---|
+| all | `chronos2_ft_84` | 0.5528 | 0.5796 | 0.5046 | 0.5328 |
+| all | `chronos2_84` | 0.5551 | 0.5837 | 0.5080 | 0.5382 |
+| spike | `chronos2_ft_84` |  | 0.7930 |  |  |
+| spike | `chronos2_84` |  | 0.7763 |  |  |
+| negative | `chronos2_ft_84` | 2.5952 | 1.7554 | 0.4527 | 0.4866 |
+| negative | `chronos2_84` | 2.4625 | 1.8310 | 0.4348 | 0.4953 |
+| weekend | `chronos2_ft_84` | 0.5631 | 0.5790 | 0.4504 | 0.4570 |
+| weekend | `chronos2_84` | 0.5613 | 0.5954 | 0.4554 | 0.4602 |
+| holiday | `chronos2_ft_84` |  |  | 0.6667 | 0.3849 |
+| holiday | `chronos2_84` |  |  | 0.6592 | 0.4276 |
+
+- The lower error of the slice all does not hold on every slice. The fine-tuned setting is higher on the negative prices of validation H and test H, on the spikes of validation Q, on the weekends of validation H and on the holidays of test H.
+- Some slices are small. On validation H, SE_3 has 2 negative units and SE_4 has 1, and their relative MAE on that slice is above 4 for both models. The per-zone values and the units per slice stand in the files.
+- The relative MAE by hour of the day of both models stands in the files, "Relative MAE by hour of the day, mean over the zones".
+
+### 8. The comparison of eight models
+
+The owner decided in entry 137, D16: "backtest.test_models becomes naive plus 7 models". Task 5 of the plan of day 3 made the change, and it was committed in `76e1c0b` at 2026-12-20T18:43:20Z (`git show 76e1c0b`).
+
+- `backtest.test_models` is `[naive, mstl_182, lgbm_load_826_slow, lgbm_price_826_slow, chronos2_84, timesfm25_84, chronos2_fcst_84, chronos2_ft_84]`, in the order of choice 6 of the plan. The colours of the figures follow this order (entry 140).
+- `backtest.new_test_models` keeps its seven names. So `lgbm_price_826_slow`, `chronos2_fcst_84` and `chronos2_ft_84` stand in both lists (choice 5 of the plan).
+- `comparison.week_models` is `[mstl_182, lgbm_load_826_slow, chronos2_fcst_84, chronos2_ft_84]`, the four of D16.
+- The ES note of `comparison.notes` now reads: "lgbm_load_826_slow and chronos2_fcst_84 read these inputs. lgbm_price_826_slow reads prices and the calendar, and the other five models read prices only." Choice 8 of the plan wrote "the other four models". The ledger rules that "four" was a count slip of the plan: five models read prices only, `naive`, `mstl_182`, `chronos2_84`, `timesfm25_84` and `chronos2_ft_84`.
+- A new note: "chronos2_ft_84 was fitted once on the train days before its runs. The cost table holds its day loops only, and its training cost is in reports/results/finetune_core.csv."
+
+The nine commands of Task 5, each run once by the controller, each with exit code 0 (`runs/cmd_*.txt`). All times are of 2026-12-20, in UTC:
+
+| Command | Start | End | What it wrote |
+|---|---|---|---|
+| `python -m epf.evaluation.comparison` | 18:38:58 | 18:39:00 | `comparison_core.md` |
+| `python -m epf.evaluation.comparison_figures` | 18:39:00 | 18:39:03 | `results_relative_mae.png`, `results_forecast_week.png` |
+| `python -m epf.evaluation.significance --split validation` | 18:39:03 | 18:39:05 | `significance_core_validation.csv` and `.md` |
+| `python -m epf.evaluation.significance --split test` | 18:39:05 | 18:39:07 | `significance_core_test.csv` and `.md` |
+| `python -m epf.evaluation.slices --split validation` | 18:39:07 | 18:39:10 | `slices_core_validation.csv` and `.md` |
+| `python -m epf.evaluation.slices --split test` | 18:39:10 | 18:39:13 | `slices_core_test.csv` and `.md` |
+| `python -m epf.evaluation.diagnostic_figures --split validation` | 18:39:13 | 18:39:17 | three PNG files of the validation days |
+| `python -m epf.evaluation.diagnostic_figures --split test` | 18:39:17 | 18:39:21 | three PNG files of the test days |
+| `python -m epf.architecture` | 18:39:21 | 18:39:23 | `docs/architecture.md` and `docs/architecture.png` |
+
+- The three `--split test` runs are the once-more runs that the owner approved after D16 (entry 137): "these three commands each run once more on the test days".
+- The architecture command changed no diagram (ledger).
+- The figures were drawn again. The plan asks the controller to open the two comparison figures and the six diagnostic figures and check that the models are readable. The ledger records "Figures viewed: 7 models readable; week figure actual+naive+4."
+- The four CSV files of the significance test and the slices only grew. `git show 76e1c0b` shows 0 removed lines in each, and 252 added lines in each significance CSV file and 1218 in each slices CSV file. In `comparison_core.md` the diff removes no table row. It changes the `Models:` line, the Hardware line and the ES note, and it adds the note on `chronos2_ft_84`. In the two significance Markdown files it changes the `Models:` line, the line under each lag-1 table, which now counts over 196 tests per experiment, and the note on the number of tests, from 140 to 392. In the two slices Markdown files it changes the `Models:` line and rewrites the tables by hour of the day, which gain three columns.
+- The tests: with the new pins and the old config, `tests/test_config.py` printed `3 failed, 36 passed in 2.11s`, and after the config change `39 passed in 1.73s`. Before the commit the full suite printed `1596 passed in 93.45s (0:01:33)`, from 18:39:33Z to 18:41:09Z (task5 and task5-commit in `runs/pytest_overlap.log`). The suite holds the two tests that compare `comparison_core.md` with the saved rows and the test of the significance files (CLAUDE.md, Commands).
+- The Hardware line of `comparison_core.md` now names two RAM totals, 55.6 GB and 59.6 GB, because the rows of different days name different totals. The processor, cores, threads and system are the same in both. Why the total differs was not checked (entry 123, Limits).
+
+### 9. Checks
+
+**The fits.** Both ended with exit code 0 and wrote one row each. The H line of `finetune_core.csv` equals the copy made before the Q fit (ledger).
+
+**The runs.** Each backtest run printed 14 check lines with four passes: 60 or 90 scored days, the market time units, no empty forecast and every forecast finite (`runs/val.txt`, `runs/test.txt`). The ledger records 0 FAIL for both. Each run wrote 14 rows to `backtest_core.csv`. The validation run wrote 840 rows to `daily_core.csv` and the test run 1260. After each run the earlier lines of both files equal the copies made before it (ledger, Gates D and E).
+
+**The naive MAE.** A read-only snippet of 2026-12-21, which wrote no file, compared the `naive_mae` of the 28 rows of `chronos2_ft_84` with the MAE of the newest naive row of the same split, experiment and zone. The largest difference is 0.00e+00 on each split and experiment. The same snippet printed the seed 42 and the hardware line with 55.6 GB in all 28 rows, and 420 daily rows per validation experiment and 630 per test experiment.
+
+**The forecast files.** Block 1 of the firmness command computed the MAE and the relative MAE again from the forecast files of 35 model and zone pairs. The largest relative difference to the saved rows is 0.0e+00. It found 0 forecasts outside the validation days, 0 actual prices that differ from the processed tables and 0 empty forecasts, with 60 days per model and zone (section 4).
+
+**The opening of the test days.** For the red run, the pins of `tests/test_config.py` were changed before the config. `runs/gateE_red.txt` holds `3 failed, 35 passed in 2.02s`. The three failed tests were `test_project_config_opens_the_test_days_to_the_fine_tuned_setting_through_the_second_list`, `test_project_config_opens_the_test_days_to_the_runs_of_19_and_20_dec` and `test_every_name_of_the_second_test_list_is_a_name_that_a_command_scores`. With the config changed, the controller's command `.venv/Scripts/python -m pytest tests/test_config.py tests/test_backtest.py -q -p no:cacheprovider` printed `98 passed in 4.75s` in the same log. The log does not show the arguments. The controller confirmed them in the review of this task. The ledger names this line "red 3 failed -> 98 passed", and the review of the commit approved it.
+
+**The suite after each step.** From `runs/pytest_overlap.log`:
+
+| Run in the log | Start (UTC) | End (UTC) | Printed | Commit after it |
+|---|---|---|---|---|
+| fits-commit | 18:19:53 | 18:21:39 | 1595 passed in 103.86s (0:01:43) | `054dc65` at 18:21:53 |
+| val-commit | 18:25:45 | 18:27:22 | 1595 passed in 93.77s (0:01:33) | `49a204a` at 18:27:22 |
+| gateE-open | 18:28:06 | 18:29:41 | 1595 passed in 93.39s (0:01:33) | `8457981` at 18:29:45 |
+| test-commit | 18:34:57 | 18:36:33 | 1595 passed in 93.59s (0:01:33) | `8c6bebf` at 18:36:33 |
+| task5-commit | 18:39:33 | 18:41:09 | 1596 passed in 93.45s (0:01:33) | `76e1c0b` at 18:43:20 |
+
+**The commit before each run.** All times are of 2026-12-20, in UTC.
+
+| Run | Started | Commit before it |
+|---|---|---|
+| Fit H | 08:17:04 | `36f4ed3` at 07:43:55, the config entry, and `9725f8d` at 08:09:52, the fine-tune command |
+| Fit Q | 15:27:01 | `9c29a2d` at 10:49:41, entries 138 to 141. Between the two fits' code and the Q fit came `52ca4c9` at 08:49:32, `6838f03` at 09:05:43 and `9c29a2d`. `git show --stat` of the three lists no change to `src/epf/models/finetune.py` or `src/epf/models/chronos2_ft.py`. `52ca4c9` changed `config/config.yaml` by adding `comparison.week_models` only, not the entry `chronos2_ft_84` |
+| Validation, H and Q | 18:21:58 | `054dc65` at 18:21:53, the two training rows |
+| Test, H and Q | 18:29:49 | `8457981` at 18:29:45, the opening of the test days |
+| The nine commands | 18:38:58 | `8c6bebf` at 18:36:33, the test rows |
+
+### 10. Run time
+
+| Step | Start to end (UTC) | Start to end (s) | Day loops (s) | Peak memory (MB) |
+|---|---|---|---|---|
+| Fit H | 08:17:04 to 15:26:50 | 25786 | none | 47298 |
+| Fit Q | 15:27:01 to 18:19:36 | 10355 | none | 32080 |
+| Validation, H and Q | 18:21:58 to 18:25:15 | 197 | 51.2 and 139.3 | 1035 and 1514 |
+| Test, H and Q | 18:29:49 to 18:34:39 | 290 | 74.8 and 207.4 | 1027 and 1516 |
+| Firmness, validation H | 18:25:33 to 18:25:37 | 4 | none | not printed |
+
+- The start and the end are the first and the last line of each log. The seconds from start to end are computed as the differences of these times. The training seconds of the fits are 25774.38 and 10342.70 (section 2).
+- The day loops are those of `comparison_core.md`, "## Cost". The peak memory of the fits comes from `finetune_core.csv`. That of the runs is the largest `peak_memory_mb` of the seven rows of a split and experiment, which the read-only snippet of section 9 printed.
+- For scale, `chronos2_84` has day loops of 58.7, 157.6, 82.4 and 224.3 seconds and a peak of 1064 MB (`comparison_core.md`, "## Cost"). The fine-tuned setting has the same context and the same forecast call. Its peak of 1516 MB is the highest peak of the process over its rows. Why it is higher was not measured.
+- Each of the nine commands of section 8 took 2 to 4 seconds.
+- Everything ran on the CPU. The fits and the runs name the hardware `AMD64 Family 26 Model 36 Stepping 0, AuthenticAMD | 12 cores, 24 threads | 55.6 GB RAM | Windows 11`. No GPU was used.
+
+### 11. Limits
+
+- 200 steps per experiment, a fifth of the 1000 steps of the trial's projection and of the default of `Chronos2Pipeline.fit` (entry 137, Limits).
+- One fit per experiment, with one seed, 42. No other seed, rank, learning rate or step count was tried, by the owner's decision of one setting (entry 137, D14).
+- With one series per group the q and k weights of the group attention get no gradient, so LoRA leaves them as they are (entry 139).
+- The CPU ran other work during the H fit: the 13 pytest runs of section 2 and the subagents of Tasks 3, 4 and 6a. Their share of the time was not measured. No pytest ran during the Q fit.
+- The seconds per step of a fit hold the copy of the model and the save of the adapter, and those of the trial do not. So the comparison with the trial is rough.
+- The train loss is measured on train windows. No validation loss was computed.
+- The adapters were fitted on train days that end on 2026-06-22 and were never fitted again. The test days run to 2026-11-19.
+- The 60 validation days, 2026-06-23 to 2026-08-21, are one summer. The bootstrap ran on validation H only, and it treats the days as independent, so its interval is likely too narrow. No bootstrap was run on validation Q or on the test days.
+- The p-values of section 6 are not corrected for the 392 tests of each file. The normal distribution gives p-values that are a little smaller than Student t (the notes of the files).
+- SE_1 and SE_2 give near-duplicate results. They are two zones, but not two independent pieces of evidence, and the mean counts the north of Sweden about twice (`comparison_core.md`, "## Notes").
+- ES has no wind and no solar forecast on 7 of the 90 test days, 2026-11-06 to 2026-11-12. The fine-tuned setting reads prices only, so these days do not touch it (`comparison_core.md`, "## Notes").
+- The Hardware line of `comparison_core.md` names 55.6 GB and 59.6 GB. The rows of different days name different totals, on one machine. Why was not checked (entry 123, Limits).
+- No interval rows were made for the fine-tuned setting: `reports/results/quantile_core.csv` holds no row of `chronos2_ft_84` (`grep -c` printed 0 on 2026-12-21).
+- The error of the clock-change day 2026-10-25 was not looked at alone.
+- The forecast is a median.
+- The run times are noisy. Everything ran on the CPU of one laptop.
+- The test numbers are known from now on. They must not steer any later choice.
+
+### 12. How to run it again
+
+```
+.venv\Scripts\python -m epf.models.finetune --model chronos2_ft_84 --experiment H
+.venv\Scripts\python -m epf.models.finetune --model chronos2_ft_84 --experiment Q
+.venv\Scripts\python -m epf.evaluation.backtest --model chronos2_ft_84 --split validation
+.venv\Scripts\python -m epf.evaluation.tables --experiment H --split validation --models chronos2_ft_84 chronos2_84 chronos2_fcst_84 lgbm_load_826_slow mstl_182 naive
+.venv\Scripts\python -m epf.evaluation.firmness --winner chronos2_ft_84 --models chronos2_ft_84 chronos2_84 chronos2_fcst_84 lgbm_load_826_slow mstl_182 --without SE_2
+```
+
+- The fine-tune command refuses to run when `finetuned-ckpt` already exists in its output folder (entry 139). A new fit needs the folder `data/finetuned/chronos2_ft_84/H` or `.../Q` moved away first, and a new fit gives other weights than those that the results rows name.
+- A fit appends one row to `finetune_core.csv`. On the laptop the progress bar of H ended at 7:09:30 and that of Q at 2:52:21 (section 2). The logs of the day ran in Git Bash with `HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1`.
+- A backtest run adds rows to `backtest_core.csv` and `daily_core.csv`.
+- Do not run `--model chronos2_ft_84 --split test` again without asking. The test run was done once (section 5).
+- After a new backtest run of a model under `backtest.test_models`, the comparison and the significance command must be run again, or their tests fail (CLAUDE.md, Commands).
