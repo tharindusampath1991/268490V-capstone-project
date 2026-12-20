@@ -809,11 +809,412 @@ The validation days are 60 days of one summer.
 
 ## 7. Results for RQ2
 
-Planned for Sun 20 Dec. The material exists since 19 Dec 2026: `docs/MODEL_NOTES.md`, "Chronos-2 with covariates and the price-only twin", and `docs/DECISIONS.md` entries 126 to 128, 133 and 134.
+Sources of this part: `docs/MODEL_NOTES.md`, "Chronos-2 with covariates and the price-only twin", sections 3 to 12, and "LightGBM", sections 4, 6 and 8. `docs/DECISIONS.md` entries 48, 67, 71, 87, 89, 90, 93, 101, 120, 124 to 128, 133 and 134. The rows of every relative MAE are in `reports/results/backtest_core.csv`. The cost of `chronos2_84` and `lgbm_load_826_slow` comes from `reports/results/comparison_core.md`, "## Cost", as in part 6.1.
+
+RQ2 asks if extra inputs improve the forecasts: the load, wind and solar forecast and the calendar (`docs/PROJECT_CONTEXT.md` §1). This part answers it twice, with two pairs. The two settings of a pair differ in their inputs only.
+
+- LightGBM: `lgbm_load_826_slow` against its price-only twin `lgbm_price_826_slow`.
+- Chronos-2: `chronos2_fcst_84` against `chronos2_84`.
+
+The validation days are 2026-06-23 to 2026-08-21, 60 days. The test days are 2026-08-22 to 2026-11-19, 90 days. `chronos2_fcst_84` and `lgbm_price_826_slow` were each scored on the test days once, on 2026-12-19, after the owner's yes (`docs/DECISIONS.md` entries 120, D9 and D10, 133 and 134). The test numbers must not steer any later choice.
+
+### 7.1 Method
+
+- The LightGBM pair. `lgbm_load_826_slow` reads the feature groups price, calendar, load forecast, wind forecast, solar forecast and actual load at D-2. `lgbm_price_826_slow` reads price and calendar only. Everything else is equal: 400 trees, a learning rate of 0.025 and a window of 826 days (`docs/DECISIONS.md` entry 128). So this pair measures the day-ahead forecasts and actual load at D-2 together. Both read the calendar.
+- The twin is no candidate, and no rule picked it. The owner named it in D10. It was set in the config in commit `f4c452e`, before any run of 19 Dec 2026 (`docs/DECISIONS.md` entries 120, 125 and 128).
+- The Chronos-2 pair. Both settings read the last 84 days of prices and fit nothing. `chronos2_fcst_84` also reads the calendar and the day-ahead load, wind and solar forecast as covariates (part 4). So this pair measures the calendar and the day-ahead forecasts together (`docs/DECISIONS.md` entry 125, Reason).
+- How `chronos2_fcst_84` was chosen. Three nested candidates ran on the validation days of experiment H: `chronos2_fcst_84`; `chronos2_load_84`, which adds actual load at D-2; and `chronos2_all_84`, which adds weather too. The rule is that of part 4, "How a setting was chosen": the lowest mean relative MAE over the seven zones wins, and in a tie the setting with fewer inputs wins. The rule and the candidates were committed in `f4c452e` at 2026-12-19T09:19:24Z, before the first run at 2026-12-19T09:32:01Z (`docs/DECISIONS.md` entries 125 and 126).
+- After the pick, `chronos2_fcst_84` ran on the validation days of experiment Q with the same entry. The two candidates that lost ran on validation H only and have no test row (`docs/DECISIONS.md` entries 126, 127 and 133).
+- The earlier LightGBM candidates. On 2026-11-26 four nested LightGBM settings ran on the validation days of experiment H: `lgbm_price`, `lgbm_fcst`, `lgbm_load` and `lgbm_all`. Each adds one kind of input to the one before it. They have the defaults of LightGBM (a learning rate of 0.1 and 31 leaves), 100 trees and all history (`docs/MODEL_NOTES.md`, "LightGBM", section 4, `docs/DECISIONS.md` entry 87). They ran on validation H only (`docs/DECISIONS.md` entries 87 and 89). They can split the gain between the inputs, which the twin pair cannot (7.3).
+- How firm a gap is. `python -m epf.evaluation.firmness` draws 2000 resamples of whole validation days with seed 42 (part 5). It was run on validation H for both pairs and on validation Q for the LightGBM pair. No bootstrap was run on validation Q for the Chronos-2 pair, and none on the test days (`docs/DECISIONS.md` entries 127, 128, 133 and 134).
+
+### 7.2 Relative MAE of the two pairs
+
+The rows are sorted by the mean, the lowest first. Each row is copied as `python -m epf.evaluation.tables` printed it on 2026-12-19.
+
+#### Validation days, experiment H
+
+Source: `docs/MODEL_NOTES.md`, "Chronos-2 with covariates and the price-only twin", section 5 (all rows but the twin) and section 8 (the twin). The same rows are in `docs/DECISIONS.md` entries 126 and 128.
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| chronos2_fcst_84 | 0.4353 | 0.4654 | 0.4775 | 0.6022 | 0.4688 | 0.4707 | 0.4022 | 0.4746 |
+| chronos2_load_84 | 0.4334 | 0.4697 | 0.4841 | 0.5903 | 0.4742 | 0.4703 | 0.4090 | 0.4759 |
+| chronos2_all_84 | 0.4368 | 0.4614 | 0.5027 | 0.5862 | 0.4721 | 0.4603 | 0.4126 | 0.4760 |
+| lgbm_load_826_slow | 0.4909 | 0.5548 | 0.5707 | 0.6235 | 0.5122 | 0.4890 | 0.4797 | 0.5316 |
+| chronos2_84 | 0.5874 | 0.5071 | 0.5463 | 0.6217 | 0.5893 | 0.5335 | 0.5006 | 0.5551 |
+| lgbm_price_826_slow | 0.7346 | 0.5989 | 0.6592 | 0.6517 | 0.6098 | 0.6336 | 0.5899 | 0.6397 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+#### Validation days, experiment Q
+
+Source: the same file and section, section 7 (all rows but the twin) and section 8 (the twin). The same rows are in `docs/DECISIONS.md` entries 127 and 128.
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| chronos2_fcst_84 | 0.4264 | 0.4656 | 0.4741 | 0.5987 | 0.5388 | 0.4861 | 0.4484 | 0.4912 |
+| lgbm_load_826_slow | 0.5304 | 0.5784 | 0.6227 | 0.6911 | 0.6059 | 0.5040 | 0.5152 | 0.5782 |
+| chronos2_84 | 0.6147 | 0.5272 | 0.5860 | 0.6436 | 0.6478 | 0.5550 | 0.5115 | 0.5837 |
+| lgbm_price_826_slow | 0.7754 | 0.6070 | 0.7364 | 0.7027 | 0.6751 | 0.6520 | 0.6353 | 0.6834 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+#### Test days, experiment H
+
+Source: the same file and section, section 9. The same rows are in `docs/DECISIONS.md` entries 133 and 134. The rows of `timesfm25_84` and `mstl_182` stand there too and in part 6.1.
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| chronos2_fcst_84 | 0.2853 | 0.3787 | 0.4078 | 0.4367 | 0.4094 | 0.4292 | 0.3800 | 0.3896 |
+| lgbm_load_826_slow | 0.4048 | 0.4854 | 0.5155 | 0.4752 | 0.4296 | 0.5061 | 0.4846 | 0.4716 |
+| chronos2_84 | 0.4568 | 0.4773 | 0.5446 | 0.5426 | 0.5496 | 0.5242 | 0.4608 | 0.5080 |
+| lgbm_price_826_slow | 0.6541 | 0.5883 | 0.6625 | 0.5784 | 0.6133 | 0.6287 | 0.5797 | 0.6150 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+#### Test days, experiment Q
+
+Source: the same file and section, section 9, and `docs/DECISIONS.md` entries 133 and 134.
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| chronos2_fcst_84 | 0.2862 | 0.3836 | 0.4308 | 0.5097 | 0.4830 | 0.4703 | 0.4104 | 0.4248 |
+| lgbm_load_826_slow | 0.4028 | 0.4789 | 0.5245 | 0.4936 | 0.4440 | 0.5030 | 0.5079 | 0.4792 |
+| chronos2_84 | 0.4718 | 0.4914 | 0.5889 | 0.5945 | 0.5946 | 0.5344 | 0.4920 | 0.5382 |
+| lgbm_price_826_slow | 0.6611 | 0.5837 | 0.6598 | 0.5702 | 0.6381 | 0.6036 | 0.5904 | 0.6153 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+#### The gaps of the two pairs
+
+A gap is the mean of the setting without the extra inputs minus the mean of the setting with them. A positive gap means that the extra inputs lower the error. The bootstrap mean is the mean over the 2000 resamples, so it can differ a little from the gap of the table means (`docs/MODEL_NOTES.md`, "LightGBM", section 8).
+
+| Pair | Run | Gap of the table means | Bootstrap mean (95% interval) | Zones where the extra inputs are lower | Source |
+|---|---|---|---|---|---|
+| chronos2_84 minus chronos2_fcst_84 | Validation H | 0.0805 | +0.0809 (+0.0606 to +0.1030) | 7 of 7 | `docs/DECISIONS.md` entries 126 and 133 |
+| chronos2_84 minus chronos2_fcst_84 | Validation Q | 0.0925 | none | 7 of 7 | `docs/DECISIONS.md` entry 127 |
+| chronos2_84 minus chronos2_fcst_84 | Test H | 0.1184 | none | 7 of 7 | `docs/DECISIONS.md` entry 133 |
+| chronos2_84 minus chronos2_fcst_84 | Test Q | 0.1134 | none | 7 of 7 | `docs/DECISIONS.md` entry 133 |
+| lgbm_price_826_slow minus lgbm_load_826_slow | Validation H | 0.1081 | +0.1087 (+0.0799 to +0.1404) | 7 of 7 | `docs/DECISIONS.md` entries 128 and 134 |
+| lgbm_price_826_slow minus lgbm_load_826_slow | Validation Q | 0.1052 | +0.1059 (+0.0766 to +0.1379) | 7 of 7 | `docs/DECISIONS.md` entries 128 and 134 |
+| lgbm_price_826_slow minus lgbm_load_826_slow | Test H | 0.1434 | none | 7 of 7 | `docs/DECISIONS.md` entry 134 |
+| lgbm_price_826_slow minus lgbm_load_826_slow | Test Q | 0.1361 | none | 7 of 7 | `docs/DECISIONS.md` entry 134 |
+
+#### Cost
+
+Source: `docs/MODEL_NOTES.md`, "Chronos-2 with covariates and the price-only twin", section 11, for `chronos2_fcst_84` and `lgbm_price_826_slow`. `reports/results/comparison_core.md`, "## Cost", for `chronos2_84` and `lgbm_load_826_slow`. The seconds are the day loops of the seven zones added up (part 5, "Cost").
+
+| Model | H validation, s | Q validation, s | H test, s | Q test, s |
+|---|---|---|---|---|
+| chronos2_fcst_84 | 217.2 | 1054.9 | 318.3 | 1517.7 |
+| chronos2_84 | 58.7 | 157.6 | 82.4 | 224.3 |
+| lgbm_load_826_slow | 436.8 | 215.3 | 694.5 | 472.2 |
+| lgbm_price_826_slow | 149.6 | 80.6 | 320.8 | 184.7 |
+
+The peak memory of `chronos2_fcst_84` was 1078 MB on validation H, 1186 MB on validation Q, and 1075 and 1243 MB on test H and Q. That of `lgbm_price_826_slow` was 300, 306, 302 and 313 MB (`docs/MODEL_NOTES.md`, the same section 11). The comparison file gives 1064 MB for `chronos2_84` and 340 MB for `lgbm_load_826_slow` (part 6.1). Everything ran on the CPU.
+
+#### The ES days without a wind and solar forecast
+
+7 of the 90 ES test days, 2026-11-06 to 2026-11-12, have no wind and no solar forecast. A read-only script of 2026-12-19 printed the relative MAE in ES inside and outside these days, pooled over the market time units of the days. Source: `docs/MODEL_NOTES.md`, "Chronos-2 with covariates and the price-only twin", section 9, "The ES look", and `docs/DECISIONS.md` entries 133 and 134, Limits.
+
+| Model | H, the other 83 days | H, the 7 days | Q, the other 83 days | Q, the 7 days |
+|---|---|---|---|---|
+| chronos2_fcst_84 | 0.3875 | 0.5774 | 0.4132 | 0.5768 |
+| lgbm_load_826_slow | 0.5101 | 0.5607 | 0.5179 | 0.5791 |
+| chronos2_84 | 0.546 | 0.5326 | 0.5928 | 0.5566 |
+| lgbm_price_826_slow | 0.6726 | 0.5778 | 0.6693 | 0.581 |
+
+The values are copied with the decimals that the script printed.
+
+#### What the numbers show
+
+- RQ2 for Chronos-2: the setting with the calendar and the day-ahead forecasts has the lower mean on all four runs, and it is lower in all seven zones in each run. On validation H the bootstrap interval, +0.0606 to +0.1030, lies above zero. Source: the gap table.
+- On the test days the smallest Chronos-2 gap of a zone is 0.0808 in SE_4 on H and 0.0641 in SE_3 on Q. The largest is in DE_LU, 0.1715 on H and 0.1856 on Q (`docs/DECISIONS.md` entry 133).
+- RQ2 for LightGBM: the setting with the day-ahead forecasts and actual load at D-2 has the lower mean on all four runs, and it is lower in all seven zones in each run. On validation H and Q both bootstrap intervals lie above zero. Source: the gap table.
+- On the test days the LightGBM gaps of the zones run from 0.0951 in SE_4 to 0.2493 in DE_LU on H, and from 0.0766 in SE_1 to 0.2583 in DE_LU on Q (`docs/DECISIONS.md` entry 134).
+- Both test gaps of each pair are larger than its validation gaps. The test gaps have no interval (`docs/DECISIONS.md` entries 133 and 134).
+- With the extra inputs, Chronos-2 is ahead of LightGBM. On validation H `lgbm_load_826_slow` is +0.0570 (95% interval +0.0306 to +0.0817) against `chronos2_fcst_84` (`docs/DECISIONS.md` entry 126). On validation Q `chronos2_fcst_84` is lower in all seven zones (`docs/DECISIONS.md` entry 127). On the test days its mean is 0.0820 below on H and 0.0544 below on Q. On test Q it is higher than `lgbm_load_826_slow` in SE_1 by 0.0161 and in SE_2 by 0.0390 (`docs/DECISIONS.md` entry 133).
+- Without the forecasts and actual load, LightGBM falls behind `chronos2_84`. `lgbm_price_826_slow` has the highest mean of the four settings on all four runs. On the test days `mstl_182` is below the twin too, 0.5666 against 0.6150 on H and 0.5691 against 0.6153 on Q. The twin is below `mstl_182` in SE_1 and SE_2 only, on both experiments (`docs/DECISIONS.md` entry 134). None of these gaps has an interval.
+- The lower test means. All means are lower on the test days than on the validation days, because the price of 7 days before was a much worse forecast in the autumn (`docs/DECISIONS.md` entries 67, 90, 101 and 133). Over the seven zones the mean MAE of the naive forecast rose from 29.63 to 54.83 EUR/MWh on H and from 30.08 to 55.39 on Q. That of `chronos2_fcst_84` rose from 13.66 to 20.89 on H and from 14.38 to 22.73 on Q. So it did not become more accurate in EUR/MWh (`docs/DECISIONS.md` entry 133).
+- The cost of the covariates. On validation H the day loops of `chronos2_fcst_84` took 217.2 seconds against 58.7 for `chronos2_84`, and on validation Q 1054.9 against 157.6. Why the Q loops took so much longer than the H loops was not measured (`docs/DECISIONS.md` entry 127). The twin has shorter day loops than `lgbm_load_826_slow` in all four columns. Source: the cost table.
+- The ES days. On the 7 days without a wind and solar forecast, `chronos2_fcst_84` has 0.5774 on H and 0.5768 on Q in ES, against 0.3875 and 0.4132 on the other 83 days. On those 7 days it is above `chronos2_84`, which reads no forecast, on both experiments. These are 7 days of one zone, and no cause was measured (`docs/MODEL_NOTES.md`, "Chronos-2 with covariates and the price-only twin", section 9).
+
+### 7.3 Actual load and weather on top of the forecasts
+
+#### The LightGBM candidates of 26 Nov 2026, validation days, experiment H
+
+Source: `docs/MODEL_NOTES.md`, "LightGBM", section 6, the rows of the four nested settings and of `naive`, as `python -m epf.evaluation.tables --experiment H --split validation` printed them.
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| lgbm_all | 0.5725 | 0.5940 | 0.5813 | 0.5557 | 0.4891 | 0.5053 | 0.4884 | 0.5409 |
+| lgbm_fcst | 0.5741 | 0.6002 | 0.5936 | 0.5776 | 0.5022 | 0.5236 | 0.5062 | 0.5539 |
+| lgbm_load | 0.5724 | 0.5962 | 0.5912 | 0.5834 | 0.4970 | 0.5254 | 0.5127 | 0.5540 |
+| lgbm_price | 0.7064 | 0.6547 | 0.7248 | 0.6277 | 0.5887 | 0.6617 | 0.6340 | 0.6569 |
+| naive | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 | 1.0000 |
+
+The pair lines of the bootstrap. Source: `docs/MODEL_NOTES.md`, "LightGBM", section 8, which takes them from section 7. Each difference is the first setting minus the second.
+
+| Question | Settings compared | Mean relative MAE | Difference | 95% interval | Reading in the source |
+|---|---|---|---|---|---|
+| Do the load, wind and solar forecasts help? | lgbm_fcst against lgbm_price | 0.5539 against 0.6569 | -0.1037 | -0.1398 to -0.0714 | Yes, clearly, and in every zone |
+| Does the actual load of D-2 help on top? | lgbm_load against lgbm_fcst | 0.5540 against 0.5539 | +0.0001 | -0.0035 to +0.0034 | No |
+| Does weather help, on 826 days? | lgbm_all_826 against lgbm_load_826 | 0.5430 against 0.5359 | +0.0072 | -0.0022 to +0.0175 | Not settled. The mean is worse with weather |
+| Does weather help, on 364 days? | lgbm_all_364 against lgbm_load_364 | 0.5655 against 0.5622 | +0.0037 | -0.0079 to +0.0144 | Not settled |
+| Does weather help, on all history? | lgbm_all against lgbm_load | 0.5409 against 0.5540 | -0.0131 | -0.0308 to +0.0003 | Not settled. The mean is better with weather |
+
+The rows of `lgbm_load_826`, `lgbm_all_826`, `lgbm_load_364` and `lgbm_all_364` stand in the same section 6.
+
+#### The Chronos-2 candidates, validation days, experiment H
+
+The rows of the three candidates stand in the first table of 7.2. The bootstrap, each candidate minus `chronos2_fcst_84`. Source: `docs/MODEL_NOTES.md`, "Chronos-2 with covariates and the price-only twin", section 6, block 4, and `docs/DECISIONS.md` entry 126.
+
+| Candidate | Adds to chronos2_fcst_84 | Bootstrap mean | 95% interval |
+|---|---|---|---|
+| chronos2_load_84 | actual load at D-2 | +0.0012 | -0.0035 to +0.0055 |
+| chronos2_all_84 | actual load at D-2 and weather | +0.0013 | -0.0065 to +0.0091 |
+
+#### What the numbers show
+
+- For LightGBM on these 60 days the gain over prices and the calendar comes from the day-ahead load, wind and solar forecast. Actual load at D-2 adds nothing that the days can show: +0.0001 (-0.0035 to +0.0034). Source: the pair table.
+- Weather is not settled for LightGBM. Its interval holds zero on 826, 364 and all days. On 826 and 364 days the mean is worse with weather, and on all history it is better. Source: the pair table.
+- For Chronos-2 the three candidates are a tie inside the noise. Both intervals hold zero. So actual load at D-2, or actual load and weather together, gives no difference that these 60 days can show (`docs/DECISIONS.md` entry 126).
+- The zones disagree among the Chronos-2 candidates. Of the six models of the firmness command, `chronos2_fcst_84` is the best in ES, SE_2 and SE_4, `chronos2_all_84` in FR, SE_1 and SE_3, and `chronos2_load_84` in DE_LU. The order of the three also changes between the halves of the days (`docs/MODEL_NOTES.md`, "Chronos-2 with covariates and the price-only twin", section 6).
+- So the freeze of `chronos2_fcst_84` means that the rule picks it. It does not show that it is better than the two other candidates (`docs/DECISIONS.md` entry 126).
+- The twin pair of 7.2 does not split its gain between the day-ahead forecasts and actual load at D-2. The split above was measured in another setting: all history, 100 trees and the default learning rate. Whether it holds on the window of 826 days, or on experiment Q, was not measured (`docs/DECISIONS.md` entry 128).
+
+### 7.4 The leakage search
+
+The rule of part 4 asks for a search for leakage when a mean is clearly below 0.42, the low end of the published range (`docs/PROJECT_CONTEXT.md` §7, `docs/DECISIONS.md` entry 125).
+
+- On the validation days no candidate mean is below 0.42. The lowest relative MAE of a candidate in a zone is 0.4022, `chronos2_fcst_84` in SE_4 on H (`docs/DECISIONS.md` entry 126).
+- On the test days the mean of `chronos2_fcst_84` on H is 0.3896, below 0.42. Its lowest zone is DE_LU on H, 0.2853. Its mean on Q is 0.4248 (`docs/DECISIONS.md` entry 133).
+- The work then stopped. A read-only audit of 2026-12-19 looked for a leak. It ran no model, no backtest and no pytest, and it loaded no weights. Its scripts are not committed (`docs/DECISIONS.md` entry 133).
+- What the audit found (`docs/DECISIONS.md` entry 133, `docs/MODEL_NOTES.md`, "Chronos-2 with covariates and the price-only twin", section 10):
+  - It built 8 inputs of the model: DE_LU on 2026-08-22, 2026-10-25 and 2026-11-19 and ES on 2026-11-09, each on H and Q. In all 8 the price context ends with the last market time unit of D-1 and holds no price of D.
+  - Every covariate array equals its own computation from the day-ahead columns of the processed table or from the calendar. 88 arrays were compared, 44 past and 44 future, and none differed. Actual load is no key of `chronos2_fcst_84`.
+  - With every price, actual load and weather value of the zone replaced by noise, every covariate array stayed the same.
+  - A search between each covariate and the price, at shifts of up to one day either way, found no correlation above 0.999 in absolute value. At no shift did a covariate equal the price, or lie within 0.01 of it, at every unit where both values exist. A first version of the search printed one hit, a correlation of 0.9995 in absolute value that rested on 3 finite pairs of 24. The search was then rewritten to need at least half of the part as valid pairs.
+  - In the saved test forecasts of `chronos2_fcst_84`, `lgbm_load_826_slow` and `chronos2_84`, no forecast equals its actual price, and no day has a daily MAE below 1 EUR/MWh. The smallest daily MAE of `chronos2_fcst_84` is 1.07 EUR/MWh, SE_1 on Q on 2026-08-29.
+  - From the validation to the test days `chronos2_fcst_84` fell by 0.0850 on H and by 0.0664 on Q. The four earlier models fell by 0.0471 to 0.1221 on H and by 0.0455 to 0.1140 on Q. So its fall lies inside their range.
+  - The load forecast is not a copy of actual load: on H the two are equal in at most 2 of the 2160 or 2161 hours of a zone.
+  - The weights are older than the test days: the pinned revision was last changed on 2026-06-05 (`docs/DECISIONS.md` entry 93).
+- The owner answered "No leak found, go on" on 2026-12-19. The audit counts as the search for leakage that `docs/PROJECT_CONTEXT.md` §7 asks for (`docs/DECISIONS.md` entry 133).
+- The twin. Its lowest relative MAE in a row is 0.5702, SE_1 on Q, and no mean of the twin is below 0.42. The audit built no input of the twin (`docs/DECISIONS.md` entry 134).
+
+What the audit could not rule out stands in 7.5.
+
+### 7.5 Limits
+
+- The publication time of the wind and solar forecast. `chronos2_fcst_84` and `lgbm_load_826_slow` read the ENTSO-E day-ahead wind and solar forecasts. ENTSO-E defines them as the last one submitted before 18:00 on D-1, after the 12:00 gate closure (`docs/PROJECT_CONTEXT.md` §5). The files carry no publication time and no version history. They were downloaded on 22 and 24 Nov 2026, after the test days, and ENTSO-E can add a value days later. So a value sent after the origin cannot be told apart from the value known at the origin. The RQ2 gaps of both pairs rest on these values (`docs/DECISIONS.md` entries 133 and 134).
+- The audit shows what goes into the model, not what Chronos-2 does with it. It built 8 of the 1260 inputs of H and Q (4 of the 630 zone-days), and it made no forecast again. Its search between covariates and price was linear and within one day of shift. The wind and solar forecasts could not be compared with any outcome, because the tables hold no actual wind or solar generation (`docs/DECISIONS.md` entry 133, Limits, `docs/MODEL_NOTES.md`, "Chronos-2 with covariates and the price-only twin", section 12).
+- ES has no wind and no solar forecast on 7 of the 90 test days, 2026-11-06 to 2026-11-12. `chronos2_fcst_84` reads them as empty covariates, and `lgbm_load_826_slow` reads the same forecasts. The ES test values of both include these days (7.2, "The ES days without a wind and solar forecast").
+- The solar covariate of `chronos2_fcst_84`, and the solar feature of `lgbm_load_826_slow`, are empty in SE_1 to SE_4. SE_4 has the most solar of the Swedish zones and no usable solar forecast. An all-empty covariate still moves the forecast of Chronos-2 (`docs/MODEL_NOTES.md`, "Chronos-2 with covariates and the price-only twin", sections 2 and 12, `docs/DECISIONS.md` entry 71). The twin reads no solar feature (`docs/DECISIONS.md` entry 128).
+- The 60 validation days, 2026-06-23 to 2026-08-21, are one summer. Three Chronos-2 settings were compared on the same days, so the mean of the winner is somewhat optimistic (`docs/DECISIONS.md` entry 126).
+- SE_1 and SE_2 give near-duplicate results. They are two zones, but not two independent pieces of evidence, and the mean counts the north of Sweden about twice (`docs/DECISIONS.md` entry 48).
+- The bootstrap treats the days as independent, so its intervals are likely too narrow. No bootstrap was run on experiment Q for the Chronos-2 pair, and none on the test days, so those gaps have no interval (`docs/MODEL_NOTES.md`, "Chronos-2 with covariates and the price-only twin", section 12).
+- The two pairs measure different things. The LightGBM pair adds the day-ahead forecasts and actual load at D-2, and both of its settings read the calendar. The Chronos-2 pair adds the calendar and the day-ahead forecasts. Neither pair splits its gain between the inputs it adds (`docs/DECISIONS.md` entries 125 and 128).
+- The calendar of Chronos-2 cannot tell a holiday from a Sunday (`docs/DECISIONS.md` entry 124).
+- All three Chronos-2 candidates share one context of 84 days. Another context was not tried (`docs/DECISIONS.md` entry 125).
+- On experiment Q the window of 826 days of both LightGBM settings does not apply, because the 15-minute table starts on 2025-10-01 (`docs/DECISIONS.md` entry 89).
+- The weather comparison of LightGBM on all history: weather exists from 2024-03-15 only, so 1893 of the 2723 training days of the first fit have empty weather features. The gain of `lgbm_all` over `lgbm_load` cannot be told apart from a model that treats the recent years on their own. This is reasoning, not a measurement (`docs/MODEL_NOTES.md`, "LightGBM", section 8).
+- The error of the clock-change day 2026-10-25 was not looked at alone (`docs/DECISIONS.md` entries 133 and 134).
+- The run times are noisy. Everything ran on the CPU of one laptop (`docs/MODEL_NOTES.md`, "Chronos-2 with covariates and the price-only twin", section 12).
 
 ## 8. Prediction intervals
 
-Planned for Sun 20 Dec. The material exists since 19 Dec 2026: `docs/MODEL_NOTES.md`, "Prediction intervals", and `docs/DECISIONS.md` entries 91, 129 to 131 and 135.
+Sources of this part: `docs/MODEL_NOTES.md`, "Prediction intervals", sections 1 to 5, 7 and 8. `docs/DECISIONS.md` entries 48, 67, 91, 120, 129 to 133, 135 and 137. The rows are in `reports/results/quantile_core.csv`, and the widening of each zone is in `reports/results/widening_core.csv`. On 2026-12-20 a read-only snippet that wrote no file printed the coverage, the width and the mean pinball of the newest row per method, split, experiment and zone of `quantile_core.csv`. Every cell of the tables in 8.3 and 8.4 equals its print. The widening table of 8.2 was compared with `widening_core.csv` on the same day.
+
+The validation days are 2026-06-23 to 2026-08-21, 60 days. The test days are 2026-08-22 to 2026-11-19, 90 days. Each method was scored on the test days once, on 2026-12-19 (`docs/DECISIONS.md` entry 135). The test numbers must not steer any later choice.
+
+### 8.1 Method
+
+The four methods give the levels 0.05, 0.25, 0.5, 0.75 and 0.95 (`backtest.quantile_levels`). The 50% interval runs from 0.25 to 0.75, and the 90% interval from 0.05 to 0.95. The coverage, the width, the mean pinball and the crossing share are defined in part 5, "Intervals".
+
+| Method | Point setting | How the levels are made | Source |
+|---|---|---|---|
+| lgbm_load_826_slow_quantiles | lgbm_load_826_slow | One set of trees per level with the LightGBM objective `quantile` and `alpha` set to the level. The features, window, trees and learning rate are those of the frozen entry. The five values of a market time unit can cross, so they are sorted before they are scored | `docs/DECISIONS.md` entry 91 |
+| lgbm_load_826_slow_quantiles_widened | lgbm_load_826_slow | The sorted levels of the row above, widened by split conformal prediction on the validation days (8.2) | `docs/DECISIONS.md` entry 131 |
+| chronos2_84_quantiles | chronos2_84 | Five levels from one call of the Chronos-2 pipeline. All five are trained levels of the model, so nothing is interpolated | `docs/DECISIONS.md` entries 129 and 130 |
+| chronos2_fcst_84_quantiles | chronos2_fcst_84 | The same, with the covariates of `chronos2_fcst_84` | `docs/DECISIONS.md` entries 129 and 130 |
+
+- The Chronos-2 quantiles come from `python -m epf.evaluation.zero_shot_quantiles`. It runs the day loop of the LightGBM quantile command, so the days, the cuts, the sort, the scores and the checks are the same (`docs/DECISIONS.md` entry 129).
+- The median check: the 0.5 level of Chronos-2, before the sort, must equal the saved point forecast of the same setting exactly. A failed check writes nothing for the zone group. It passed in all 28 zone-experiments on the validation days and on all 14 lines of each test run (`docs/DECISIONS.md` entries 129, 130 and 135).
+- The Chronos-2 quantiles are those of the model. They were not calibrated or widened (`docs/DECISIONS.md` entry 130).
+- The runs. The LightGBM quantile rows of the validation days are those of 2026-11-26 (`docs/DECISIONS.md` entry 91). Runs 6 to 8 of 2026-12-19 gave the validation rows of the other three methods (`docs/MODEL_NOTES.md`, "Prediction intervals", section 1). Runs 11 to 14 scored the test days once each:
+
+| Run | Command | Start (UTC) | Start to end (s) |
+|---|---|---|---|
+| 11 | `python -m epf.evaluation.quantiles --split test` | 2026-12-19T14:32:39Z | 997 |
+| 12 | `python -m epf.evaluation.widening --split test` | 2026-12-19T14:52:41Z | 2 |
+| 13 | `python -m epf.evaluation.zero_shot_quantiles --model chronos2_84 --split test` | 2026-12-19T14:56:24Z | 297 |
+| 14 | `python -m epf.evaluation.zero_shot_quantiles --model chronos2_fcst_84 --split test` | 2026-12-19T15:04:37Z | 1898 |
+
+Source: `docs/MODEL_NOTES.md`, "Prediction intervals", sections 4 and 7, and `docs/DECISIONS.md` entry 135.
+
+- The owner approved one scoring of the Chronos-2 quantiles and the widened LightGBM intervals on the test days (`docs/DECISIONS.md` entry 120, D11). Run 11 scored the LightGBM quantile forecasts of the test days, which the widened intervals are built from. The words of D11 do not name it. It rests on the builder's reading of D11 (`docs/DECISIONS.md` entry 135), which the owner approved on 2026-12-20 (`docs/DECISIONS.md` entry 137).
+- Every run passed every check in every zone on both experiments, and no log printed a FAIL (`docs/DECISIONS.md` entry 135).
+
+### 8.2 The conformal widening
+
+The method stands in part 5, "The conformal widening". In short: the score of a market time unit is how far the price lies outside the LightGBM interval, in naive MAEs of its zone on the validation days. The scores of the seven zones are pooled per experiment and interval. q is the k-th smallest score. The widening of a zone is q times its naive MAE on the validation days (`docs/DECISIONS.md` entry 131).
+
+Source: `reports/results/widening_core.csv`, q to 6 decimals and the widening to 4, as in `docs/MODEL_NOTES.md`, "Prediction intervals", section 2. The widening is in EUR/MWh.
+
+| Experiment | Interval | n | k | q | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| H | 50% | 10080 | 5041 | 0.077147 | 2.6983 | 2.6302 | 1.8729 | 1.4225 | 1.5411 | 2.3113 | 3.5272 |
+| H | 90% | 10080 | 9073 | 0.302548 | 10.5819 | 10.3148 | 7.3448 | 5.5785 | 6.0436 | 9.0641 | 13.8328 |
+| Q | 50% | 40320 | 20161 | 0.106006 | 3.7432 | 3.6922 | 2.6003 | 1.9940 | 2.1538 | 3.2198 | 4.9145 |
+| Q | 90% | 40320 | 36289 | 0.354366 | 12.5132 | 12.3425 | 8.6926 | 6.6658 | 7.2000 | 10.7633 | 16.4287 |
+
+The naive MAE of the validation days in EUR/MWh, the column `naive_mae` of the same file:
+
+| Experiment | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 |
+|---|---|---|---|---|---|---|---|
+| H | 34.9760 | 34.0931 | 24.2766 | 18.4385 | 19.9757 | 29.9594 | 45.7210 |
+| Q | 35.3114 | 34.8297 | 24.5299 | 18.8104 | 20.3181 | 30.3734 | 46.3607 |
+
+- n is 7 zones times 60 days times 24 hours on H, or times 96 quarter-hours on Q. The validation days hold no clock change (`docs/DECISIONS.md` entry 131).
+- The test days use the widening of this file, so the naive MAE of the test days is never read. Run 12 widened with the naive MAE of the validation days, for example 34.9760 for DE_LU on H, where the naive MAE of the test days is 68.9198. The file did not change on the test days: its sha256 is the same before run 11 and after run 12 (`docs/DECISIONS.md` entry 135).
+
+The pooled coverage of the seven zones before and after the widening, as run 8 and run 12 printed it. Source: `docs/DECISIONS.md` entries 131 and 135.
+
+| Split | Experiment | 50% before | 50% after | 90% before | 90% after |
+|---|---|---|---|---|---|
+| Validation | H | 0.3848 | 0.5001 | 0.7538 | 0.9001 |
+| Validation | Q | 0.3407 | 0.5000 | 0.7328 | 0.9000 |
+| Test | H | 0.3321 | 0.4085 | 0.6794 | 0.8094 |
+| Test | Q | 0.3117 | 0.4164 | 0.6639 | 0.8238 |
+
+The coverage after the widening on the validation days is in-sample: q was chosen on these very days, so it is close to the target by construction (`docs/DECISIONS.md` entry 131).
+
+### 8.3 Validation days
+
+The coverage Mean is the mean over the seven zones. Every zone has the same number of market time units, so it equals the pooled coverage. The mean pinball is in EUR/MWh and has no mean over the zones, because the zones differ in price level (`docs/DECISIONS.md` entry 135). The targets are 0.50 and 0.90.
+
+#### Experiment H
+
+Source: `docs/DECISIONS.md` entry 135, "Validation days, experiment H", and `docs/MODEL_NOTES.md`, "Prediction intervals", section 3.
+
+| Method | Measure | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|---|
+| lgbm_load_826_slow_quantiles | coverage 50% | 0.3569 | 0.3660 | 0.3500 | 0.4222 | 0.3569 | 0.4382 | 0.4035 | 0.3848 |
+| lgbm_load_826_slow_quantiles_widened | coverage 50% | 0.4597 | 0.4611 | 0.4590 | 0.5500 | 0.4917 | 0.5375 | 0.5417 | 0.5001 |
+| chronos2_84_quantiles | coverage 50% | 0.3993 | 0.4271 | 0.4576 | 0.4306 | 0.4417 | 0.4396 | 0.4611 | 0.4367 |
+| chronos2_fcst_84_quantiles | coverage 50% | 0.4139 | 0.4104 | 0.4208 | 0.4125 | 0.4729 | 0.4903 | 0.5361 | 0.4510 |
+| lgbm_load_826_slow_quantiles | coverage 90% | 0.7361 | 0.6840 | 0.6896 | 0.8035 | 0.7493 | 0.8069 | 0.8069 | 0.7538 |
+| lgbm_load_826_slow_quantiles_widened | coverage 90% | 0.9167 | 0.8826 | 0.8597 | 0.9090 | 0.8924 | 0.9125 | 0.9278 | 0.9001 |
+| chronos2_84_quantiles | coverage 90% | 0.8535 | 0.8799 | 0.8667 | 0.8493 | 0.8597 | 0.8667 | 0.8826 | 0.8655 |
+| chronos2_fcst_84_quantiles | coverage 90% | 0.8167 | 0.8625 | 0.8611 | 0.8549 | 0.9104 | 0.9208 | 0.9292 | 0.8794 |
+| lgbm_load_826_slow_quantiles | mean pinball | 5.9865 | 6.5406 | 4.8508 | 3.7212 | 3.7210 | 4.9996 | 7.1718 |  |
+| lgbm_load_826_slow_quantiles_widened | mean pinball | 5.8157 | 6.2770 | 4.6489 | 3.6898 | 3.6390 | 4.9497 | 7.0877 |  |
+| chronos2_84_quantiles | mean pinball | 6.6543 | 5.5089 | 4.2477 | 3.7402 | 3.7768 | 5.0220 | 7.2991 |  |
+| chronos2_fcst_84_quantiles | mean pinball | 5.0379 | 5.0114 | 3.6520 | 3.6454 | 2.9075 | 4.4469 | 6.1509 |  |
+
+#### Experiment Q
+
+Source: `docs/DECISIONS.md` entry 135, "Validation days, experiment Q", and `docs/MODEL_NOTES.md`, "Prediction intervals", section 3.
+
+| Method | Measure | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|---|
+| lgbm_load_826_slow_quantiles | coverage 50% | 0.3387 | 0.3234 | 0.3061 | 0.3533 | 0.3241 | 0.3828 | 0.3566 | 0.3407 |
+| lgbm_load_826_slow_quantiles_widened | coverage 50% | 0.5043 | 0.4778 | 0.4286 | 0.5297 | 0.5021 | 0.5286 | 0.5290 | 0.5000 |
+| chronos2_84_quantiles | coverage 50% | 0.4267 | 0.4288 | 0.4344 | 0.3922 | 0.3707 | 0.3905 | 0.4179 | 0.4087 |
+| chronos2_fcst_84_quantiles | coverage 50% | 0.4653 | 0.4821 | 0.4387 | 0.5318 | 0.5109 | 0.5427 | 0.5319 | 0.5005 |
+| lgbm_load_826_slow_quantiles | coverage 90% | 0.7372 | 0.6845 | 0.6392 | 0.7913 | 0.7785 | 0.7599 | 0.7387 | 0.7328 |
+| lgbm_load_826_slow_quantiles_widened | coverage 90% | 0.9302 | 0.8795 | 0.8620 | 0.9149 | 0.9151 | 0.8998 | 0.8986 | 0.9000 |
+| chronos2_84_quantiles | coverage 90% | 0.8774 | 0.8896 | 0.8804 | 0.7845 | 0.7991 | 0.8431 | 0.8448 | 0.8456 |
+| chronos2_fcst_84_quantiles | coverage 90% | 0.8806 | 0.9238 | 0.8583 | 0.8658 | 0.8939 | 0.9377 | 0.9288 | 0.8984 |
+| lgbm_load_826_slow_quantiles | mean pinball | 6.3174 | 6.9902 | 5.4789 | 4.2227 | 4.1038 | 5.1431 | 8.0063 |  |
+| lgbm_load_826_slow_quantiles_widened | mean pinball | 6.1567 | 6.6670 | 5.1790 | 4.1720 | 4.0255 | 5.0028 | 7.7676 |  |
+| chronos2_84_quantiles | mean pinball | 6.9357 | 5.8667 | 4.5252 | 4.1495 | 4.3314 | 5.4833 | 7.9701 |  |
+| chronos2_fcst_84_quantiles | mean pinball | 4.9404 | 5.2044 | 3.7264 | 3.9232 | 3.6163 | 4.8877 | 7.0993 |  |
+
+#### What the numbers show
+
+- LightGBM: both intervals are below the target in all seven zones on both experiments. The 50% interval holds 0.3500 to 0.4382 of the prices on H and 0.3061 to 0.3828 on Q. The 90% interval holds 0.6840 to 0.8069 on H and 0.6392 to 0.7913 on Q (`docs/DECISIONS.md` entry 91). Source: the two tables.
+- The widened intervals: the Mean is 0.5001 and 0.9001 on H, and 0.5000 and 0.9000 on Q. This is in-sample. FR and ES are below both targets on both experiments, ES down to 0.4286 at 50% on Q. SE_1 is above both targets on both experiments, up to 0.5500 at 50% on H (`docs/DECISIONS.md` entry 131).
+- `chronos2_84_quantiles`: both intervals are below the target in all seven zones on both experiments (`docs/DECISIONS.md` entry 130).
+- `chronos2_fcst_84_quantiles`: the zones fall on both sides of the target. DE_LU and ES are below both targets on both experiments. SE_3 and SE_4 are above 0.90 on both experiments. On Q the Means, 0.5005 and 0.8984, come from zones below the target and zones above it (`docs/DECISIONS.md` entry 130).
+- The mean pinball within a zone: `chronos2_fcst_84_quantiles` has the lowest of the four methods in all seven zones on both experiments. In SE_1 on H the gap is small: 3.6454 against 3.6898 for the widened intervals (`docs/DECISIONS.md` entry 135). `chronos2_fcst_84` was picked on its point forecasts of these same days, so its rows here are not independent of that pick (`docs/DECISIONS.md` entry 130, Limits).
+- The crossing share: the mean over the zones is 0.2027 on H and 0.3027 on Q for LightGBM, because each level is fitted on its own (`docs/DECISIONS.md` entry 91). The levels of Chronos-2 come from one pipeline call, and their crossing share is at most 0.0007 in a zone. Why they so rarely cross was not checked. The widened rows have 0.0000 in every zone (`docs/MODEL_NOTES.md`, "Prediction intervals", section 3).
+- No gap of a coverage or of a mean pinball has an interval, so these tables do not show that one method is better than another.
+
+### 8.4 Test days
+
+#### Experiment H
+
+Source: `docs/DECISIONS.md` entry 135, "Test days, experiment H", and `docs/MODEL_NOTES.md`, "Prediction intervals", section 4.
+
+| Method | Measure | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|---|
+| lgbm_load_826_slow_quantiles | coverage 50% | 0.3124 | 0.2999 | 0.2809 | 0.3901 | 0.3822 | 0.3211 | 0.3378 | 0.3321 |
+| lgbm_load_826_slow_quantiles_widened | coverage 50% | 0.3785 | 0.3591 | 0.3596 | 0.4729 | 0.4882 | 0.3892 | 0.4123 | 0.4085 |
+| chronos2_84_quantiles | coverage 50% | 0.3808 | 0.3975 | 0.4165 | 0.4739 | 0.4516 | 0.4206 | 0.4188 | 0.4228 |
+| chronos2_fcst_84_quantiles | coverage 50% | 0.3896 | 0.4044 | 0.3915 | 0.5359 | 0.5410 | 0.4688 | 0.4780 | 0.4585 |
+| lgbm_load_826_slow_quantiles | coverage 90% | 0.6835 | 0.6312 | 0.6145 | 0.7335 | 0.7228 | 0.6640 | 0.7062 | 0.6794 |
+| lgbm_load_826_slow_quantiles_widened | coverage 90% | 0.8038 | 0.7742 | 0.7663 | 0.8626 | 0.8431 | 0.7922 | 0.8237 | 0.8094 |
+| chronos2_84_quantiles | coverage 90% | 0.7996 | 0.7922 | 0.8394 | 0.8441 | 0.8561 | 0.8311 | 0.8297 | 0.8275 |
+| chronos2_fcst_84_quantiles | coverage 90% | 0.8070 | 0.8130 | 0.8214 | 0.9102 | 0.9283 | 0.9102 | 0.9098 | 0.8714 |
+| lgbm_load_826_slow_quantiles | mean pinball | 10.0638 | 11.2127 | 8.8046 | 5.4315 | 5.8949 | 10.6844 | 13.9668 |  |
+| lgbm_load_826_slow_quantiles_widened | mean pinball | 9.6572 | 10.7310 | 8.4417 | 5.3152 | 5.7421 | 10.3242 | 13.5423 |  |
+| chronos2_84_quantiles | mean pinball | 10.2486 | 10.1458 | 8.1459 | 5.6660 | 6.6027 | 9.5672 | 12.0044 |  |
+| chronos2_fcst_84_quantiles | mean pinball | 6.4007 | 7.8802 | 5.9781 | 4.4934 | 4.8649 | 7.7412 | 9.7808 |  |
+
+#### Experiment Q
+
+Source: `docs/DECISIONS.md` entry 135, "Test days, experiment Q", and `docs/MODEL_NOTES.md`, "Prediction intervals", section 4.
+
+| Method | Measure | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|---|
+| lgbm_load_826_slow_quantiles | coverage 50% | 0.2884 | 0.2668 | 0.2478 | 0.3686 | 0.3800 | 0.2997 | 0.3303 | 0.3117 |
+| lgbm_load_826_slow_quantiles_widened | coverage 50% | 0.3823 | 0.3523 | 0.3473 | 0.5064 | 0.5139 | 0.3885 | 0.4242 | 0.4164 |
+| chronos2_84_quantiles | coverage 50% | 0.4109 | 0.4004 | 0.4017 | 0.4239 | 0.4129 | 0.4459 | 0.4278 | 0.4176 |
+| chronos2_fcst_84_quantiles | coverage 50% | 0.4624 | 0.4818 | 0.4275 | 0.5094 | 0.5606 | 0.5448 | 0.5612 | 0.5068 |
+| lgbm_load_826_slow_quantiles | coverage 90% | 0.6763 | 0.6296 | 0.5833 | 0.7288 | 0.7197 | 0.6370 | 0.6724 | 0.6639 |
+| lgbm_load_826_slow_quantiles_widened | coverage 90% | 0.8329 | 0.7945 | 0.7674 | 0.8726 | 0.8651 | 0.8047 | 0.8294 | 0.8238 |
+| chronos2_84_quantiles | coverage 90% | 0.8169 | 0.8407 | 0.8471 | 0.8294 | 0.8349 | 0.8515 | 0.8441 | 0.8378 |
+| chronos2_fcst_84_quantiles | coverage 90% | 0.8622 | 0.8876 | 0.8598 | 0.8992 | 0.9169 | 0.9168 | 0.9332 | 0.8965 |
+| lgbm_load_826_slow_quantiles | mean pinball | 9.8453 | 11.1141 | 8.9928 | 5.4627 | 5.9400 | 10.4969 | 14.0778 |  |
+| lgbm_load_826_slow_quantiles_widened | mean pinball | 9.3805 | 10.5199 | 8.5260 | 5.3402 | 5.7975 | 10.0430 | 13.5326 |  |
+| chronos2_84_quantiles | mean pinball | 10.6327 | 10.2033 | 8.8959 | 6.2315 | 7.2513 | 9.9327 | 12.7265 |  |
+| chronos2_fcst_84_quantiles | mean pinball | 6.5213 | 7.9448 | 6.3451 | 5.3362 | 5.8846 | 8.7838 | 10.8201 |  |
+
+#### Tables that stand only in the files
+
+- The width of the 50% and the 90% interval per zone, on both splits and both experiments: `docs/MODEL_NOTES.md`, "Prediction intervals", sections 3 and 4, and the columns `width_50` and `width_90` of `reports/results/quantile_core.csv`.
+- The crossing share per zone: the same sections, and the column `crossing_share`.
+
+#### What the numbers show
+
+- LightGBM: both intervals are below the target in all seven zones on both experiments. ES is furthest below the target in all four cases: 0.2809 and 0.6145 on H, 0.2478 and 0.5833 on Q (`docs/DECISIONS.md` entry 135).
+- The widened intervals: the 90% interval is below the target in all seven zones on both experiments. The 50% interval is below the target in all seven zones on H. On Q it is below the target in five zones and above it in SE_1 (0.5064) and SE_2 (0.5139) (`docs/DECISIONS.md` entry 135).
+- The widening lifted the test coverage of LightGBM in every zone at both widths on both experiments. It lifted the pooled coverage, but not to the targets: 0.3321 to 0.4085 and 0.6794 to 0.8094 on H, 0.3117 to 0.4164 and 0.6639 to 0.8238 on Q (8.2). Why the test coverage stays below the targets was not measured (`docs/DECISIONS.md` entry 135).
+- The cost of the widening: the widened intervals are wider than those of LightGBM in every zone, on both splits and both experiments. In the test rows each widened width is the LightGBM width plus twice the widening of its zone: the largest difference is 1.87e-14 EUR/MWh. Within each zone the mean pinball of the widened intervals is lower than that of LightGBM, in all seven zones on both experiments and on both splits. The 0.5 level is not moved, and its pinball loss is the same for both methods, so the change comes from the four other levels (`docs/DECISIONS.md` entry 135).
+- `chronos2_84_quantiles`: both intervals are below the target in all seven zones on both experiments. The Mean is 0.4228 and 0.8275 on H, and 0.4176 and 0.8378 on Q (`docs/DECISIONS.md` entry 135).
+- `chronos2_fcst_84_quantiles`: the zones fall on both sides of the target. DE_LU, FR and ES are below both targets on both experiments. On Q the Mean of the 50% interval, 0.5068, is above the target. A Mean near the target here comes from zones below it and zones above it (`docs/DECISIONS.md` entry 135).
+- The covariates in the intervals, `chronos2_fcst_84` against `chronos2_84` with the same context of 84 days: the covariate method holds a larger share of the prices in all seven zones at both widths on Q, and in six zones at both widths on H. In ES on H it holds less: 0.3915 against 0.4165 at 50%, and 0.8214 against 0.8394 at 90%. Its intervals are narrower in DE_LU, FR and ES at both widths on both experiments. A larger share is not always nearer the target: in SE_1 on H at 50% it holds 0.5359 against 0.4739, which is 0.0359 above the target against 0.0261 below it. Its mean pinball is lower than that of `chronos2_84` in all seven zones on both experiments (`docs/DECISIONS.md` entry 135).
+- The mean pinball within a zone: `chronos2_fcst_84_quantiles` has the lowest of the four methods in all seven zones on H and in six zones on Q. In SE_2 on Q the widened LightGBM intervals are lower: 5.7975 against 5.8846. In SE_1 on Q the two lie close: 5.3362 against 5.3402 (`docs/DECISIONS.md` entry 135).
+- No gap of a coverage or of a mean pinball has an interval, so none gives an order of the methods (`docs/DECISIONS.md` entry 135).
+
+Swedish zones: SE_1 and SE_2 give near-duplicate results, so the Mean counts the north of Sweden about twice. For example, SE_1 and SE_2 are the two zones where the widened 50% interval of test Q is above the target. The solar covariate of `chronos2_fcst_84` is empty in SE_1 to SE_4, and SE_4 has no usable solar forecast (`docs/DECISIONS.md` entries 48 and 135).
+
+### 8.5 Limits
+
+From `docs/MODEL_NOTES.md`, "Prediction intervals", section 8, and `docs/DECISIONS.md` entries 130, 131 and 135:
+
+- The 60 validation days are one summer. The test days are in the autumn, when the naive forecast was much worse (`docs/DECISIONS.md` entries 67 and 133). Whether this is why the widened coverage stays below the targets was not measured.
+- The validation coverage of the widened intervals is in-sample. q was chosen on these very days and pooled over the zones, so the coverage is close to the target by construction. Only the test days check the method.
+- One widening per experiment and interval serves seven zones. So a zone can be off the target while the pool is on it. On the test days the pool is below both targets as well.
+- The widening of a zone is one amount in EUR/MWh for every market time unit, at every hour.
+- `chronos2_fcst_84` was picked on its point forecasts of the validation days, so its validation interval rows are not independent of that pick.
+- The Chronos-2 quantiles are those of the model. They were not calibrated or widened.
+- No bootstrap was run on the interval scores, so no gap here has an interval, on either split.
+- The width and the pinball loss are in EUR/MWh, so zones are not compared on them.
+- The median check runs before the sort. So in the few market time units that sorting changed, the saved 0.5 level can differ from the point forecast. How many of them had their 0.5 level moved by the sort was not counted.
+- ES has no wind and no solar forecast on 7 of the 90 test days, 2026-11-06 to 2026-11-12. LightGBM reads these forecasts, so its intervals and the widened ones do too, and so does `chronos2_fcst_84`. Their interval scores on those 7 days were not looked at alone. The error of the clock-change day 2026-10-25 was not looked at alone either.
+- LightGBM and `chronos2_fcst_84` read the day-ahead wind and solar forecasts. ENTSO-E defines them as the last one submitted before 18:00 on D-1, after the 12:00 gate closure (`docs/PROJECT_CONTEXT.md` §5). The files carry no publication time and no version history, and they were downloaded after the test days. So a value sent after the origin cannot be told apart from the value known at the origin (`docs/DECISIONS.md` entry 133, Limits). The intervals of three methods rest on these values: the LightGBM quantiles, the widened intervals and `chronos2_fcst_84_quantiles`.
+- The comparison file, the significance test and the slices do not hold the interval methods (`docs/DECISIONS.md` entry 132, Limits).
+- SE_1 and SE_2 are near-duplicates (`docs/DECISIONS.md` entry 48), so the Mean counts the north of Sweden about twice. The solar covariate of `chronos2_fcst_84` is empty in SE_1 to SE_4.
+- Everything ran on the CPU. Why the run times differ was not measured (`docs/MODEL_NOTES.md`, "Prediction intervals", section 7).
 
 ## 9. Results for RQ3
 
