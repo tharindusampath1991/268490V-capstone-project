@@ -15,10 +15,12 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import pytest
+from matplotlib.colors import to_hex
 
 from epf.config import load_config, ordered_zones
 from epf.data.market_time import delivery_days, hourly_index
 from epf.data.splits import TEST, split_range
+from epf.eda.price_plots import INK
 from epf.evaluation import comparison_figures
 from epf.evaluation.backtest import ACTUAL, FORECAST
 from epf.evaluation.comparison import RUNS
@@ -31,14 +33,17 @@ from epf.evaluation.comparison_figures import (
     relative_mae,
     run,
     week_frame,
+    week_models,
     week_summary,
 )
+from epf.evaluation.comparison_plots import QUIET, SERIES, WEEK_LIMIT
 from epf.evaluation.firmness import REFERENCE, forecast_path
 from epf.evaluation.results import append_rows, results_path, write_forecasts
 
 MARKET_TZ = "Europe/Berlin"
 PNG_START = b"\x89PNG"
 MODELS = [REFERENCE, "mstl", "lgbm"]
+WEEK_MODELS = ["mstl", "lgbm"]
 RELATIVE_MAE = {REFERENCE: 1.0, "mstl": 0.7, "lgbm": 0.5}
 MODEL_SHIFT = {REFERENCE: 9.0, "mstl": 4.0, "lgbm": 2.0}   # forecast minus actual, EUR/MWh
 ZONE_LEVEL = {"A": 40.0, "B": 90.0, "C": 140.0}            # mean actual price, EUR/MWh
@@ -57,7 +62,8 @@ def moment(day: str) -> pd.Timestamp:
 
 
 def project_config(tmp_path) -> dict:
-    """Core zones A and C, extra zone B, three models, test days Thu 2025-05-08 to Sun 05-25."""
+    """Core zones A and C, extra zone B, three models, two in the forecast week, test days Thu
+    2025-05-08 to Sun 05-25."""
     return {
         "market": {"timezone": MARKET_TZ},
         "data": {"end": "2025-05-25"},
@@ -68,6 +74,7 @@ def project_config(tmp_path) -> dict:
                   {"key": "A", "holiday_country": "DE", "group": "core"},
                   {"key": "C", "holiday_country": "FR", "group": "core"}],
         "backtest": {"test_models": list(MODELS)},
+        "comparison": {"week_models": list(WEEK_MODELS)},
     }
 
 
@@ -294,6 +301,126 @@ def test_both_figures_show_the_core_zones_in_the_order_of_the_config(tmp_path):
     assert [ax.get_title(loc="left") for ax in second.axes] == ["A", "C"]
 
 
+# The models of the forecast week.
+
+def line_colours(ax: plt.Axes) -> dict[str, str]:
+    """Label to colour of every line of a panel."""
+    return {line.get_label(): to_hex(line.get_color()) for line in ax.lines}
+
+
+def test_the_week_models_of_the_config_are_returned_in_their_order(tmp_path):
+    config = project_config(tmp_path)
+    config["comparison"]["week_models"] = ["lgbm", "mstl"]
+
+    assert week_models(config) == ["lgbm", "mstl"]
+
+
+@pytest.mark.parametrize("names, message", [
+    (["m1", "m2", "m3", "m4", "m5"], "1 to 4 models beside naive.*holds 5"),
+    ([], "1 to 4 models beside naive.*holds 0"),
+    (["mstl", "other"], "not under backtest.test_models: \\['other'\\]"),
+    ([REFERENCE, "mstl"], "names naive, which the forecast week always shows"),
+    (["mstl", "m1", "mstl"], "names a model more than once: \\['mstl'\\]"),
+])
+def test_a_week_list_that_is_too_long_empty_outside_with_naive_or_repeated_is_refused(
+        tmp_path, names, message):
+    config = project_config(tmp_path)
+    config["backtest"]["test_models"] = [REFERENCE, "mstl", "m1", "m2", "m3", "m4", "m5"]
+    config["comparison"]["week_models"] = names
+
+    with pytest.raises(ValueError, match=message):
+        week_models(config)
+
+
+@pytest.mark.parametrize("comparison", [{}, None])
+def test_a_config_without_a_week_list_is_refused(tmp_path, comparison):
+    config = project_config(tmp_path)
+    if comparison is None:
+        del config["comparison"]
+    else:
+        config["comparison"] = comparison
+
+    with pytest.raises(ValueError, match="The config has no comparison.week_models"):
+        week_models(config)
+
+
+def test_the_week_limit_is_four_models_beside_naive(tmp_path):
+    config = project_config(tmp_path)
+    config["backtest"]["test_models"] = [REFERENCE, "m1", "m2", "m3", "m4", "m5"]
+    config["comparison"]["week_models"] = ["m1", "m2", "m3", "m4"]
+
+    assert WEEK_LIMIT == 4
+    assert week_models(config) == ["m1", "m2", "m3", "m4"]
+
+
+def test_the_forecast_week_draws_naive_and_the_week_models_each_in_its_colour(tmp_path):
+    config = project_with_files(tmp_path)
+    config["comparison"]["week_models"] = ["lgbm"]
+    forecast_path(config, "mstl", "H", TEST, "A").unlink()   # a model outside the week
+
+    behind, figure = forecast_week(config, read_week_frames(config))
+
+    assert [text.get_text() for text in figure.legends[0].get_texts()] == [ACTUAL, REFERENCE,
+                                                                           "lgbm"]
+    for ax in figure.axes:
+        assert line_colours(ax) == {ACTUAL: INK, REFERENCE: QUIET, "lgbm": SERIES[1]}
+    [summary] = behind.values()
+    assert summary["hours"].tolist() == [168, 168]
+
+
+def test_the_forecast_week_reads_the_forecast_file_of_naive(tmp_path):
+    config = project_with_files(tmp_path)
+    config["comparison"]["week_models"] = ["lgbm"]
+    missing = forecast_path(config, REFERENCE, "H", TEST, "A")
+    missing.unlink()
+    before = files_under(tmp_path)
+
+    with pytest.raises(SystemExit) as stopped:
+        run(config)
+
+    assert str(stopped.value) == f"The forecast file {missing} does not exist."
+    assert files_under(tmp_path) == before
+
+
+def test_the_models_of_the_week_follow_the_order_of_the_test_models(tmp_path):
+    config = project_with_files(tmp_path)
+    config["comparison"]["week_models"] = ["lgbm", "mstl"]
+
+    _, first = relative_mae(config, read_run_tables(config))
+    _, second = forecast_week(config, read_week_frames(config))
+
+    assert [text.get_text() for text in second.legends[0].get_texts()] == [ACTUAL, *MODELS]
+    for model in MODELS:
+        assert line_colours(second.axes[0])[model] == line_colours(first.axes[0])[model]
+
+
+@pytest.mark.parametrize("names, message", [
+    (["mstl", "lgbm", "m3", "m4", "m5"], "comparison.week_models holds 5"),
+    (["mstl", "other"], "not under backtest.test_models: ['other']"),
+    ([REFERENCE, "mstl"], "names naive"),
+    (["mstl", "mstl"], "more than once: ['mstl']"),
+    (None, "The config has no comparison.week_models"),
+])
+def test_run_ends_with_one_line_and_writes_no_figure_when_the_week_list_is_refused(
+        tmp_path, names, message):
+    config = project_config(tmp_path)
+    config["backtest"]["test_models"] = [*MODELS, "m3", "m4", "m5"]
+    save_rows(config, "core", config["backtest"]["test_models"], ["A", "C"])
+    save_forecasts(config, config["backtest"]["test_models"], ["A", "C"])
+    if names is None:
+        del config["comparison"]
+    else:
+        config["comparison"]["week_models"] = names
+    before = files_under(tmp_path)
+
+    with pytest.raises(SystemExit) as stopped:
+        run(config)
+
+    assert message in str(stopped.value) and "\n" not in str(stopped.value)
+    assert files_under(tmp_path) == before
+    assert list(tmp_path.rglob("*.png")) == []
+
+
 def test_every_zone_of_the_project_config_gets_a_panel_and_every_model_a_legend_entry(tmp_path):
     config = load_config()
     config["paths"] = {**config["paths"], "results": str(tmp_path / "results"),
@@ -311,7 +438,12 @@ def test_every_zone_of_the_project_config_gets_a_panel_and_every_model_a_legend_
     for ax in first.axes:
         assert [label.get_text() for label in ax.get_xticklabels()] == [*zone_keys, "Mean"]
     assert [text.get_text() for text in first.legends[0].get_texts()] == models
-    assert [text.get_text() for text in second.legends[0].get_texts()] == [ACTUAL, *models]
+    shown = [model for model in models
+             if model == REFERENCE or model in config["comparison"]["week_models"]]
+    assert shown[0] == REFERENCE and len(shown) == len(config["comparison"]["week_models"]) + 1
+    assert [text.get_text() for text in second.legends[0].get_texts()] == [ACTUAL, *shown]
+    for model in shown:
+        assert line_colours(second.axes[0])[model] == line_colours(first.axes[0])[model]
 
 
 # The command.

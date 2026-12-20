@@ -345,12 +345,12 @@ def test_a_slices_file_without_an_experiment_is_refused(tmp_path):
 
 def test_run_with_more_models_than_colours_ends_with_the_line_of_model_colours(tmp_path):
     config = project_with_files(tmp_path)
-    config["backtest"]["test_models"] = [REFERENCE, "m1", "m2", "m3", "m4", "m5"]
+    config["backtest"]["test_models"] = [REFERENCE, *(f"m{number}" for number in range(1, 9))]
 
     with pytest.raises(SystemExit) as stopped:
         run(config, "validation")
 
-    assert "4 colours" in str(stopped.value)
+    assert "7 colours" in str(stopped.value)
     assert list(tmp_path.rglob("*.png")) == []
 
 

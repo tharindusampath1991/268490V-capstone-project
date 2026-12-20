@@ -6,7 +6,8 @@ It returns the figure and writes a PNG when a path is given.
 A model has one colour in both figures. model_colours gives the colours by
 the position of a model in a list, not by its name: the reference model gets
 a quiet grey, and the other models the colours of SERIES in their order. The
-labels are the model names of the config.
+forecast week draws the reference and at most WEEK_LIMIT other models, each
+in the colour that the full list gives it. The labels are the model names of the config.
 
 Relative MAE has no unit. Prices are in EUR/MWh. The index of a week frame is
 UTC, and the days of the time axis are days in market time.
@@ -24,14 +25,18 @@ from epf.eda.price_plots import GRID, INK, INK_SOFT, SURFACE, UNIT, _finish, _pa
 from epf.evaluation.backtest import ACTUAL
 from epf.evaluation.tables import MODEL
 
-SERIES = ["#2a78d6", "#eda100", "#e87ba4", "#008300"]   # models beside the reference, fixed order
-MARKERS = ["o", "s", "^", "D"]                          # one shape per colour of SERIES
+# Models beside the reference, fixed order. The last three were picked with the validator of
+# the dataviz skill against the first four, QUIET, INK and SURFACE.
+SERIES = ["#2a78d6", "#eda100", "#e87ba4", "#008300", "#00b894", "#703a86", "#c83122"]
+MARKERS = ["o", "s", "^", "D", "v", "P", "X"]           # one shape per colour of SERIES
 QUIET = "#898781"                                       # the reference model
+WEEK_LIMIT = 4        # most models beside the reference in the forecast week figure
 RUN_WIDTH = 5.6       # inches of the relative MAE figure per column of panels
 RUN_HEIGHT = 3.4      # inches per row of panels
 WEEK_WIDTH = 11.0     # inches, the forecast week figure with its legend
 WEEK_HEIGHT = 2.0     # inches per zone
 DODGE = 0.18          # distance between the markers of two models, in places of a zone
+MARKER_GROUP = 0.8    # the most room that the markers of one place take, in places
 MARKER_SIZE = 7       # points
 FORECAST_WIDTH = 1.2  # points
 ACTUAL_WIDTH = 1.8
@@ -89,8 +94,9 @@ def plot_forecast_week(weeks: dict[str, pd.DataFrame], colours: dict[str, str], 
     """Draw the actual price and the forecast of every model over one week, one panel per zone.
 
     Input: per zone a frame with a UTC index, the column actual and one
-        column per model, in EUR/MWh, then the colours of model_colours, the
-        market time zone, the figure title and a note for the foot.
+        column per model, in EUR/MWh, then the colours of the models to draw,
+        taken from model_colours, the market time zone, the figure title and
+        a note for the foot. Only the models of the colours are drawn.
     The panels stand in the order of the zones. Every panel has its own
         price axis. The day lines and the day labels are at 00:00 market
         time. The actual price is drawn on top of the forecasts.
@@ -116,14 +122,16 @@ def _draw_run(ax: plt.Axes, table: pd.DataFrame, reference: str, colours: dict[s
 
     The columns of the table beside Model are the places of the axis: the
     zones, then the mean. The markers of the models stand side by side in a
-    place. A thin line sets the mean apart from the zones.
+    place, DODGE apart, or closer when they would take more room than
+    MARKER_GROUP. A thin line sets the mean apart from the zones.
     """
     values = table.set_index(MODEL)
     places = np.arange(len(values.columns))
     others = [model for model in colours if model != reference]
+    step = min(DODGE, MARKER_GROUP / max(len(others) - 1, 1))
     ax.axhline(1.0, color=colours[reference], linewidth=1.5, label=reference)
     for number, model in enumerate(others):
-        shift = (number - (len(others) - 1) / 2) * DODGE
+        shift = (number - (len(others) - 1) / 2) * step
         ax.plot(places + shift, values.loc[model].to_numpy(dtype=float), linestyle="none",
                 marker=MARKERS[number], markersize=MARKER_SIZE, color=colours[model],
                 markeredgecolor=SURFACE, markeredgewidth=1.0, label=model)

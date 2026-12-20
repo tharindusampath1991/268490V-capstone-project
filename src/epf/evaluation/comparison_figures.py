@@ -10,9 +10,13 @@ backtest.test_models of the config:
                             mean over the zones, one panel per pair of
                             comparison.RUNS. Read from backtest_core.csv, the
                             newest row per model, run and zone
-    results_forecast_week   the actual price and the forecast of every model
-                            over one week, one panel per zone. Read from the
-                            forecast files of experiment H on the test days
+    results_forecast_week   the actual price and the forecast of the
+                            reference model and of the models under
+                            comparison.week_models, at most
+                            comparison_plots.WEEK_LIMIT beside the
+                            reference, over one week, one panel per zone.
+                            Read from the forecast files of experiment H on
+                            the test days
 
 The week is picked by the calendar and not by a result: the first whole week
 from Monday to Sunday inside the test days, the same days in every zone.
@@ -139,18 +143,60 @@ def read_run_tables(config: dict) -> RunTables:
             for experiment, split in RUNS}
 
 
+def week_models(config: dict) -> list[str]:
+    """Return the models that the forecast week shows beside REFERENCE: comparison.week_models.
+
+    Input: the config dictionary.
+    Output: the model names in the order of the config.
+    Raises ValueError when the config has no comparison.week_models, or the
+        list holds no name, more than plots.WEEK_LIMIT names, REFERENCE, a
+        name twice, or a name that is not under backtest.test_models.
+    """
+    models = config.get("comparison", {}).get("week_models")
+    if models is None:
+        raise ValueError("The config has no comparison.week_models, the models of the "
+                         "forecast week.")
+    if not 1 <= len(models) <= plots.WEEK_LIMIT:
+        raise ValueError(f"The forecast week shows 1 to {plots.WEEK_LIMIT} models beside "
+                         f"{REFERENCE}, and comparison.week_models holds {len(models)}: {models}.")
+    if REFERENCE in models:
+        raise ValueError(f"comparison.week_models names {REFERENCE}, which the forecast week "
+                         f"always shows: {models}.")
+    repeated = sorted({model for model in models if models.count(model) > 1})
+    if repeated:
+        raise ValueError(f"comparison.week_models names a model more than once: {repeated}.")
+    outside = [model for model in models if model not in config["backtest"]["test_models"]]
+    if outside:
+        raise ValueError(f"comparison.week_models names models that are not under "
+                         f"backtest.test_models: {outside}.")
+    return models
+
+
+def week_figure_models(config: dict) -> list[str]:
+    """Return REFERENCE and the models of week_models, in the order of backtest.test_models.
+
+    Input: the config dictionary.
+    Output: the model names that the forecast week draws, in the order of
+        the legend.
+    Raises ValueError when week_models refuses the list.
+    """
+    shown = week_models(config)
+    return [model for model in config["backtest"]["test_models"]
+            if model == REFERENCE or model in shown]
+
+
 def read_week_frames(config: dict) -> Weeks:
     """Read the forecast files of experiment H on the test days and keep the week of each zone.
 
-    Input: the config dictionary. The models are backtest.test_models.
+    Input: the config dictionary. The models are those of week_figure_models.
     Output: core zone key to the frame of week_frame, for the week of
         week_of_test_days.
     Raises FileNotFoundError when a forecast file does not exist, and
-        ValueError when the test days hold no whole week, the actual
-        prices of a zone differ between the models, or the files of a zone
-        hold no market time unit of the week.
+        ValueError when week_models refuses the list, the test days hold no
+        whole week, the actual prices of a zone differ between the models,
+        or the files of a zone hold no market time unit of the week.
     """
-    models = config["backtest"]["test_models"]
+    models = week_figure_models(config)
     zone_keys = core_zone_keys(config)
     week = week_of_test_days(config)
     scored = read_scored(config, models, zone_keys, WEEK_EXPERIMENT, TEST)
@@ -167,10 +213,13 @@ def relative_mae(config: dict, by_run: RunTables,
 
 
 def forecast_week(config: dict, weeks: Weeks, path: Path | None = None) -> tuple[Tables, Figure]:
-    """Draw the actual price and every forecast of the week, from the frames of read_week_frames.
+    """Draw the actual price and the forecasts of the week, from the frames of read_week_frames.
 
-    The forecasts are those of experiment H. The week runs from 00:00 market
-    time on its Monday to 00:00 on the Monday after.
+    The forecasts are those of experiment H, of REFERENCE and the models of
+    week_models, in the order of backtest.test_models. Each model has the
+    colour that model_colours gives it in that order, as in the relative MAE
+    figure. The week runs from
+    00:00 market time on its Monday to 00:00 on the Monday after.
     """
     market_tz = config["market"]["timezone"]
     week = week_of_test_days(config)
@@ -181,7 +230,8 @@ def forecast_week(config: dict, weeks: Weeks, path: Path | None = None) -> tuple
             f"inside the {TEST} days, {days}.\nEvery zone has its own price axis. Price levels "
             f"are not compared between zones. The days are days in market time, {market_tz}.")
     colours = plots.model_colours(config["backtest"]["test_models"], REFERENCE)
-    figure = plots.plot_forecast_week(weeks, colours, market_tz, title, note, path)
+    shown = {model: colours[model] for model in week_figure_models(config)}
+    figure = plots.plot_forecast_week(weeks, shown, market_tz, title, note, path)
     return {heading: week_summary(weeks, market_tz)}, figure
 
 
@@ -199,7 +249,8 @@ def run(config: dict) -> None:
         table as Markdown, a relative MAE with four decimals. Everything is
         read before the first file is written. Ends with one line and writes
         no file when a results file or a forecast file does not exist, or a
-        reading function raises ValueError.
+        reading function raises ValueError, as it does for a refused
+        comparison.week_models.
     """
     try:
         inputs = {name: read(config) for name, (read, _) in FIGURES.items()}

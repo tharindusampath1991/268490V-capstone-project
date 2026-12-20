@@ -179,6 +179,10 @@ comparison:
     - "SE_1 and SE_2 give near-duplicate results. They are two zones, but not two independent pieces of evidence, and the mean counts the north of Sweden about twice."
     - "SE_4 has the most solar generation of the Swedish zones and no usable solar forecast."
     - "The 60 validation days, 2026-06-23 to 2026-08-21, are one summer."
+  # The models that the forecast week figure shows beside naive, which it always shows: at
+  # most 4, each once and under backtest.test_models. Each keeps its colour of the relative
+  # MAE figure.
+  week_models: [mstl_182, lgbm_load_826_slow, chronos2_84, timesfm25_84]
 
 # Zero-shot foundation models (PROJECT_CONTEXT section 6). One section per family. Every
 # entry of that family under models reads it, and it is copied into the results rows of

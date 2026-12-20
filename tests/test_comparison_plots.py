@@ -13,13 +13,18 @@ import numpy as np
 import pandas as pd
 import pytest
 from matplotlib.colors import to_hex
+from matplotlib.markers import MarkerStyle
 
 from epf.data.market_time import hourly_index
 from epf.eda.price_plots import INK
 from epf.evaluation.backtest import ACTUAL
 from epf.evaluation.comparison_plots import (
+    DODGE,
+    MARKER_GROUP,
+    MARKERS,
     QUIET,
     SERIES,
+    WEEK_LIMIT,
     model_colours,
     plot_forecast_week,
     plot_relative_mae,
@@ -30,6 +35,7 @@ MARKET_TZ = "Europe/Berlin"
 PNG_START = b"\x89PNG"
 REFERENCE = "ref"
 MODELS = ["ref", "first", "second", "third"]
+EIGHT_MODELS = [REFERENCE, *(f"model_{number}" for number in range(1, 8))]   # seven beside ref
 ZONES = ["AA", "BB", "CC"]
 RUNS = [("validation", "H"), ("validation", "Q"), ("test", "H"), ("test", "Q")]
 WEEK_START = pd.Timestamp("2025-06-02", tz=MARKET_TZ)   # a Monday
@@ -48,18 +54,18 @@ def is_png(path) -> bool:
     return path.exists() and path.read_bytes()[:4] == PNG_START
 
 
-def run_table(shift: float = 0.0) -> pd.DataFrame:
+def run_table(shift: float = 0.0, models: list[str] = MODELS) -> pd.DataFrame:
     """The table of one run: the reference at 1 and every other model lower, zone by zone."""
     rows = [{"model": model, "zone": zone,
              "relative_mae": 0.5 + 0.1 * place + 0.02 * column + shift}
-            for place, model in enumerate(MODELS) for column, zone in enumerate(ZONES)]
+            for place, model in enumerate(models) for column, zone in enumerate(ZONES)]
     rows = [{**row, "relative_mae": 1.0} if row["model"] == REFERENCE else row for row in rows]
     return relative_mae_table(pd.DataFrame(rows), ZONES)
 
 
-def run_tables() -> dict[tuple[str, str], pd.DataFrame]:
+def run_tables(models: list[str] = MODELS) -> dict[tuple[str, str], pd.DataFrame]:
     """One table per run, each a little higher than the one before."""
-    return {run: run_table(0.01 * place) for place, run in enumerate(RUNS)}
+    return {run: run_table(0.01 * place, models) for place, run in enumerate(RUNS)}
 
 
 def week_frames() -> dict[str, pd.DataFrame]:
@@ -106,6 +112,34 @@ def test_more_models_than_colours_are_refused():
         model_colours(models, REFERENCE)
 
 
+def test_seven_models_beside_the_reference_get_seven_distinct_colours():
+    by_model = model_colours(EIGHT_MODELS, REFERENCE)
+
+    assert by_model[REFERENCE] == QUIET
+    assert [by_model[model] for model in EIGHT_MODELS[1:]] == SERIES
+    assert len(set(SERIES)) == 7 and QUIET not in SERIES
+
+
+def test_eight_models_beside_the_reference_are_refused_with_seven_colours():
+    with pytest.raises(ValueError, match="7 colours"):
+        model_colours([*EIGHT_MODELS, "model_8"], REFERENCE)
+
+
+def test_the_first_four_colours_and_markers_keep_their_places():
+    assert SERIES[:4] == ["#2a78d6", "#eda100", "#e87ba4", "#008300"]
+    assert MARKERS[:4] == ["o", "s", "^", "D"]
+
+
+def test_every_colour_has_a_distinct_marker_that_matplotlib_knows():
+    assert len(MARKERS) == len(SERIES) and len(set(MARKERS)) == len(MARKERS)
+    for marker in MARKERS:
+        MarkerStyle(marker)                                 # raises on an unknown marker
+
+
+def test_the_forecast_week_shows_at_most_four_models():
+    assert WEEK_LIMIT == 4
+
+
 # Figure 1: the relative MAE per run.
 
 def test_plot_relative_mae_writes_a_png(tmp_path):
@@ -149,6 +183,24 @@ def test_the_markers_of_the_models_stand_side_by_side_in_the_place_of_a_zone():
     assert all(abs(place) < 0.5 for place in places)       # all inside the place of the first zone
 
 
+def test_the_markers_of_three_models_stand_the_dodge_apart():
+    figure = plot_relative_mae(run_tables(), REFERENCE, colours())
+
+    places = [line_of(figure.axes[0], model).get_xdata()[0] for model in ["first", "second", "third"]]
+    assert places == pytest.approx([-DODGE, 0.0, DODGE])
+
+
+def test_the_markers_of_seven_models_stay_inside_the_place_of_their_zone():
+    figure = plot_relative_mae(run_tables(EIGHT_MODELS), REFERENCE,
+                               model_colours(EIGHT_MODELS, REFERENCE))
+
+    ax = figure.axes[0]
+    places = [line_of(ax, model).get_xdata()[0] for model in EIGHT_MODELS[1:]]
+    assert places == sorted(places) and len(set(places)) == 7
+    assert all(abs(place) <= MARKER_GROUP / 2 + 1e-9 for place in places)
+    assert MARKER_GROUP < 1.0                               # a gap is left between two zones
+
+
 def test_the_reference_model_is_a_line_at_one_without_markers():
     figure = plot_relative_mae(run_tables(), REFERENCE, colours())
 
@@ -168,6 +220,18 @@ def test_the_panels_of_the_relative_mae_figure_share_the_value_axis():
     limits = {ax.get_ylim() for ax in figure.axes}
     assert len(limits) == 1
     assert limits.pop()[1] > 2.5
+
+
+def test_seven_models_beside_the_reference_are_drawn_each_in_its_colour_and_marker():
+    by_model = model_colours(EIGHT_MODELS, REFERENCE)
+
+    figure = plot_relative_mae(run_tables(EIGHT_MODELS), REFERENCE, by_model)
+
+    ax = figure.axes[0]
+    for number, model in enumerate(EIGHT_MODELS[1:]):
+        assert to_hex(line_of(ax, model).get_color()) == SERIES[number]
+        assert line_of(ax, model).get_marker() == MARKERS[number]
+    assert [text.get_text() for text in figure.legends[0].get_texts()] == EIGHT_MODELS
 
 
 def test_a_model_without_a_value_for_a_zone_has_no_marker_there():
@@ -223,6 +287,22 @@ def test_the_day_ticks_of_the_forecast_week_stand_at_midnight_in_market_time():
     assert all(midnight in ticks for midnight in pd.date_range(WEEK_START, periods=7, freq="D"))
     labels = [label.get_text() for label in ax.get_xticklabels()]
     assert "Mon 02 Jun" in labels and "Sun 08 Jun" in labels
+
+
+def test_the_forecast_week_draws_only_the_models_of_its_colours_in_their_colours():
+    full = model_colours(EIGHT_MODELS, REFERENCE)
+    shown = {model: full[model] for model in ["model_6", "model_1", "model_7"]}
+    frames = {zone: frame.assign(model_1=frame["first"], model_6=frame["second"],
+                                 model_7=frame["third"])
+              for zone, frame in week_frames().items()}
+
+    figure = plot_forecast_week(frames, shown, MARKET_TZ, "A title", "A note.")
+
+    ax = figure.axes[0]
+    assert sorted(line.get_label() for line in ax.lines) == sorted([ACTUAL, *shown])
+    assert {model: to_hex(line_of(ax, model).get_color()) for model in shown} == {
+        "model_6": SERIES[5], "model_1": SERIES[0], "model_7": SERIES[6]}
+    assert [text.get_text() for text in figure.legends[0].get_texts()] == [ACTUAL, *shown]
 
 
 def test_a_week_with_a_clock_change_is_drawn_hour_by_hour():
