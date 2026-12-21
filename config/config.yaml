@@ -31,6 +31,10 @@ paths:
   # LoRA adapters of the fine-tuned Chronos-2 setting, one per experiment, written once by the
   # fine-tune command and read by the backtest. Under data/, which git ignores.
   finetuned: data/finetuned
+  # Written by the daily update job: its own downloads, its forecasts of the next delivery
+  # day and its status file. Under data/, which git ignores. Never one of the frozen folders
+  # raw, processed, forecasts, features, finetune_trial and finetuned, and never inside one.
+  live: data/live
   crosscheck_report: docs/price_crosscheck.md
   # Results for zones whose Energy-Charts data is for private and internal use only.
   # Under data/, which git ignores. Never commit this file.
@@ -194,6 +198,30 @@ comparison:
   # statistical baseline, the frozen LightGBM setting, Chronos-2 with covariates and the
   # fine-tuned Chronos-2.
   week_models: [mstl_182, lgbm_load_826_slow, chronos2_fcst_84, chronos2_ft_84]
+
+# The daily update job, python -m epf.live.update, reads this section. It forecasts the next
+# delivery day of every zone from live data and writes under paths.live only.
+live:
+  # Must be the frozen Chronos-2 setting with covariates, backtest.chronos2_cov_model.
+  model: chronos2_fcst_84
+  # A zone with fewer whole days than this after its newest price gap gets no forecast.
+  min_context_days: 14
+  # Hour of the day in market time. A run at or after it prints that the origin has passed.
+  gate_closure_hour: 12
+
+# The dashboard page, src/epf/dashboard/app.py, reads this section.
+dashboard:
+  # The slider of the cheapest hours runs from 1 to max_hours and opens at default_hours.
+  default_hours: 4
+  max_hours: 12
+  # The splits whose saved forecasts the page shows beside the actual price.
+  history_splits: [validation, test]
+  # Model: the results name of its saved quantile forecasts. A model without a line here is
+  # drawn without bands.
+  intervals:
+    chronos2_84: chronos2_84_quantiles
+    chronos2_fcst_84: chronos2_fcst_84_quantiles
+    lgbm_load_826_slow: lgbm_load_826_slow_quantiles_widened
 
 # Zero-shot foundation models (PROJECT_CONTEXT section 6). One section per family. Every
 # entry of that family under models reads it, and it is copied into the results rows of

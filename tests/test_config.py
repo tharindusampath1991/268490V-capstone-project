@@ -13,7 +13,7 @@ from epf.config import REPO_ROOT, load_config, ordered_zones
 from epf.data.clean import ENTSOE_NAMES
 from epf.data.market_time import split_starts
 from epf.data.validate import HOURLY, QUARTER_HOUR, WEATHER_TABLE, load_approved_gaps
-from epf.evaluation import widening
+from epf.evaluation import quantiles, results, widening
 from epf.evaluation.backtest import build_model
 from epf.evaluation.cutoff import cut_columns
 from epf.evaluation.quantiles import quantile_model
@@ -156,6 +156,23 @@ def test_project_config_keeps_the_forecasts_under_the_folder_that_git_ignores():
     assert Path(paths["finetune_trial"]).parts[0] == "data"
     assert Path(paths["finetuned"]).parts[0] == "data"
     assert Path(paths["results"]).parts[0] == "reports"
+
+
+# The folders of the frozen snapshot. The daily update job must never write into one of them.
+FROZEN_FOLDERS = ("raw", "processed", "forecasts", "finetuned", "finetune_trial", "features")
+
+
+def test_project_config_keeps_the_live_files_outside_every_frozen_folder():
+    paths = load_config()["paths"]
+    live = Path(paths["live"])
+
+    assert live.parts[0] == "data"
+    for key in FROZEN_FOLDERS:
+        frozen = Path(paths[key])
+        assert live != frozen, key
+        assert frozen not in live.parents, key
+        # The job writes its own raw and forecasts folders under paths.live.
+        assert live not in frozen.parents, key
 
 
 def test_project_config_places_every_approved_column_under_exactly_one_cut():
@@ -466,3 +483,55 @@ def test_project_config_opens_the_test_days_to_no_candidate_that_lost():
     assert losers <= set(config["models"])
     assert not opened & losers
     assert not opened & {name + "_quantiles" for name in losers}
+
+
+def test_project_config_gives_the_live_job_the_frozen_chronos2_setting_with_covariates():
+    config = load_config()
+
+    name = config["live"]["model"]
+
+    assert config["models"][name]["family"] == "chronos2_cov"
+    assert name == config["backtest"]["chronos2_cov_model"]
+
+
+def test_project_config_asks_the_live_job_for_no_more_context_than_its_model_reads():
+    config = load_config()
+    live = config["live"]
+
+    days = live["min_context_days"]
+
+    assert type(days) is int   # a bool is an int too, and true would pass as 1 day
+    assert 1 <= days <= config["models"][live["model"]]["context_days"]
+
+
+def test_project_config_holds_a_gate_closure_hour_of_the_day_for_the_live_job():
+    hour = load_config()["live"]["gate_closure_hour"]
+
+    assert type(hour) is int
+    assert 0 <= hour <= 23
+
+
+def test_project_config_gives_the_dashboard_intervals_that_have_saved_quantile_rows():
+    config = load_config()
+    intervals = config["dashboard"]["intervals"]
+    folder = REPO_ROOT / config["paths"]["results"]
+
+    assert intervals
+    assert set(intervals) <= set(config["backtest"]["test_models"])
+    for group in {zone.group for zone in ordered_zones(config)}:
+        saved = results.read_rows(results.results_path(folder, quantiles.KIND, group))
+        assert set(intervals.values()) <= set(saved["model"]), group
+
+
+def test_project_config_holds_the_hours_and_the_splits_of_the_dashboard():
+    dashboard = load_config()["dashboard"]
+
+    assert 1 <= dashboard["default_hours"] <= dashboard["max_hours"] <= 23
+    assert dashboard["history_splits"] == ["validation", "test"]
+
+
+@pytest.mark.parametrize("section, keys", [
+    ("live", {"model", "min_context_days", "gate_closure_hour"}),
+    ("dashboard", {"default_hours", "max_hours", "history_splits", "intervals"})])
+def test_project_config_holds_no_other_key_in_the_live_and_the_dashboard_section(section, keys):
+    assert set(load_config()[section]) == keys
