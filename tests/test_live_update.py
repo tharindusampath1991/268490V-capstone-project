@@ -488,6 +488,8 @@ def test_a_context_of_19_days_across_the_day_of_25_hours_has_one_hour_more_than_
     target = sent(stub)["target"]
     assert frame is not None and status["made"]
     assert status["context_days"] == 19, "17 Oct to 4 Nov, after the empty 16 Oct"
+    # 9 Oct was filled in memory. It lies before the context start, so it is not counted.
+    assert (status["filled_units"], status["filled_days"]) == (0, "")
     assert status["context_start"] == "2026-10-17T00:00:00+02:00" == start.isoformat()
     assert len(target) == units, "19 days of 24 hours and the one more hour of 25 Oct"
     assert target.tolist() == kept.tolist()
@@ -519,6 +521,8 @@ def test_the_context_starts_on_the_day_after_an_empty_price_day_that_cannot_be_f
     assert not np.isnan(sent(stub)["target"]).any()
     assert model.seen[0].prices.index.min() == start
     assert all(len(values) == len(kept) for values in sent(stub)["past_covariates"].values())
+    # The earlier day was filled in memory. The model does not read it, so it is not counted.
+    assert (status["filled_units"], status["filled_days"]) == (0, "")
 
 
 @pytest.mark.parametrize("experiment, units", [("H", 79 * 24 + 1), ("Q", 79 * 96 + 4)])
@@ -553,8 +557,9 @@ def test_one_empty_price_that_cannot_be_filled_moves_the_context_start_to_the_ne
     assert status["context_days"] == 19
     assert status["context_start"] == "2026-12-03T00:00:00+01:00"
     assert len(sent(stub)["target"]) == 19 * 24
-    # The price of 25 Nov was filled from 18 Nov. It lies before the context start.
-    assert (status["filled_units"], status["filled_days"]) == (1, "2026-11-25")
+    # The price of 25 Nov was filled from 18 Nov. It lies before the context start, so the
+    # model does not read it and it is not counted.
+    assert (status["filled_units"], status["filled_days"]) == (0, "")
 
 
 @pytest.mark.parametrize("experiment", ["H", "Q"])
@@ -578,8 +583,8 @@ def test_a_zone_with_too_few_days_after_a_gap_that_cannot_be_filled_gets_no_fore
     assert re.search(rf"\b{MIN_DAYS}\b", status["reason"])
     assert "could not be filled" in status["reason"]
     assert "\n" not in status["reason"]
-    assert status["filled_units"] == PER_DAY[experiment]
-    assert status["filled_days"] == days_before(gap_days_before + 7).date().isoformat()
+    # No model read the day that was filled in memory, so no filled price is counted.
+    assert (status["filled_units"], status["filled_days"]) == (0, "")
     # The inputs of D are still counted, and the weights are never loaded.
     assert [status[group] for group in GROUPS] == [0, 0, 0]
     assert stub.calls == [] and loader.calls == []
@@ -708,6 +713,72 @@ def test_an_empty_forecast_input_is_not_filled_and_goes_to_the_model_empty():
     assert inputs.day_ahead.loc[gap, "load_forecast"].isna().all()
     assert int(np.isnan(sent(stub)["past_covariates"]["load_forecast"]).sum()) == 24
     assert not np.isnan(sent(stub)["past_covariates"]["wind_forecast"]).any()
+
+
+@pytest.mark.parametrize("experiment", ["H", "Q"])
+def test_only_a_filled_price_inside_a_shortened_context_is_counted_and_named(experiment):
+    make_index, per_day = EXPERIMENTS[experiment], PER_DAY[experiment]
+    table = live_shaped(make_index=make_index)
+    # 25 Nov is filled from 18 Nov. 2 Dec cannot be filled, so the context starts on 3 Dec.
+    empty_day(table, days_before(27), ["price"])
+    empty_day(table, days_before(20), ["price"])
+    # 17 Dec, 5 days before D, is filled from 10 Dec. It lies inside the context.
+    empty_day(table, days_before(5), ["price"])
+    model, stub, _ = model_and_stub()
+
+    frame, status = forecast_of(table, model, make_index=make_index)
+
+    inside = make_index(days_before(5), days_before(4))
+    handed = model.seen[0].prices
+    assert frame is not None and status["made"]
+    assert status["context_days"] == 19
+    assert (status["filled_units"], status["filled_days"]) == (per_day, "2026-12-17")
+    # The counted times are read by the model, and the day that is not counted is not.
+    assert inside.isin(handed.index).all() and handed[inside].notna().all()
+    assert handed.index.min() == days_before(19)
+    assert len(sent(stub)["target"]) == 19 * per_day
+
+
+def test_a_zone_without_a_forecast_counts_no_filled_price_also_inside_its_short_context():
+    table = live_shaped()
+    # 12 Dec cannot be filled, because 5 Dec is empty too: 9 days are left, fewer than 14.
+    empty_day(table, days_before(17), ["price"])
+    empty_day(table, days_before(10), ["price"])
+    # 18 Dec is filled in memory from 11 Dec, and it lies inside those 9 days.
+    empty_day(table, days_before(4), ["price"])
+    model, stub, _ = model_and_stub()
+
+    frame, status = forecast_of(table, model)
+
+    assert frame is None and status["made"] is False
+    assert status["context_days"] == 9
+    assert (status["filled_units"], status["filled_days"]) == (0, "")
+    assert stub.calls == []
+
+
+@pytest.mark.parametrize("experiment", ["H", "Q"])
+def test_a_filled_price_in_the_hour_that_the_model_leaves_out_is_not_counted(experiment):
+    make_index, per_hour = EXPERIMENTS[experiment], PER_DAY[experiment] // 24
+    # A table that starts 7 days before the window, so the first hours of the window have
+    # a source. A live table starts at the window start, where this cannot happen.
+    table = hand_table(market_time(FIRST.date() - timedelta(days=7)), DAY_END, make_index)
+    table.loc[table.index >= DAY_START, "price"] = np.nan
+    # The first two hours of the window are empty: the rows 168 and 169 of the hourly table.
+    two_hours = make_index(FIRST, FIRST + timedelta(hours=2))
+    table.loc[two_hours, "price"] = np.nan
+    model, stub, _ = model_and_stub()
+
+    _, status = forecast_of(table, model, make_index=make_index)
+
+    handed, target = model.seen[0].prices, sent(stub)["target"]
+    # Both hours are filled, so the whole window of 84 days and one hour is handed over.
+    assert status["context_days"] == CONTEXT_DAYS
+    assert handed.index.min() == FIRST and handed.notna().all()
+    assert len(handed) == len(target) + per_hour
+    # The model reads 84 times 24 or 96 units and leaves out the first hour. The second
+    # hour took the price of 7 days before, the hourly row 1 or the 15-minute rows 4 to 7.
+    assert target[:per_hour].tolist() == [float(row) for row in range(per_hour, 2 * per_hour)]
+    assert (status["filled_units"], status["filled_days"]) == (per_hour, "2026-09-29")
 
 
 @pytest.mark.parametrize("experiment", ["H", "Q"])
@@ -1033,28 +1104,29 @@ def test_the_line_of_one_filled_price_says_price_was(tmp_path, capsys):
             "filled from 7 days before (2026-12-02).") in lines
 
 
-def test_the_line_of_a_zone_without_a_forecast_names_its_filled_prices_too(tmp_path, capsys):
-    # 14 Dec and 21 Dec are empty. 14 Dec is filled from 7 Dec, and 21 Dec, the day before
-    # D, cannot be filled, so no day of context is left.
+def test_a_zone_without_a_forecast_has_no_filled_count_and_no_fill_sentence(tmp_path, capsys):
+    # 14 Dec and 21 Dec are empty. 14 Dec is filled in memory from 7 Dec, and 21 Dec, the day
+    # before D, cannot be filled, so no day of context is left and no model reads the fill.
     clients = {ALL_COLUMNS: FakeClient(without_price_days(marked_raw(), 8, 1))}
 
     code, config, _, _ = run_job(tmp_path, clients)
 
     lines = capsys.readouterr().out.splitlines()
     assert code == 1
-    for experiment, units in PER_DAY.items():
+    for experiment in EXPERIMENTS:
         row = status_rows(config, experiment)[ALL_COLUMNS]
         assert (row["made"], row["context_days"]) == ("False", "0")
-        assert (row["filled_units"], row["filled_days"]) == (str(units), "2026-12-14")
-        assert (f"{ALL_COLUMNS} {experiment}: no forecast. {row['reason']} {units} prices were "
-                "filled from 7 days before (2026-12-14).") in lines
+        assert (row["filled_units"], row["filled_days"]) == ("0", "")
+        assert f"{ALL_COLUMNS} {experiment}: no forecast. {row['reason']}" in lines
+    assert not any("filled from" in line for line in lines)
 
 
 # --- run: the gap rule, an empty answer and an unpublished input ---
 
 
 def test_the_gap_rule_from_the_download_to_the_status_file(tmp_path):
-    # A gap with an empty day 7 days before it cannot be filled. The earlier day is filled.
+    # A gap with an empty day 7 days before it cannot be filled. The earlier day is filled
+    # in memory, before the context start, so no model reads it.
     clients = {
         ALL_COLUMNS: FakeClient(marked_raw()),
         NO_OFFSHORE: FakeClient(without_price_days(marked_raw(), 27, 20)),
@@ -1073,10 +1145,9 @@ def test_the_gap_rule_from_the_download_to_the_status_file(tmp_path):
         assert rows[NO_OFFSHORE]["reason"] == ""
         assert "13 whole days" in rows[NO_SOLAR]["reason"]
         assert str(MIN_DAYS) in rows[NO_SOLAR]["reason"]
-        # 25 Nov and 1 Dec, the earlier day of each pair, were filled.
-        assert [rows[zone]["filled_units"] for zone in ZONES] == [
-            "0", str(PER_DAY[experiment]), str(PER_DAY[experiment])]
-        assert [rows[zone]["filled_days"] for zone in ZONES] == ["", "2026-11-25", "2026-12-01"]
+        # 25 Nov and 1 Dec, the earlier day of each pair, are not counted.
+        assert [rows[zone]["filled_units"] for zone in ZONES] == ["0", "0", "0"]
+        assert [rows[zone]["filled_days"] for zone in ZONES] == ["", "", ""]
         assert sorted(path.name for path in folder.iterdir()) == [
             f"{ALL_COLUMNS}.parquet", f"{NO_OFFSHORE}.parquet", STATUS_FILE]
     # Two zones on two tables were forecast. No target holds an empty price.
@@ -1369,7 +1440,9 @@ def test_run_prints_the_day_the_window_one_line_per_zone_and_table_and_the_folde
     assert "2026-12-22" in lines[0] and "2026-09-29" in lines[0]
     for experiment in EXPERIMENTS:
         assert f"{ALL_COLUMNS} {experiment}: forecast made, context of {CONTEXT_DAYS} days" in out
-        assert f"{NO_SOLAR} {experiment}: forecast made, context of 19 days" in out
+        # 25 Nov was filled before the context start: the line has no sentence on it.
+        assert f"{NO_SOLAR} {experiment}: forecast made, context of 19 days." in lines
+    assert "filled from" not in out
     for column in STATUS_COLUMNS:
         assert out.count(column) >= len(EXPERIMENTS), column
     assert str(live_folder(config)) in lines[-1]

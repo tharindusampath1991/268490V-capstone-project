@@ -21,18 +21,20 @@ An empty price before D is filled, in memory, with the price of the same
 wall-clock time in market time models.naive.lag_days days before, 7 in the
 config: the rule of the seasonal naive forecast (epf.live.fill). A value is
 never filled from a filled value, no price at or after 00:00 on D is filled,
-and the raw files keep the gap. status.csv counts the filled market time
-units of every zone and names their days, and the line of the zone prints
-them. This fill is an assumption: the model reads a filled value as if it
-were a price. No forecast of the backtest was made with a filled price.
+and the raw files keep the gap. This fill is an assumption: the model reads a
+filled value as if it were a price. No forecast of the backtest was made with
+a filled price. status.csv counts the filled market time units that the model
+read for a forecast and names their days, and the line of the zone prints
+them.
 
 A price that cannot be filled, because the price lag_days before is empty too
 or lies before the window, moves the start of the context to the day after
 it, and a zone with fewer than live.min_context_days whole days left gets no
-forecast. A price that was filled before that start is still counted, and
-the model does not read it. The model reads at most context_days of its entry
-times 24 or 96 market time units, so of a whole window with a day of 25 hours
-it leaves out the first hour. Only the price is filled: a load, wind or solar
+forecast. The model reads at most context_days of its entry times 24 or 96
+market time units, so of a whole window with a day of 25 hours it leaves out
+the first hour. A price that was filled but that the model does not read is
+not counted: one before the start of a shorter context, and every one of a
+zone that gets no forecast. Only the price is filled: a load, wind or solar
 forecast value that is empty goes to the model empty, and one of D that is
 not published yet is counted.
 
@@ -91,7 +93,7 @@ from epf.live.window import (
 )
 from epf.models.chronos2_cov import GROUPS_KEY, Chronos2CovModel
 from epf.models.naive import SeasonalNaive
-from epf.models.zero_shot import CONTEXT
+from epf.models.zero_shot import CONTEXT, context_steps
 
 NO_DATA = "no data in the window"
 
@@ -133,27 +135,43 @@ def fill_lag_days(config: dict) -> int:
     return config["models"][SeasonalNaive.name]["lag_days"]
 
 
+def read_by_model(filled: pd.DatetimeIndex, inputs: DayInputs,
+                  model: Chronos2CovModel) -> pd.DatetimeIndex:
+    """Return the filled times whose price the model reads for delivery day D.
+
+    Input: the UTC times that fill_prices filled, the cut inputs of day D
+        and the model.
+    Output: the filled times among the last context_days of the model times
+        24 or 96 market time units of the handed prices, in UTC. These are
+        the prices that the model takes as its target. A filled time before
+        the context start is not among them, and neither is one in the
+        first hour of a whole window with a day of 25 hours.
+    """
+    steps = context_steps(model.settings[CONTEXT], inputs.target_index)
+    return filled.intersection(inputs.prices.index[-steps:])
+
+
 def filled_days(filled: pd.DatetimeIndex, market_tz: str) -> str:
     """Name the delivery days that hold a filled price.
 
-    Input: the UTC times that fill_prices filled, and the market time zone.
+    Input: UTC times of filled prices, and the market time zone.
     Output: the calendar days of these times in market time, each once, the
-        oldest first, as ISO dates joined by one space. Empty text when no
-        time was filled.
+        oldest first, as ISO dates joined by one space. Empty text when
+        there is no time.
     """
     days = sorted(set(filled.tz_convert(market_tz).date))
     return " ".join(day.isoformat() for day in days)
 
 
 def fill_note(status: dict, lag_days: int) -> str:
-    """Return the sentence of the printed line of a zone about its filled prices.
+    """Return the sentence of the printed line of a forecast about its filled prices.
 
-    Input: the status of the zone and the lag of the fill in days.
+    Input: the status of a zone with a forecast and the lag of the fill in
+        days.
     Output: a sentence with a space in front that names the count, the lag
-        and the days. Empty text when no price was filled, and for a zone
-        whose status has no count because it could not be cleaned.
+        and the days. Empty text when the model read no filled price.
     """
-    units = status.get("filled_units", 0)
+    units = status["filled_units"]
     if units == 0:
         return ""
     prices = "price was" if units == 1 else "prices were"
@@ -178,12 +196,13 @@ def zone_forecast(table: pd.DataFrame, day: date, first: pd.Timestamp, make_inde
         as ISO text in market time, context_days, filled_units,
         filled_days and one count per forecast group. First fill_prices
         fills the empty prices before D from lag_days before, on a copy:
-        the table of the caller keeps its gaps. filled_units counts every
-        filled market time unit and filled_days names their days, also of
-        a unit that lies before the context start. The context starts
-        after the newest empty price that could not be filled: day_inputs
-        keeps context_days days of history. With fewer than
-        min_context_days days the frame is None and the model is not called.
+        the table of the caller keeps its gaps. The context starts after
+        the newest empty price that could not be filled: day_inputs keeps
+        context_days days of history. filled_units counts the filled
+        market time units that the model reads, see read_by_model, and
+        filled_days names the days of these units. With fewer than
+        min_context_days days the frame is None, the model is not called,
+        filled_units is 0 and filled_days is empty.
         The model reads at most context_days of its entry times 24 or 96
         market time units, the newest of the handed prices. A whole window
         with a day of 25 hours holds one hour more, so the model then
@@ -199,11 +218,13 @@ def zone_forecast(table: pd.DataFrame, day: date, first: pd.Timestamp, make_inde
     days = whole_days(start, day_start)
     inputs = day_inputs(table, day_start, day_end, make_index(day_start, day_end), columns,
                         history_days=days, holidays=holidays)
-    status = {"made": days >= min_context_days, "reason": "",
+    made = days >= min_context_days
+    read = read_by_model(filled, inputs, model) if made else filled[:0]
+    status = {"made": made, "reason": "",
               "context_start": start.isoformat(), "context_days": days,
-              "filled_units": len(filled), "filled_days": filled_days(filled, market_tz),
+              "filled_units": len(read), "filled_days": filled_days(read, market_tz),
               **empty_inputs(inputs, model.features.forecasts, forecast_groups(model))}
-    if not status["made"]:
+    if not made:
         status["reason"] = (f"{days} whole days of prices stand after the newest empty price "
                             f"that could not be filled, and {min_context_days} are needed.")
         return None, status
@@ -252,14 +273,14 @@ def run_experiment(config: dict, experiment: str, raws: dict[str, dict[str, pd.D
         delivery day, the start of the window at 00:00 in market time, the
         model, and the two values that every status row shares.
     Output: the number of zones without a forecast. Prints one line per zone
-        and the status table. The line of a zone with a filled price names
-        the count, the lag and the days. Writes one Parquet file per
-        forecast and status.csv with LF line ends into the folder of the
-        day, in place of those of an earlier run for the same day. No file
-        is deleted: the forecast file of an earlier run stays when its zone
-        gets no forecast now. A status cell without a value is empty, as
-        every cell from context_start to the forecast groups is for a zone
-        that could not be cleaned.
+        and the status table. The line of a forecast whose model read a
+        filled price names the count, the lag and the days. Writes one
+        Parquet file per forecast and status.csv with LF line ends into the
+        folder of the day, in place of those of an earlier run for the same
+        day. No file is deleted: the forecast file of an earlier run stays
+        when its zone gets no forecast now. A status cell without a value
+        is empty, as every cell from context_start to the forecast groups
+        is for a zone that could not be cleaned.
     """
     folder = live_folder(config) / FORECASTS_FOLDER
     day_folder = folder / model.name / experiment / day.isoformat()
@@ -273,8 +294,7 @@ def run_experiment(config: dict, experiment: str, raws: dict[str, dict[str, pd.D
     for zone in ordered_zones(config):
         frame, status = zone_outcome(config, zone, raws[zone.key], experiment, day, first, model)
         if frame is None:
-            print(f"{zone.key} {experiment}: no forecast. {status['reason']}"
-                  f"{fill_note(status, lag_days)}")
+            print(f"{zone.key} {experiment}: no forecast. {status['reason']}")
         else:
             results.write_forecasts(folder, model.name, experiment, day.isoformat(), zone.key,
                                     frame)

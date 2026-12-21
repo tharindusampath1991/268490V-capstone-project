@@ -48,9 +48,9 @@ RAW_FOLDER = "raw"
 FORECASTS_FOLDER = "forecasts"
 STATUS_FILE = "status.csv"
 # The columns of status.csv before and after the columns of the forecast groups.
-# filled_units counts the market time units whose empty price the update job filled, and
-# filled_days names the delivery days in market time that hold one, as ISO dates joined by
-# one space.
+# filled_units counts the market time units whose empty price the update job filled and the
+# model read for a forecast. filled_days names the delivery days in market time that hold
+# one, as ISO dates joined by one space. A zone without a forecast has 0 and no day.
 FIRST_COLUMNS = ["zone", "made", "reason", "context_start", "context_days", "filled_units",
                  "filled_days"]
 LAST_COLUMNS = ["run_utc", "after_gate_closure"]
