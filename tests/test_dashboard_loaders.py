@@ -326,6 +326,41 @@ def test_read_live_returns_the_frame_and_the_status_row_of_the_zone(tmp_path, ex
     assert (other_row["first_group"], other_row["second_group"]) == (4, "7")
 
 
+def test_a_row_with_empty_cells_turns_the_numbers_of_every_row_of_the_status_into_text(tmp_path):
+    config = tmp_config(tmp_path)
+    reason = "The downloaded data cannot be cleaned. prices: a timestamp stands twice."
+    # The row of a zone that could not be cleaned holds made and reason, and its other
+    # cells are empty.
+    failed = {**status_row(OTHER_ZONE, False, reason, first_group="", second_group=""),
+              "context_start": "", "context_days": ""}
+    save_live(config, "H", LIVE_DAY,
+              [status_row(ZONE, True, first_group=0, second_group=3), failed],
+              {ZONE: live_frame("H", LIVE_DAY)})
+
+    frame, row = read_live(config, "H", LIVE_DAY, ZONE)
+    no_frame, failed_row = read_live(config, "H", LIVE_DAY, OTHER_ZONE)
+
+    # The made zone: its days and its counts are text now, not numbers.
+    assert len(frame) == 24
+    assert row["made"] is True
+    assert (row["context_days"], row["first_group"], row["second_group"]) == ("84", "0", "3")
+    assert int(row["context_days"]) == 84
+    # The zone that failed: made and reason are filled, and the empty cells are empty texts.
+    assert no_frame is None
+    assert failed_row["made"] is False and failed_row["reason"] == reason
+    assert [failed_row[name] for name in ("context_start", "context_days", "first_group",
+                                          "second_group")] == ["", "", "", ""]
+
+    # Without the failed row the same values of the made zone are numbers.
+    save_live(config, "Q", LIVE_DAY, [status_row(ZONE, True, first_group=0, second_group=3)],
+              {ZONE: live_frame("Q", LIVE_DAY)})
+
+    _, clean_row = read_live(config, "Q", LIVE_DAY, ZONE)
+
+    assert (clean_row["context_days"], clean_row["first_group"], clean_row["second_group"]) == (
+        84, 0, 3)
+
+
 def test_read_live_returns_no_frame_for_a_zone_that_the_status_marks_as_not_made(tmp_path):
     config = tmp_config(tmp_path)
     reason = "13 whole days of prices, fewer than 14"

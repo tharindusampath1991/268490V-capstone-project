@@ -2,7 +2,9 @@
 
 forecast_figure draws the frame that a loader of epf.dashboard.loaders
 returned. It reads no file, writes none and never shows the figure: the page
-does that.
+does that. The figure is made through pyplot, which keeps it until it is
+closed, so the page also closes it. point_forecast gives the line of the
+chart, the same series that the page hands to the cheapest hours function.
 
 Prices are in EUR/MWh. The index of the frame and the picked units are UTC.
 The time axis shows market time, so the ticks stand at hours of the delivery
@@ -21,7 +23,7 @@ from epf.evaluation.quantiles import intervals
 from epf.evaluation.widening import interval_percent
 
 QUANTILE = "quantile_"    # a quantile column: this text, then its level
-MEDIAN = 0.5              # the level that is the line when the frame has no point forecast
+MEDIAN = 0.5              # the level that point_forecast takes when the frame has no forecast
 WIDTH = 9.0               # inches
 HEIGHT = 4.2
 LINE_WIDTH = 2.0          # points
@@ -43,30 +45,46 @@ def forecast_figure(frame: pd.DataFrame, picked: pd.DatetimeIndex, title: str, m
         columns is a filled band, the widest below. The actual price is a
         second line when the frame has the column actual with a value. Every
         picked unit is one marker on the line. The figure is not shown and
-        not saved.
+        not saved. It is made through pyplot, so the caller closes it with
+        plt.close(figure) after showing it.
     Raises KeyError when the frame has neither a forecast nor a median
-        column, or when a picked unit is no row of the frame.
+        column, or when a picked unit is no row of the frame. Both are
+        looked up before the figure is made, so an error leaves no open
+        figure.
     """
+    line = point_forecast(frame)
+    cheapest = line.loc[picked]
     figure, axes = _panels(1, 1, (WIDTH, HEIGHT))
     ax = axes[0, 0]
-    columns = quantile_columns(frame)
-    _draw_bands(ax, frame, columns, colour)
-    if FORECAST in frame:
-        line, label = frame[FORECAST], "Forecast"
-    else:
-        line, label = frame[columns[MEDIAN]], "Median forecast"
+    _draw_bands(ax, frame, quantile_columns(frame), colour)
+    label = "Forecast" if line.name == FORECAST else "Median forecast"
     ax.plot(frame.index, line, color=colour, linewidth=LINE_WIDTH, label=label)
     if ACTUAL in frame and frame[ACTUAL].notna().any():
         ax.plot(frame.index, frame[ACTUAL], color=INK, linewidth=ACTUAL_WIDTH,
                 label="Actual price", zorder=ON_TOP)
-    if len(picked) > 0:
-        ax.plot(picked, line.loc[picked], linestyle="none", marker="o", markersize=MARKER_SIZE,
+    if len(cheapest) > 0:
+        ax.plot(cheapest.index, cheapest, linestyle="none", marker="o", markersize=MARKER_SIZE,
                 color=colour, markeredgecolor=SURFACE, markeredgewidth=1.5,
                 label="Cheapest units", zorder=ON_TOP + 1)
     _time_axis(ax, market_tz)
     ax.set_ylabel(f"Price, {UNIT}")
     figure.legend(loc="outside right upper", frameon=False, fontsize=9, labelcolor=INK_SOFT)
     return _finish(figure, title, None)
+
+
+def point_forecast(frame: pd.DataFrame) -> pd.Series:
+    """Return the point forecast of a frame: the line of the chart.
+
+    Input: a frame that a loader of epf.dashboard.loaders returned, with a
+        UTC index and prices in EUR/MWh.
+    Output: the column forecast when the frame has it, else the median
+        quantile column, as a live forecast has it. The series keeps the
+        name of its column and the index of the frame.
+    Raises KeyError when the frame has neither of the two columns.
+    """
+    if FORECAST in frame:
+        return frame[FORECAST]
+    return frame[quantile_columns(frame)[MEDIAN]]
 
 
 def quantile_columns(frame: pd.DataFrame) -> dict[float, str]:

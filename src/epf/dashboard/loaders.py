@@ -64,7 +64,13 @@ def read_live(config: dict, experiment: str, day: date,
     Output: the quantile frame and the status row. The frame has a UTC index,
         the market time units of the day, and the quantile columns in
         EUR/MWh. The row is the whole row of the zone in the status file, as
-        a dictionary by column name. An empty cell is an empty text.
+        a dictionary by column name. An empty cell is an empty text. The
+        type of a value depends on the other rows of the file: context_days
+        and the count of a forecast group are numbers when every row of the
+        file holds a number there. When one row holds a text or an empty
+        cell, as the row of a zone that could not be cleaned does, they are
+        text in every row, such as "84". So a caller must not rely on a
+        number.
         (None, row) when the status marks the zone as not made or its file
         is missing. (None, None) when the status file is missing or holds no
         row of the zone.

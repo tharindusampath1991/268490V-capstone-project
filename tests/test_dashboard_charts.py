@@ -22,7 +22,7 @@ from matplotlib.colors import to_hex
 from matplotlib.figure import Figure
 
 from epf.config import REPO_ROOT, load_config
-from epf.dashboard.charts import forecast_figure
+from epf.dashboard.charts import forecast_figure, point_forecast
 from epf.data.market_time import hourly_index, quarter_hour_index
 from epf.eda.price_plots import INK, UNIT
 from epf.evaluation.backtest import ACTUAL, FORECAST
@@ -367,6 +367,80 @@ def test_the_frame_and_the_picked_units_stay_as_they_were():
 
     assert frame.equals(frame_before) and list(frame.columns) == list(frame_before.columns)
     assert picked.equals(picked_before)
+
+
+def test_the_figure_stays_open_in_pyplot_until_the_caller_closes_it():
+    assert plt.get_fignums() == []
+
+    figure = forecast_figure(point_frame(day_units(SUMMER_DAY)), NO_UNITS, TITLE, MARKET_TZ, COLOUR)
+
+    assert plt.get_fignums() == [figure.number]
+
+    plt.close(figure)
+
+    assert plt.get_fignums() == []
+
+
+def test_a_frame_without_a_forecast_and_without_a_median_is_refused_and_leaves_no_figure():
+    index = day_units(SUMMER_DAY)
+    only_actual = point_frame(index).drop(columns=FORECAST)
+    no_median = quantile_frame(index).drop(columns=MEDIAN)
+
+    for frame in (only_actual, no_median):
+        with pytest.raises(KeyError):
+            forecast_figure(frame, NO_UNITS, TITLE, MARKET_TZ, COLOUR)
+        assert plt.get_fignums() == []
+
+
+def test_a_picked_unit_that_is_no_row_of_the_frame_is_refused_and_leaves_no_figure():
+    frame = full_frame(day_units(SUMMER_DAY))
+    day_after = frame.index[[3, 4]] + timedelta(days=1)
+
+    with pytest.raises(KeyError):
+        forecast_figure(frame, day_after, TITLE, MARKET_TZ, COLOUR)
+
+    assert plt.get_fignums() == []
+
+
+# The point forecast: the line of the chart, and what the cheapest units are picked from.
+
+def test_the_point_forecast_is_the_forecast_column_when_the_frame_has_one():
+    frame = full_frame(day_units(SUMMER_DAY))
+
+    series = point_forecast(frame)
+
+    assert series.equals(frame[FORECAST])
+    assert series.name == FORECAST
+    assert not series.equals(frame[MEDIAN].rename(FORECAST))
+    assert series.index.equals(frame.index) and str(series.index.tz) == "UTC"
+
+
+def test_the_point_forecast_of_a_live_frame_is_its_median():
+    frame = quantile_frame(day_units(SUMMER_DAY, quarter_hour_index))
+
+    series = point_forecast(frame)
+
+    assert list(frame.columns) == QUANTILE_COLUMNS          # no forecast and no actual column
+    assert series.equals(frame[MEDIAN])
+    assert series.name == MEDIAN
+    assert len(series) == 96 and series.index.equals(frame.index)
+
+
+def test_the_point_forecast_of_a_frame_with_neither_column_is_refused():
+    frame = quantile_frame(day_units(SUMMER_DAY)).drop(columns=MEDIAN)
+
+    with pytest.raises(KeyError):
+        point_forecast(frame)
+
+
+def test_the_line_of_the_chart_is_the_point_forecast():
+    for frame in (full_frame(day_units(SUMMER_DAY)), quantile_frame(day_units(SUMMER_DAY))):
+        figure = forecast_figure(frame, frame.index[:3], TITLE, MARKET_TZ, COLOUR)
+
+        series = point_forecast(frame)
+        line, *_, markers = panel(figure).lines
+        assert np.array_equal(line.get_ydata(), series.to_numpy())
+        assert np.array_equal(markers.get_ydata(), series.iloc[:3].to_numpy())
 
 
 # The code.
