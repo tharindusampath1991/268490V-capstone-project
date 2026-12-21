@@ -30,6 +30,9 @@ PyYAML==6.0.3
 requests==2.34.2
 seaborn==0.13.2
 statsforecast==2.1.1
+# Runs the dashboard page, src/epf/dashboard/app.py, and its tests. It brings altair, pydeck,
+# protobuf, starlette, uvicorn and watchdog, and changes no pinned package (DECISIONS entry 149).
+streamlit==1.68.0
 # TimesFM 2.5 (google/timesfm-2.5-200m-pytorch). The package version is not the model
 # version: package 3.0.2 holds the TimesFM 2.5 code under timesfm.timesfm_2p5. The torch
 # extra names torch as its backend.
