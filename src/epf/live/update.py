@@ -4,19 +4,24 @@ Usage, from the repo root:
     .venv\\Scripts\\python -m epf.live.update
 
 Delivery day D is tomorrow by the clock of the market time zone. For every
-zone of the config the job downloads a window of days before D from ENTSO-E:
-the prices before D, and the load forecast and the wind and solar forecast
+zone of the config the job asks ENTSO-E for a window of days before D: the
+prices before D, and the load forecast and the wind and solar forecast
 through the end of D. The window is as long as the context of the model that
 live.model names. The model is asked for the levels of
 backtest.quantile_levels, on the hourly table (experiment H) and on the
 15-minute table (experiment Q).
 
-The leakage rule is that of the backtest. Every model input comes from
-day_inputs (epf.evaluation.cutoff), so the model reads prices only before
-00:00 market time on D. Nothing is filled. An empty price inside the window
-moves the start of the context to the day after it, and a zone with fewer
-than live.min_context_days whole days left gets no forecast. A forecast input
-of D that is not published yet goes to the model empty and is counted.
+The leakage rule is that of the backtest. For the prices entsoe-py asks
+ENTSO-E for one day more on each side, so an answer can hold prices of D.
+They are cut off: no price of D is saved or handed to the model. Every model
+input comes from day_inputs (epf.evaluation.cutoff), which keeps the prices
+before 00:00 market time on D. Nothing is filled. An empty price inside the
+window moves the start of the context to the day after it, and a zone with
+fewer than live.min_context_days whole days left gets no forecast. The model
+reads at most context_days of its entry times 24 or 96 market time units, so
+of a whole window with a day of 25 hours it leaves out the first hour. A
+forecast input of D that is not published yet goes to the model empty and is
+counted.
 
 Reads: the config, the token of ENTSO-E, which is never printed, and ENTSO-E.
 Writes, under paths.live only:
@@ -123,6 +128,11 @@ def zone_forecast(table: pd.DataFrame, day: date, first: pd.Timestamp, make_inde
         group. The context starts after the newest empty price: day_inputs
         keeps context_days days of history. With fewer than
         min_context_days days the frame is None and the model is not called.
+        The model reads at most context_days of its entry times 24 or 96
+        market time units, the newest of the handed prices. A whole window
+        with a day of 25 hours holds one hour more, so the model then
+        starts one hour after context_start. One with a day of 23 hours
+        holds one hour fewer.
     Raises ValueError when day_inputs or the model refuses the table.
     """
     day_start, day_end = day_bounds(day, market_tz)
@@ -239,7 +249,8 @@ def run(config: dict, now: pd.Timestamp, client: EntsoePandasClient,
           f"{model.settings[CONTEXT]} days before it, at 00:00 market time.")
     if late:
         print(f"This run is after the gate closure of {settings['gate_closure_hour']}:00 market "
-              "time on D-1, the origin of the forecast protocol. It still reads no price of D.")
+              "time on D-1, the origin of the forecast protocol. No price of D is saved or "
+              "handed to the model.")
     raws = {zone.key: download_zone(client, zone.key, first, day_start, day_end,
                                     folder / RAW_FOLDER)
             for zone in ordered_zones(config)}

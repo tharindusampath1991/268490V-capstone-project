@@ -411,19 +411,51 @@ def test_the_holiday_dates_reach_the_model_as_they_are_given():
 # --- zone_forecast: the gap rule ---
 
 
-@pytest.mark.parametrize("experiment", ["H", "Q"])
-def test_a_zone_without_a_gap_gets_the_whole_window_as_its_context(experiment):
+@pytest.mark.parametrize("experiment, handed_units", [("H", 84 * 24 + 1), ("Q", 84 * 96 + 4)])
+def test_a_zone_without_a_gap_is_handed_the_whole_window_and_the_model_reads_its_last_84_days(
+        experiment, handed_units):
     make_index = EXPERIMENTS[experiment]
     model, stub, _ = model_and_stub()
 
     frame, status = forecast_of(live_shaped(make_index=make_index), model, make_index=make_index)
 
+    handed = model.seen[0].prices
+    target = sent(stub)["target"]
     assert frame is not None
     assert status == {"made": True, "reason": "", "context_start": "2026-09-29T00:00:00+02:00",
                       "context_days": CONTEXT_DAYS, "load_forecast": 0, "wind_forecast": 0,
                       "solar_forecast": 0}
-    assert len(sent(stub)["target"]) == CONTEXT_DAYS * PER_DAY[experiment]
-    assert not np.isnan(sent(stub)["target"]).any()
+    # The window from 29 Sep to 22 Dec 2026 holds 25 Oct, the day of 25 hours.
+    assert handed.index.min() == FIRST
+    assert len(handed) == handed_units, "84 days and the one more hour of 25 Oct"
+    # The model reads 84 times 24 or 96 units, so it leaves out the first hour of the window.
+    assert len(target) == CONTEXT_DAYS * PER_DAY[experiment]
+    assert target.tolist() == handed.iloc[-len(target):].tolist()
+    assert handed.index[-len(target)] == FIRST + timedelta(hours=1)
+    assert not np.isnan(target).any()
+
+
+@pytest.mark.parametrize("experiment, units", [("H", 19 * 24 + 1), ("Q", 19 * 96 + 4)])
+def test_a_context_of_19_days_across_the_day_of_25_hours_has_one_hour_more_than_19_days(
+        experiment, units):
+    day = date(2026, 11, 5)
+    make_index = EXPERIMENTS[experiment]
+    table = live_shaped(day, make_index)
+    empty_day(table, days_before(20, day), ["price"])
+    model, stub, _ = model_and_stub()
+
+    frame, status = forecast_of(table, model, day, make_index)
+
+    start, day_start = days_before(19, day), market_time(day)
+    kept = table.loc[(table.index >= start) & (table.index < day_start), "price"]
+    target = sent(stub)["target"]
+    assert frame is not None and status["made"]
+    assert status["context_days"] == 19, "17 Oct to 4 Nov, after the empty 16 Oct"
+    assert status["context_start"] == "2026-10-17T00:00:00+02:00" == start.isoformat()
+    assert len(target) == units, "19 days of 24 hours and the one more hour of 25 Oct"
+    assert target.tolist() == kept.tolist()
+    assert model.seen[0].prices.index.min() == start
+    assert not np.isnan(target).any()
 
 
 @pytest.mark.parametrize("experiment", ["H", "Q"])
@@ -850,9 +882,16 @@ def test_a_second_run_for_the_same_day_replaces_the_files_and_says_so(tmp_path, 
     first_code, config, _, _ = run_job(tmp_path, healthy_clients())
     first_out = capsys.readouterr().out
     first_files = files_under(tmp_path)
+    first_bytes = {path: path.read_bytes() for path in first_files}
     later = pd.Timestamp("2026-12-21 11:30", tz=MARKET_TZ)
+    # In the second run ENTSO-E holds a price of 60.0 before D, in place of 50.0.
+    clients = {}
+    for zone in ZONES:
+        raw = marked_raw()
+        raw[PRICES].loc[raw[PRICES].index < DAY_START, "price"] = 60.0
+        clients[zone] = FakeClient(raw)
 
-    second_code, _, _, _ = run_job(tmp_path, healthy_clients(), later)
+    second_code, _, _, _ = run_job(tmp_path, clients, later)
     second_out = capsys.readouterr().out
 
     assert first_code == second_code == 0
@@ -864,6 +903,11 @@ def test_a_second_run_for_the_same_day_replaces_the_files_and_says_so(tmp_path, 
         rows = status_rows(config, experiment)
         assert len(rows) == len(ZONES)
         assert {row["run_utc"] for row in rows.values()} == {"2026-12-21T10:30:00+00:00"}
+        for zone in ZONES:
+            path = day_folder(config, experiment) / f"{zone}.parquet"
+            # The stub answers with the last price plus the step: 51.0 before, 61.0 now.
+            assert pd.read_parquet(path)["quantile_0.5"].iloc[0] == 61.0, path
+            assert path.read_bytes() != first_bytes[path], path
 
 
 def test_a_zone_that_gets_no_forecast_in_a_second_run_keeps_its_file_of_the_first(tmp_path,
@@ -959,11 +1003,13 @@ def test_only_a_run_after_the_gate_closure_says_so(tmp_path, capsys, clock, late
     out = capsys.readouterr().out
     lines = [line for line in out.splitlines() if "after the gate closure" in line]
     assert len(lines) == (1 if late else 0)
-    assert all("no price of" in line for line in lines)
+    assert all(line.endswith("No price of D is saved or handed to the model.") for line in lines)
     for experiment in EXPERIMENTS:
         assert status_rows(config, experiment)[ALL_COLUMNS]["after_gate_closure"] == str(late)
-    # Before or after the gate closure, the job reads no price of D.
+    # Before or after the gate closure, no price of D is handed to the model or saved.
     assert all(inputs.prices.index.max() < DAY_START for inputs in model.seen)
+    saved = pd.read_parquet(live_folder(config) / RAW_FOLDER / PRICES / f"{ALL_COLUMNS}.parquet")
+    assert saved.index.max() < DAY_START
 
 
 def test_run_prints_the_day_the_window_one_line_per_zone_and_table_and_the_folder(tmp_path,
