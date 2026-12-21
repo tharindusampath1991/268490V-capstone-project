@@ -3,6 +3,8 @@
 [server]
 # The first start asks nothing: no prompt for an email address in the terminal.
 showEmailPrompt = false
+# The page is served to this computer only: the server listens on localhost, not on the network.
+address = "localhost"
 
 [browser]
 # No usage data is sent to Streamlit.

@@ -13,6 +13,7 @@ delivery day is a day in market time, Europe/Berlin, and prices are in EUR/MWh.
 The layout of the page has no test.
 """
 
+import ast
 import re
 import sys
 import tomllib
@@ -31,7 +32,7 @@ import streamlit
 from streamlit.testing.v1 import AppTest
 
 from epf.config import REPO_ROOT, load_config, ordered_zones
-from epf.dashboard.loaders import split_days
+from epf.dashboard.loaders import read_live, split_days
 from epf.data.market_time import hourly_index, quarter_hour_index
 from epf.data.splits import TEST, VALIDATION
 from epf.evaluation.backtest import ACTUAL, EXPERIMENTS, FORECAST
@@ -60,7 +61,10 @@ HOURS = CONFIG["dashboard"]["default_hours"]
 SAVED_DAY = split_days(CONFIG, VALIDATION)[0]              # the day picker opens with it
 LIVE_DAY = date(2026, 12, 22)
 LONG_DAY = date(2026, 10, 25)                              # 25 hours in market time
-REASON = "13 whole days of prices stand after the newest empty price, and 14 are needed."
+REASON = ("13 whole days of prices stand after the newest empty price that could not be filled, "
+          "and 14 are needed.")
+FILLED_DAYS = "2026-11-20 2026-12-19"                      # as status.csv names two days
+LAG_DAYS = CONFIG["models"]["naive"]["lag_days"]           # the lag of the fill of a price
 NEXT_DAY, SAVED_DAYS = 0, 1                                # the places of the two tabs
 WIDGETS = {"zone": "selectbox", "table": "radio", "hours": "slider",   # key to kind of widget
            "split": "selectbox", "day": "selectbox", "model": "selectbox"}
@@ -149,10 +153,11 @@ def save(config: dict, name: str, experiment: str, split: str, zone: str,
 
 
 def status_row(zone: str, made: bool = True, reason: str = "", late: bool = False,
-               **groups) -> dict:
+               filled_units: int | str = 0, filled_days: str = "", **groups) -> dict:
     """One row of a status file, with the forecast groups that the caller names."""
     return {"zone": zone, "made": made, "reason": reason,
-            "context_start": "2026-09-29T00:00:00+02:00", "context_days": 84, **groups,
+            "context_start": "2026-09-29T00:00:00+02:00", "context_days": 84,
+            "filled_units": filled_units, "filled_days": filled_days, **groups,
             "run_utc": "2026-12-21T09:30:00+00:00", "after_gate_closure": late}
 
 
@@ -386,6 +391,87 @@ def test_a_run_before_the_gate_closure_is_not_named_when_the_status_holds_it_as_
     assert lines_with(page.tabs[NEXT_DAY], "gate closure") == []
 
 
+def test_a_run_after_the_gate_closure_is_named_when_the_status_holds_it_as_text(
+        tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    # One empty cell turns the column into text, so the row of the zone holds "True".
+    save_live(config, "H", LIVE_DAY,
+              [status_row(ZONE, late=True), {**status_row(OTHER_ZONE), "after_gate_closure": ""}],
+              {ZONE: live_frame("H", LIVE_DAY)})
+    assert read_live(config, "H", LIVE_DAY, ZONE)[1]["after_gate_closure"] == "True"
+
+    page = run_page(monkeypatch, config)
+
+    assert errors(page) == []
+    assert len(lines_with(page.tabs[NEXT_DAY], "after the gate closure")) == 1
+    assert len(page.tabs[NEXT_DAY].image) == 1
+
+
+@pytest.mark.parametrize("other_cell, count", [(0, 96), ("", "96")], ids=["number", "text"])
+def test_next_day_names_the_filled_prices_their_days_the_lag_and_the_assumption(
+        tmp_path, monkeypatch, other_cell, count):
+    config = tmp_config(tmp_path)
+    # An empty cell in the row of another zone turns the count of this zone into the text "96".
+    save_live(config, "H", LIVE_DAY,
+              [status_row(ZONE, filled_units=96, filled_days=FILLED_DAYS),
+               status_row(OTHER_ZONE, filled_units=other_cell)],
+              {ZONE: live_frame("H", LIVE_DAY)})
+    assert read_live(config, "H", LIVE_DAY, ZONE)[1]["filled_units"] == count
+
+    page = run_page(monkeypatch, config)
+
+    tab = page.tabs[NEXT_DAY]
+    assert errors(page) == []
+    assert len(tab.info) == 1
+    note = tab.info[0].value
+    assert "96 filled prices," in note
+    assert "2026-11-20, 2026-12-19." in note
+    assert f"replaced by the price {LAG_DAYS} days before it." in note
+    assert "assumption" in note and "as if it were a real price" in note
+    assert "No forecast of the backtest was made this way." in note
+    assert len(tab.image) == 1 and len(tab.dataframe) == 1
+
+
+def test_the_note_on_one_filled_price_names_one_price_one_day_and_the_lag_of_the_config(
+        tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    config["models"] = {**CONFIG["models"], "naive": {**CONFIG["models"]["naive"], "lag_days": 3}}
+    save_live(config, "H", LIVE_DAY,
+              [status_row(ZONE, filled_units=1, filled_days="2026-12-19")],
+              {ZONE: live_frame("H", LIVE_DAY)})
+
+    page = run_page(monkeypatch, config)
+
+    tab = page.tabs[NEXT_DAY]
+    assert errors(page) == []
+    assert LAG_DAYS != 3
+    assert len(tab.info) == 1
+    note = tab.info[0].value
+    assert note.startswith("The model read 1 filled price, on 2026-12-19. ")
+    assert "replaced by the price 3 days before it." in note
+    assert f"{LAG_DAYS} days" not in note
+
+
+@pytest.mark.parametrize("cell, other_cell, read", [(0, 0, 0), (0, "", "0"), ("", 0, "")],
+                         ids=["the number 0", "the text 0", "an empty cell"])
+def test_next_day_has_no_note_on_filled_prices_when_the_model_read_none(
+        tmp_path, monkeypatch, cell, other_cell, read):
+    config = tmp_config(tmp_path)
+    # The cells of a column are numbers when every row holds one, and text when one is empty.
+    rows = [status_row(ZONE, filled_units=cell), status_row(OTHER_ZONE, filled_units=other_cell)]
+    save_live(config, "H", LIVE_DAY, rows, {ZONE: live_frame("H", LIVE_DAY)})
+    row = read_live(config, "H", LIVE_DAY, ZONE)[1]
+    assert row["filled_units"] == read and type(row["filled_units"]) is type(read)
+
+    page = run_page(monkeypatch, config)
+
+    tab = page.tabs[NEXT_DAY]
+    assert errors(page) == []
+    assert len(tab.info) == 0
+    assert lines_with(tab, "filled") == []
+    assert len(tab.image) == 1 and len(tab.dataframe) == 1
+
+
 def test_a_zone_that_the_status_marks_as_not_made_shows_its_reason_and_no_chart(
         tmp_path, monkeypatch):
     config = tmp_config(tmp_path)
@@ -399,6 +485,30 @@ def test_a_zone_that_the_status_marks_as_not_made_shows_its_reason_and_no_chart(
     assert errors(page) == []
     assert len(lines_with(tab, OTHER_ZONE, REASON)) == 1
     assert len(tab.image) == 0 and len(tab.dataframe) == 0
+
+
+def test_the_line_of_a_zone_without_a_forecast_follows_made_and_not_an_empty_reason(
+        tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    # The first zone is not made and its reason cell is empty. The second zone is made, has a
+    # text in its reason cell and no forecast file.
+    save_live(config, "H", LIVE_DAY,
+              [status_row(ZONE, made=False), status_row(OTHER_ZONE, reason="a text")], {})
+
+    page = run_page(monkeypatch, config)
+
+    tab = page.tabs[NEXT_DAY]
+    assert errors(page) == []
+    assert len(lines_with(tab, ZONE, "has no forecast for this day")) == 1
+    assert lines_with(tab, "file is missing") == []
+
+    page = pick(page, zone=OTHER_ZONE)
+
+    tab = page.tabs[NEXT_DAY]
+    assert errors(page) == []
+    assert len(lines_with(tab, OTHER_ZONE, "has no forecast for this day",
+                          "file is missing")) == 1
+    assert lines_with(tab, "a text") == []
 
 
 def test_a_status_file_with_empty_cells_and_text_values_raises_nothing(tmp_path, monkeypatch):
@@ -616,6 +726,7 @@ def test_a_choice_without_a_saved_forecast_gets_one_line_and_no_chart(tmp_path, 
 # The figures and the files.
 
 def test_no_figure_stays_open_after_a_run(tmp_path, monkeypatch):
+    # It cannot fail alone: Streamlit closes every figure when a run ends. See the next test.
     config = tmp_config(tmp_path)
     fill(config)
 
@@ -714,10 +825,22 @@ def test_the_page_file_ends_with_the_guard_that_streamlit_runs():
     assert text.count('if __name__ == "__main__":') == 1
 
 
-def test_the_streamlit_config_asks_no_email_and_sends_no_usage_data():
+def test_the_page_takes_the_status_columns_from_the_live_tables_and_not_from_the_update_job():
+    tree = ast.parse(APP_PATH.read_text(encoding="utf-8"))
+    sources = {alias.name: node.module for node in ast.walk(tree)
+               if isinstance(node, ast.ImportFrom) for alias in node.names}
+    plain = [alias.name for node in ast.walk(tree)
+             if isinstance(node, ast.Import) for alias in node.names]
+
+    assert sources["FIRST_COLUMNS"] == sources["LAST_COLUMNS"] == "epf.live.tables"
+    assert "epf.live.update" not in [*sources.values(), *plain]
+    assert sources.get("update") != "epf.live"                 # from epf.live import update
+
+
+def test_the_streamlit_config_serves_localhost_asks_no_email_and_sends_no_usage_data():
     settings = tomllib.loads(STREAMLIT_CONFIG.read_text(encoding="utf-8"))
 
-    assert settings == {"server": {"showEmailPrompt": False},
+    assert settings == {"server": {"showEmailPrompt": False, "address": "localhost"},
                         "browser": {"gatherUsageStats": False}}
 
 

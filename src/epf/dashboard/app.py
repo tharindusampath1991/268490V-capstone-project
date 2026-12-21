@@ -5,9 +5,10 @@ Usage, from the repo root:
 
 The page shows every zone of the config alike. The tab Next day shows the
 newest forecast of the daily update job, python -m epf.live.update, with the
-status of its run. The tab Saved days shows a saved forecast of the backtest
-beside the actual price. Both tabs show the bands of the saved quantiles, the
-cheapest hours of the forecast and the measured coverage of the bands.
+status of its run, and a note when the model read prices that the job filled.
+The tab Saved days shows a saved forecast of the backtest beside the actual
+price. Both tabs show the bands of the saved quantiles, the cheapest hours of
+the forecast and the measured coverage of the bands.
 
 Reads, through epf.dashboard.loaders: the live files under paths.live, the
 saved forecasts under paths.forecasts and the quantile results file under
@@ -33,7 +34,7 @@ from epf.eda.price_plots import UNIT
 from epf.evaluation.backtest import ACTUAL
 from epf.evaluation.comparison_plots import model_colours
 from epf.evaluation.firmness import REFERENCE
-from epf.live.update import FIRST_COLUMNS, LAST_COLUMNS
+from epf.live.tables import FIRST_COLUMNS, LAST_COLUMNS
 
 TITLE = "Next-day electricity price forecast"
 CAPTION = ("The price forecast of one zone for one delivery day, with its bands and its cheapest "
@@ -86,6 +87,9 @@ def show_next_day(config: dict, zone_key: str, experiment: str, hours: int) -> N
     Input: the config, the zone key, the experiment name and the hours to pick.
     Output: nothing. One line stands in place of the chart when no run was
         made yet, when the run has no row of the zone, or the zone no forecast.
+        A zone that the status marks as not made gets the reason of its row.
+        A zone that it marks as made, without a forecast file, gets the line
+        that the file is missing. read_live reads made as True or False.
     """
     days = live_days(config, experiment)
     if not days:
@@ -102,10 +106,11 @@ def show_next_day(config: dict, zone_key: str, experiment: str, hours: int) -> N
     st.markdown(f"Delivery day **{day}**. Model `{model}`. "
                 f"Run at {run_time.strftime(RUN_FORMAT)} market time.")
     if frame is None:
-        st.warning(f"{zone_key} has no forecast for this day. "
-                   f"{row['reason'] or 'Its forecast file is missing.'}")
+        why = "Its forecast file is missing." if row["made"] else row["reason"]
+        st.warning(f"{zone_key} has no forecast for this day. {why}")
         return
     show_status(config, row)
+    show_fill(config, row)
     show_forecast(config, frame, hours, f"{zone_key}, table {experiment}, {day}, {model}", model)
     show_coverage(config, model, experiment, zone_key)
 
@@ -127,6 +132,30 @@ def show_status(config: dict, row: dict) -> None:
         st.warning("This run was made after the gate closure of "
                    f"{config['live']['gate_closure_hour']}:00 market time on the day before "
                    "delivery. No price of the delivery day was saved or handed to the model.")
+
+
+def show_fill(config: dict, row: dict) -> None:
+    """Write one note on the filled prices that the model read for a forecast.
+
+    Input: the config and the status row of read_live for a forecast that
+        was made. filled_units is the count of these prices, a number or a
+        text. filled_days names their delivery days in market time, as ISO
+        dates with a space between them.
+    Output: nothing. The note names the count, the days and the lag of the
+        fill in days. The lag is lag_days of the seasonal naive forecast,
+        the reference model, in the config. No note when the count is 0 or
+        its cell is empty.
+    """
+    units = str(row["filled_units"])
+    if units in ("", "0"):
+        return
+    days = ", ".join(str(row["filled_days"]).split())
+    lag_days = config["models"][REFERENCE]["lag_days"]
+    noun = "price" if units == "1" else "prices"
+    st.info(f"The model read {units} filled {noun}, on {days}. A filled price is an empty "
+            f"price that was replaced by the price {lag_days} days before it. This is an "
+            "assumption: the model read a filled price as if it were a real price. No forecast "
+            "of the backtest was made this way.")
 
 
 def show_saved_days(config: dict, zone_key: str, experiment: str, hours: int) -> None:
