@@ -13,9 +13,12 @@ matplotlib.use("Agg")   # draws to memory, so no window opens
 
 import matplotlib.pyplot as plt
 import pytest
+from matplotlib.patches import FancyBboxPatch
 
 from epf import architecture
 from epf.architecture import (
+    BOX_HEIGHT,
+    BOX_WIDTH,
     CODE_KINDS,
     COMMAND,
     DATA,
@@ -26,9 +29,12 @@ from epf.architecture import (
     MAX_LABEL_LINES,
     MAX_LINE_LENGTH,
     NODES,
+    NOTE,
     PICTURE_PATH,
     POSITIONS,
     START_MARKER,
+    TITLE,
+    centre,
     draw,
     label_text,
     mermaid_text,
@@ -39,6 +45,8 @@ from epf.config import REPO_ROOT, load_config
 GUARD = 'if __name__ == "__main__":'
 DIAGRAM_COMMAND = "src/epf/architecture.py"   # draws the picture and is not a box of it
 PNG_START = b"\x89PNG"
+NUMBER_WORDS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"]
+ARROW_POINTS = 200   # points checked along the line of an arrow, from middle to middle
 OLD_DOCUMENT = (f"# Title\n\nBefore the block.\n\n{START_MARKER}\n```mermaid\nflowchart LR\n"
                 f"    old --> block\n```\n{END_MARKER}\n\nAfter the block.\n")
 
@@ -65,6 +73,18 @@ def node_of(node_id: str) -> architecture.Node:
 def block_of(document: str) -> str:
     """The text between the two marker lines of a document."""
     return document.split(START_MARKER)[1].split(END_MARKER)[0]
+
+
+def step_numbers() -> list[int]:
+    """The numbers of the steps: of the command nodes whose title starts with a number."""
+    titles = [node.label.splitlines()[0] for node in NODES if node.kind == COMMAND]
+    return [int(title.split(".")[0]) for title in titles if re.match(r"\d+\. ", title)]
+
+
+def lies_in_box(point: tuple[float, float], node_id: str) -> bool:
+    """Whether a point of the PNG, in inches, lies in the box of a node or on its edge."""
+    x, y = centre(node_id)
+    return abs(point[0] - x) <= BOX_WIDTH / 2 and abs(point[1] - y) <= BOX_HEIGHT / 2
 
 
 # The lists: what a node names.
@@ -178,10 +198,18 @@ def test_no_arrow_leads_from_the_live_files_to_a_box_of_the_frozen_files():
     assert [edge.target for edge in EDGES if edge.source == "update"] == ["live"]
 
 
-def test_the_update_and_the_live_files_stand_in_the_top_row_right_of_the_module_box():
+def test_the_update_stands_in_the_top_row_one_empty_cell_right_of_the_module_box():
     assert POSITIONS["rule_and_models"] == (2, 0)
-    assert POSITIONS["update"] == (3, 0)
-    assert POSITIONS["live"] == (4, 0)
+    assert POSITIONS["update"] == (4, 0)
+    # The label of the arrow between the two is written into this cell.
+    assert (3, 0) not in POSITIONS.values()
+
+
+def test_the_live_files_stand_under_the_update_in_the_row_of_the_files():
+    assert POSITIONS["live"] == (4, 2)
+    assert {POSITIONS[node_id][1] for node_id in ("raw", "processed", "results", "report")} == {2}
+    # The arrow from the update to its files runs through this cell.
+    assert (4, 1) not in POSITIONS.values()
 
 
 # The lists: the dashboard page.
@@ -205,9 +233,56 @@ def test_the_dashboard_reads_the_live_files_and_the_results_and_writes_no_box():
     assert [edge.target for edge in EDGES if edge.source == "dashboard"] == []
 
 
-def test_the_dashboard_stands_under_the_live_files():
-    assert POSITIONS["live"] == (4, 0)
-    assert POSITIONS["dashboard"] == (4, 1)
+def test_the_dashboard_stands_one_row_under_the_two_boxes_it_reads_and_between_them():
+    assert POSITIONS["results"] == (2, 2)
+    assert POSITIONS["live"] == (4, 2)
+    assert POSITIONS["dashboard"] == (3, 3)
+
+
+# The lists: the numbers of the steps, and the words that count them.
+
+def test_the_steps_are_numbered_from_1_in_the_order_of_the_list():
+    numbers = step_numbers()
+
+    assert numbers
+    assert numbers == list(range(1, len(numbers) + 1))
+
+
+def test_the_title_and_the_note_count_as_many_steps_as_boxes_have_a_number():
+    count = len(step_numbers())
+
+    assert f"in {NUMBER_WORDS[count]} steps" in TITLE
+    assert f"Follow the numbers 1 to {count}." in NOTE
+
+
+# The places: what the PNG must not show.
+
+def test_no_arrow_runs_through_a_box_that_it_does_not_start_or_end_at():
+    crossed = []
+    for edge in EDGES:
+        (x0, y0), (x1, y1) = centre(edge.source), centre(edge.target)
+        points = [(x0 + (x1 - x0) * step / ARROW_POINTS, y0 + (y1 - y0) * step / ARROW_POINTS)
+                  for step in range(ARROW_POINTS + 1)]
+        others = [node_id for node_id in node_ids() if node_id not in (edge.source, edge.target)]
+        crossed += [(edge.source, edge.target, node_id) for node_id in others
+                    if any(lies_in_box(point, node_id) for point in points)]
+
+    assert crossed == []
+
+
+def test_no_label_of_an_arrow_lies_over_a_box():
+    figure = draw(load_config())
+    renderer = figure.canvas.get_renderer()
+    ax = figure.axes[0]
+    boxes = [patch.get_window_extent(renderer) for patch in ax.patches
+             if isinstance(patch, FancyBboxPatch)]
+    arrow_labels = [edge.label for edge in EDGES if edge.label]
+    texts = [text for text in ax.texts if text.get_text() in arrow_labels]
+
+    assert len(boxes) == len(NODES)
+    assert len(texts) == len(arrow_labels)
+    assert [text.get_position() for text in texts
+            if any(text.get_window_extent(renderer).overlaps(box) for box in boxes)] == []
 
 
 # The labels.
@@ -311,6 +386,14 @@ def test_the_architecture_document_shows_the_picture():
     document = DOCUMENT_PATH.read_text(encoding="utf-8")
 
     assert "![Architecture](architecture.png)" in document
+
+
+def test_the_architecture_document_counts_the_steps_as_the_title_and_the_note_do():
+    document = DOCUMENT_PATH.read_text(encoding="utf-8")
+    count = len(step_numbers())
+
+    assert f"in {NUMBER_WORDS[count]} steps" in document
+    assert f"Follow the numbers 1 to {count}." in document
 
 
 def test_write_mermaid_replaces_the_old_block_and_keeps_the_text_around_it(tmp_path):

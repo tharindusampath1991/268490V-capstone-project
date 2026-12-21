@@ -8,9 +8,11 @@ come from these two lists: the Mermaid block of docs/architecture.md and
 docs/architecture.png. POSITIONS places the boxes of the PNG on a grid.
 Mermaid places its boxes itself.
 
-The picture shows the four steps of the pipeline and the files between
-them: download, build, backtest and compare. One box stands for all the
-modules of its step. A label says what the step does and names no module.
+The picture shows the six steps of the project and the files between them:
+download, build, backtest, compare, daily update and dashboard. Steps 1 to 4
+are the pipeline of the experiments. Step 5 forecasts the next day from live
+data, and step 6 is the page that shows the forecasts. One box stands for all
+the modules of its step. A label says what the step does and names no module.
 The modules of every box are listed in docs/architecture.md, and a test
 compares that page with the paths of NODES.
 
@@ -25,7 +27,7 @@ in its label is filled with the config value. The first line of a label is
 its title.
 
 An arrow into a data box is a write. An arrow out of a data or document box
-is a read. The arrow out of the module box points to the step that imports it.
+is a read. An arrow out of the module box points to a step that imports it.
 
 An outside service is not a node. The label of the node that calls it names
 it. This module has a __main__ guard and is not a node either: it draws the
@@ -70,8 +72,8 @@ COLOURS = {                      # kind to the colour of the edge and of the fil
     DATA: (ORANGE, "#fde3d6"),
     DOCUMENT: (ORANGE, SURFACE),
 }
-TITLE = "Architecture: from the downloads to the comparison, in four steps"
-NOTE = ("Follow the numbers 1 to 4. An arrow into a data box is a write, and an arrow out of one "
+TITLE = "Architecture: from the downloads to the dashboard, in six steps"
+NOTE = ("Follow the numbers 1 to 6. An arrow into a data box is a write, and an arrow out of one "
         "is a read.\nThe files of every box are listed in docs/architecture.md. Both pictures are "
         "written by python -m epf.architecture.")
 
@@ -195,8 +197,10 @@ POSITIONS = {   # id to (column, row). Column 0 is at the left and row 0 at the 
     "downloads": (0, 1), "build": (1, 1), "backtest": (2, 1), "compare": (3, 1),   # the steps
     "raw": (0, 2), "processed": (1, 2), "results": (2, 2), "report": (3, 2),   # written by a step
     "explore": (1, 3), "explore_files": (2, 3),                                # the side branch
-    "update": (3, 0), "live": (4, 0),                                          # the daily update
-    "dashboard": (4, 1),                                                       # the page
+    # The daily update. Cell (3, 0) stays empty for the label of the arrow from the module
+    # box, and cell (4, 1) for the arrow down to the live files.
+    "update": (4, 0), "live": (4, 2),
+    "dashboard": (3, 3),   # the page, one row under the two data boxes that it reads
 }
 
 
