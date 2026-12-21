@@ -2,7 +2,7 @@
 
 CS5998 Capstone, MSc Data Science & AI, University of Moratuwa. A A T Sampath (268490V).
 
-Status: Milestone 2 is submitted. The work for the final submission, Milestone 3, is in progress. The pipeline commands are added to this file as they come to exist.
+Status: Milestone 2 is submitted. The work for the final submission, Milestone 3, is in progress. On 21 Dec 2026 the repo holds, for all seven zones: the data pipeline, the backtest, eight models scored on the validation and the test days, their comparison, a daily update job and a dashboard. Chronos-2 with covariates, the LoRA fine-tune of Chronos-2, the significance test, the error slices and the widened intervals have no section of their own in this file yet. Their results are in [docs/MODEL_NOTES.md](docs/MODEL_NOTES.md), and [reports/results/comparison_core.md](reports/results/comparison_core.md) sets the eight models side by side. The final report is not written yet. The pipeline commands are added to this file as they come to exist.
 
 ## What this project does
 
@@ -21,7 +21,7 @@ Each model has one setting for all zones, chosen on the validation days of all s
 
 ## Run it from a clone
 
-The steps below go from a new clone to the comparison file, in order. The commands are written for Windows. On Linux or macOS, use `.venv/bin/python` in place of `.venv\Scripts\python`. The last column names the section that has the details of a step.
+The steps below go from a new clone to the comparison file, and then to the daily update and the dashboard, in order. The commands are written for Windows. On Linux or macOS, use `.venv/bin/python` in place of `.venv\Scripts\python`. The last column names the section that has the details of a step.
 
 | Step | Command | Needs | Takes about | Details |
 |---|---|---|---|---|
@@ -42,14 +42,17 @@ The steps below go from a new clone to the comparison file, in order. The comman
 | 15 | The command of step 11 with `--model timesfm25_84` | Step 10. The first run needs the network for 925 MB of weights | 10 minutes | [Zero-shot foundation models](#zero-shot-foundation-models) |
 | 16 | `.venv\Scripts\python -m epf.evaluation.tables --experiment H --split validation` | Step 3 | 2 seconds | [Backtest](#backtest) |
 | 17 | `.venv\Scripts\python -m epf.evaluation.comparison` | Step 3 | 2 seconds | [Model comparison](#model-comparison) |
+| 18 | `.venv\Scripts\python -m epf.live.update` | Step 5 and the network. It loads the Chronos-2 weights of step 14 | 26 to 30 minutes | [Daily update](#daily-update) |
+| 19 | `.venv\Scripts\python -m streamlit run src/epf/dashboard/app.py` | Step 3 | 2 seconds to start. It runs until it is stopped | [Dashboard](#dashboard) |
 
 - The times are from the laptop named under "Environment". The install of step 3 found most packages in the cache of pip. A first install downloads them and takes longer.
-- A clone holds the results rows under `reports/results/` and all figures, and no data. Steps 16 and 17 read only these rows. So steps 1 to 4, 16 and 17 run without a token, without a download and without a model run.
+- A clone holds the results rows under `reports/results/` and all figures, and no data. Steps 16 and 17 read only these rows. So steps 1 to 4, 16 and 17 run without a token, without a download and without a model run. Step 19 needs none of the three either. Without live files and without saved forecasts each tab of the page shows one line that no forecast exists.
 - The comparison file also shows the 90 test days. Their rows are committed. Each was made once, by the command of steps 11 to 15 with `--split test` (see "Backtest").
 - Steps 11 to 15 add rows to `backtest_core.csv`, and steps 16 and 17 use the newest row of a model. After such a run, run step 17 again. Until then two tests of step 4 fail (see "Model comparison").
 - Run the download steps one at a time. A download made today can differ from the raw files behind the committed results, because ENTSO-E can add a value later. Step 10 then ends with an error (see "Build the data" and DECISIONS entry 34).
 - The EDA commands, the feature command, the firmness command, the quantile forecasts, the comparison figures and the architecture diagram are not on this path. Each has its section below.
 - On 2026-11-30 a fresh clone of commit `372653a`, made from the local repo folder with the raw files and the forecast files copied in, ran steps 2 to 4, 10, 11, 16 and 17 as written and each passed, while steps 1, 5 to 9 and 12 to 15 were not run from it: no clone from GitHub, no download and no model run other than the naive one.
+- Steps 18 and 19 were added on 2026-12-21. The fresh-clone run of 2026-11-30 covered none of the two. Step 18 was run three times in the working repo on the laptop, and its time is that of the two runs that made forecasts, 1781 and 1568 seconds. The page of step 19 was started there twice without a browser (see "Daily update" and "Dashboard").
 
 ## Demo video
 
@@ -90,7 +93,7 @@ The ENTSO-E Transparency Platform API is free but needs registration and a secur
 | Open-Meteo | Archived weather forecast runs of ECMWF IFS HRES, from 14 March 2024 (Single Runs API) | Free for non-commercial use, no key, CC BY 4.0. Weather data by [Open-Meteo.com](https://open-meteo.com/) |
 | Python `holidays` | Public holidays per country | Open source |
 
-Raw data is never committed. Only the scripts that download and prepare it are.
+Raw data is never committed. Only the scripts that download and prepare it are. The daily update downloads its live data again on each run, to `data/live/`, which git ignores. Live data is never committed either.
 
 ## Data downloads
 
@@ -516,25 +519,110 @@ Limits of the comparison:
 - SE_4 has the most solar generation of the Swedish zones and no usable solar forecast.
 - The 60 validation days, 2026-06-23 to 2026-08-21, are one summer.
 
+## Daily update
+
+One command forecasts the next delivery day of all seven zones from live data. It needs the token and the network, and it loads the Chronos-2 weights that the backtest of `chronos2_84` loads (see "Zero-shot foundation models"):
+
+```
+.venv\Scripts\python -m epf.live.update
+```
+
+- The delivery day D is tomorrow by the clock of the market time zone, Europe/Berlin.
+- The model is `chronos2_fcst_84`, the frozen Chronos-2 setting with covariates. The config names it under `live.model`. It gives quantile forecasts at the levels 0.05, 0.25, 0.50, 0.75 and 0.95 (`backtest.quantile_levels`), on the hourly table and on the 15-minute table. Nothing is fitted.
+- For every zone the command downloads a window of 84 days before D from ENTSO-E. That is the context of the model. It asks for the day-ahead prices before D, and for the load forecast and the wind and solar forecast through the end of D. Each run downloads the whole window again. No actual load and no weather is downloaded.
+- It writes under `data/live/` only, which git ignores. `raw/` holds the downloads of the run, one Parquet file per dataset and zone. `forecasts/chronos2_fcst_84/{H|Q}/{D}/` holds the sorted quantile forecasts, one Parquet file per zone, and `status.csv` with one row per zone.
+- A second run for the same D replaces the downloads, `status.csv` and every forecast file that it makes. The command deletes no file. So the forecast file of an earlier run stays when its zone gets no forecast now, and the status row of the zone says that no forecast was made.
+- It writes no folder of the frozen data and adds no row to `reports/results/`. The live forecast is not scored, and it is no result of the comparison.
+
+The leakage rule is that of the backtest (see "Backtest"). Every model input comes from the same cut, `day_inputs` in `src/epf/evaluation/cutoff.py`, which keeps the prices before 00:00 market time on D. For the prices `entsoe-py` asks ENTSO-E for one day more on each side, so an answer can hold prices of D. They are cut off: no price of D is saved or handed to the model. The origin of the forecast is D-1 before the gate closure at 12:00 market time. The command reads the clock once, when it starts. A run that starts at 12:00 market time or later prints that it is after the gate closure, and the column `after_gate_closure` of `status.csv` marks it.
+
+What the command does when data is missing:
+
+- An empty price before D is filled, in memory, with the price of the same wall-clock time in market time 7 days before. This is the rule of the seasonal naive forecast. A value is never filled from a filled value, no price of D is filled, and the downloads on disk keep the gap.
+- The fill is an assumption. The model reads a filled value as if it were a price. No forecast of the backtest was made with a filled price, and the frozen tables keep every gap. `status.csv` counts the filled market time units that the model read, in `filled_units`, and names their days, in `filled_days`. The printed line of the zone names them too.
+- A price cannot be filled when the price 7 days before is empty too or lies before the window. Such a price moves the start of the context to the day after it. The context is then shorter than 84 days, and `status.csv` holds its start and its length. A zone with fewer than 14 whole days of context (`live.min_context_days`) gets no forecast.
+- Only the price is filled. A load, wind or solar forecast value of D that ENTSO-E has not published yet goes to the model empty, and the zone is still forecast. For each of the three inputs `status.csv` counts the market time units of D without a value. A zone that has no column of an input in the whole window has the text `no data in the window` there. That is so for the solar forecast of the four Swedish zones, which the data does not have (see "Zones").
+- A zone whose downloads cannot be cleaned gets no forecast. Its status row holds the reason, and the other zones are still forecast.
+- A request error stops the whole command with one line, before any forecast. The line holds no token and no request URL. The downloads of the zones that came before the error are already replaced by then, and no `status.csv` is written. A `status.csv` and the forecast files of an earlier run stay as they were.
+
+The exit code is 0 when every zone has a forecast on both tables, 14 forecasts in all. Else it is 1, and the last line counts the forecasts that were not made.
+
+The command ran three times on 21 Dec 2026, on the laptop named under "Environment", each time for delivery day 2026-12-22:
+
+- Run 1 started at 09:07:49 market time, at commit `0173913`, before the fill existed. It took 1781 seconds, about 30 minutes, from start to end. Inside that time `entsoe-py` waited 60 seconds seven times, each time after an HTTP 599 answer. The run made 12 of the 14 forecasts and ended with exit code 1. DE_LU got none: ENTSO-E had no DE_LU price for 2026-12-19. By the rule of that commit the context started after the newest empty price, and only 2 whole days stood after it, where 14 are needed.
+- Run 2 started at 10:26:32 market time, at commit `ccb7060`, with the fill. After 1321 seconds one request failed with HTTP status 599. So the whole command stopped, as the rule above says, and the run made no forecast.
+- Run 3 started at 14:33:58 market time, at commit `2a189e4`, with the update code of run 2. It took 1568 seconds, about 26 minutes, with three waits of 60 seconds after an HTTP 599 answer. It made all 14 forecasts, each with a context of 84 days, and ended with exit code 0.
+- Run 3 is the first run in which the fill worked on real data. For DE_LU it filled 48 hourly prices and 192 quarter-hour prices, on 2026-11-20 and 2026-12-19. For FR it filled 24 hourly prices and 96 quarter-hour prices, on 2026-11-20. The other five zones had no empty price. The downloads on disk kept the gaps.
+- Run 3 started after the gate closure of 12:00 market time, because the run before noon had failed. The command printed that it was after the gate closure, and `after_gate_closure` is True in every row of its two `status.csv` files. So this forecast does not keep the origin of the forecast protocol. No price of D was saved or handed to the model.
+- pytest runs overlapped run 2 and run 3, so 1321 and 1568 seconds are no clean timing.
+
+One limit showed in these runs. At the time of run 1, about 09:08 market time, and of run 3, about 14:34, ENTSO-E had no wind forecast of D for any of the seven zones, and no solar forecast of D for DE_LU, FR and ES. So both live forecasts were made without a wind or solar value of D, while the backtest hands the model the wind and solar forecast of D from the frozen data, on the assumption that they are known before the origin. These are two observations on one day and not a rule.
+
+The command is started by hand. No service and no scheduled task runs it. The line below would create a Windows task that starts it each day. It is NOT set up and NOT tested: no task was created, and the line was never run.
+
+```
+schtasks /Create /SC DAILY /ST <HH:MM> /TN "epf-daily-update" /TR "<REPO_FOLDER>\.venv\Scripts\python.exe -m epf.live.update"
+```
+
+- `<REPO_FOLDER>` stands for the full path of the repo folder. A path with a space needs more quotes than this line has. The code finds the config, `.env` and `data/live/` from the place of its own files (`REPO_ROOT` in `src/epf/config.py`), so the line sets no working folder. Whether that is enough under the task scheduler was not tested.
+- `<HH:MM>` stands for the start time in 24-hour form. It is in the clock of the computer, not in market time. It must lie before 12:00 in market time (Europe/Berlin), the gate closure of the day before delivery. A run that starts later is marked as after the gate closure.
+- The line keeps no printed output. The record of a run is `status.csv`, and a run that stops on a request error writes none.
+- The three runs of 21 Dec 2026 were started in Git Bash with `HF_HUB_OFFLINE=1` and `PYTHONUNBUFFERED=1`. The line sets neither.
+
+## Dashboard
+
+A Streamlit page shows the forecasts on screen:
+
+```
+.venv\Scripts\python -m streamlit run src/epf/dashboard/app.py
+```
+
+- The command starts a web server and serves the page until it is stopped. With the default port of Streamlit the page is at `http://localhost:8501`. `.streamlit/config.toml` sets `address = "localhost"`, so the server listens on this computer only and not on the network. The same file switches off the email prompt of the first start and the usage statistics of Streamlit.
+- The page only reads files: the live files under `data/live/`, the saved forecasts under `data/forecasts/` and `reports/results/quantile_core.csv`. It writes no file, starts no download, runs no model and scores nothing. It keeps nothing between two clicks, so a new forecast of the daily update is on screen after the next click.
+- The sidebar has three pickers: the zone, the table (H, hourly, or Q, 15-minute) and the number of cheapest hours, from 1 to 12, with 4 at the start (`dashboard` in the config). All seven zones are shown alike, in the order of the config.
+- Every time on screen is market time, Europe/Berlin.
+
+The page has two tabs:
+
+- "Next day" shows the newest forecast of the daily update for the picked zone and table. Above the chart stand the delivery day, the model, the time of the run, the length and the start of the price context, and for each input the number of market time units of the delivery day without a value. A run after the gate closure gets a warning.
+- When the model read filled prices, "Next day" shows an info text. It gives the count of these prices and their days, and it says that a filled price is an empty price replaced by the price 7 days before it, that this is an assumption, and that no forecast of the backtest was made this way. A `status.csv` without the two fill columns, as a run before the fill wrote it, gets no info text.
+- A zone without a forecast gets one line with the reason of its status row, in place of the chart. Before the first run of the daily update the tab shows one line that no live forecast exists yet.
+- "Saved days" shows a saved forecast of the backtest beside the actual price. Three pickers choose the split, validation or test, the delivery day and one of the eight models under `backtest.test_models`. The forecast files lie under `data/forecasts/`, which git ignores, so a clone has them only after the backtest runs. Without the file the tab shows one line that no saved forecast exists.
+
+Both tabs show the same three things for every zone:
+
+- The chart has the forecast as a line and two shaded bands around it, the 50% and the 90% interval. They come from the quantile levels 0.25 and 0.75, and 0.05 and 0.95. On "Next day" the line is the median of the live forecast. On "Saved days" the bands exist for three models, those with saved quantile forecasts: `chronos2_84`, `chronos2_fcst_84` and `lgbm_load_826_slow`, the last with its widened intervals (`dashboard.intervals` in the config). The other five models are drawn without bands, and the tab says so.
+- The cheapest hours are the market time units with the lowest forecast: N hours on the hourly table and 4 times N quarter-hours on the 15-minute table, with N from the sidebar. They need not stand in a row. Of two units with the same forecast the earlier one is picked, and an empty value is never picked. The chart marks them, and a table lists them with their time and their forecast. On "Saved days" the table also has the actual price.
+- The measured coverage is one line under the chart, for the live forecast and for the three models with bands. It gives the share of the actual prices that fell inside each band, for the picked zone and table. It is read from the saved rows of `reports/results/quantile_core.csv`, and the page scores nothing. The line is always that of the 90 test days, also under a validation day and under the live forecast.
+
+`tests/test_dashboard_app.py` runs the page with Streamlit's `AppTest`, without a server and without a browser. The layout of the page has no test. On 21 Dec 2026 the page was started twice on the laptop without a browser, and both times it returned HTTP 200:
+
+- At commit `f6ce6a3` the server answered after 1.8 seconds. That start was made before `address = "localhost"` was set.
+- At commit `03b2af2` the page was started on a test port, while run 3 of the daily update was running. The server answered after 3.8 seconds, counted from the start of the command. Its log held one address line, with `localhost`, and no network address, and `netstat` showed the listener on 127.0.0.1 only.
+- No browser opened the page in these two starts, so they loaded the shell of the page only. The tabs are run by the page tests.
+
 ## Architecture
 
-![Architecture: the four steps of the pipeline and the files between them](docs/architecture.png)
+![Architecture: from the downloads to the dashboard, in six steps](docs/architecture.png)
 
-The diagram shows the pipeline from end to end in four steps: download, build, backtest and compare. Follow the numbers 1 to 4. The files that a step writes stand under it, and the next step reads them. The EDA is a side branch that reads the modelling tables. [docs/architecture.md](docs/architecture.md) lists the files of every box, holds the same diagram as Mermaid text and says what the picture leaves out.
+The diagram shows the project from end to end in six steps: download, build, backtest, compare, daily update and dashboard. Follow the numbers 1 to 6. Steps 1 to 4 are the pipeline of the experiments. The files that one of them writes stand under it, and the next step reads them. Step 5, the daily update, forecasts the next day from live data and writes the live files. Step 6, the dashboard, reads the live files and the saved forecasts and results. The EDA is a side branch that reads the modelling tables. [docs/architecture.md](docs/architecture.md) lists the files of every box, holds the same diagram as Mermaid text and says what the picture leaves out.
 
 ```
 .venv\Scripts\python -m epf.architecture
 ```
 
-- Both pictures come from the lists `NODES` and `EDGES` in `src/epf/architecture.py`, with 12 boxes and 11 arrows. The command writes the Mermaid block of `docs/architecture.md` and `docs/architecture.png`. It takes about 2 seconds, runs no model and opens no data file.
+- Both pictures come from the lists `NODES` and `EDGES` in `src/epf/architecture.py`, with 15 boxes and 15 arrows. The command writes the Mermaid block of `docs/architecture.md` and `docs/architecture.png`. It takes about 2 seconds, runs no model and opens no data file.
 - One box stands for all the modules of its step, and its label names no module. The page lists the files of every box.
 - `tests/test_architecture.py` checks the files of `NODES` against the files of the repo and the arrows of `EDGES` against the boxes. It fails when a module with a `__main__` guard stands in no step box, or when the page does not name a file of a box. `src/epf/architecture.py` itself is the one command that is not a box (DECISIONS entries 106 and 111).
+- `POSITIONS` in the same file places the boxes of the PNG on a grid. Two more tests fail when an arrow of the PNG runs through a box that it does not start or end at, or when the label of an arrow lies over a box (DECISIONS entry 162).
 
 ## Environment
 
 - Python 3.12.10, venv + pip, pinned `requirements.txt`.
 - Hardware: laptop, Lenovo 21RVCTO1WW, AMD Ryzen AI 9 HX PRO 370 with 12 cores and 24 threads, 59.6 GB RAM, AMD Radeon 890M integrated graphics, Windows 11 (10.0.26200). The backtest runs on the CPU. No GPU run has been made yet.
 - Chronos-2 and TimesFM 2.5 run on `torch` 2.15.0+cpu with 12 threads, through `chronos-forecasting` 2.3.2 and `timesfm` 3.0.2. `torch.compile` is off for TimesFM, because torch finds no C++ compiler on this laptop. The peak memory of a run was about 1 GB for Chronos-2 and about 2.2 GB for TimesFM.
+- The dashboard runs on `streamlit` 1.68.0. Its install brought nine more packages: altair 6.4.0, itsdangerous 2.2.0, protobuf 7.37.1, pydeck 0.9.4, python-multipart 0.0.37, starlette 1.11.2, uvicorn 0.58.0, watchdog 7.1.1 and websockets 17.4. None of the nine is pinned, because `requirements.txt` pins direct packages only, and the install changed no pinned package (DECISIONS entries 149 and 151).
+- A fresh install can get newer versions of the packages that are not pinned. On 21 Dec 2026 a scratch venv built from `requirements.txt` and the `.venv` of the laptop differed in the version of 22 unpinned packages.
 - Every backtest command imports `lightgbm` 4.7.0, also a run of the naive forecast. On 26 Nov 2026 `import lightgbm` failed on this machine while an installer was replacing the Microsoft Visual C++ runtime, and worked again when the installer had finished.
 - The backtest reads its peak memory on Windows only. On Linux or macOS the `peak_memory_mb` column stays empty (DECISIONS entry 55). The backtest has not been run on such a machine yet.
 

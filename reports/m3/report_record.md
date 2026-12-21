@@ -1417,7 +1417,342 @@ The owner's rule for the test-day run: "If its mean relative MAE on the test day
 
 ## 10. System
 
-Planned for Sun 20 and Mon 21 Dec.
+Sources of this part: the code at commit `03b2af2`, the last code commit of 2026-12-21 before the documents of the day: `src/epf/live/update.py`, `window.py`, `tables.py` and `fill.py`, `src/epf/dashboard/app.py`, `loaders.py`, `charts.py` and `cheapest.py`, `config/config.yaml` (`paths.live`, `live` and `dashboard`), `.streamlit/config.toml`, `src/epf/architecture.py` and `docs/architecture.md`. `docs/DECISIONS.md` entries 149 to 162. `reports/results/comparison_core.md` and part 8.4 of this file, for the numbers of the model. The numbers of the three live runs come from the printed log of each run and from the `status.csv` files under `data/live/forecasts/`. The logs and these files are not in git. `docs/DECISIONS.md` entry 158 is their record in the repo.
+
+The system of the locked scope is a forecasting pipeline with a dashboard (`docs/PROJECT_CONTEXT.md` §1). Two pieces of it were built on 2026-12-21. The daily update job forecasts the next delivery day from live data. The dashboard shows forecasts on a page. Both take the zones from the config and treat all seven alike.
+
+Neither piece is part of the comparison of parts 6 to 9. A live forecast is not scored, and it adds no results row. The owner froze the numbers on 2026-12-21: no backtest, fit or scoring command runs again from that day (`docs/DECISIONS.md` entry 149, answer 16, D21).
+
+Many details of this part are the builder's calls. They stand in `docs/DECISIONS.md` entries 151 to 162 as proposed and wait for the owner's decision. Where a rule below is the owner's pick, the sentence names the answer.
+
+### 10.1 What the system does
+
+The update job is one command, `python -m epf.live.update`, and it takes no argument. It works in these steps.
+
+- It takes delivery day D as tomorrow by the clock of the market time zone, Europe/Berlin (owner, `docs/DECISIONS.md` entry 149, answer 4).
+- For every zone of the config it asks ENTSO-E for a window of days before D: the prices before D, and the load forecast and the wind and solar forecast through the end of D. The window is as long as the context of the model, 84 days (`config/config.yaml`, `context_days` of the entry `chronos2_fcst_84`).
+- Each run downloads the whole window again (owner, entry 149, answer 7). Every zone is downloaded before the first forecast is made.
+- From the downloads it builds the hourly table and the 15-minute table of each zone in memory. It uses the cleaning and the resolution functions of the snapshot build, so a live table has the column names of a processed table (`docs/DECISIONS.md` entry 154).
+- The model gives its quantile forecasts of D on both tables (owner, entry 149, answer 8), at the five levels 0.05, 0.25, 0.5, 0.75 and 0.95 (`config/config.yaml`, `backtest.quantile_levels`). So a full run makes 14 forecasts, 7 zones times 2 tables.
+
+What the job writes, all under `data/live/` (`docs/DECISIONS.md` entry 157):
+
+- `raw/{dataset}/{zone}.parquet`: the downloads of the run, for the prices, the load forecast and the wind and solar forecast.
+- `forecasts/{model}/{H|Q}/{D}/{zone}.parquet`: the quantile forecast of one zone on one table, sorted in every row, in EUR/MWh on a UTC index.
+- `forecasts/{model}/{H|Q}/{D}/status.csv`: one file per table with one row per zone. A row says whether the forecast was made and, if not, why. It holds the start and the length of the price context, the number of filled prices that the model read and their days (10.4), the count of the market time units of D without a value per forecast input (10.5), the time of the run in UTC, and whether the run started at or after the gate closure hour.
+
+How a run ends:
+
+- The exit code is 0 when every zone has a forecast on both tables. Else it is 1, and the last line counts the forecasts that were not made (owner, `docs/DECISIONS.md` entry 150, answer 26).
+- A zone whose downloads cannot be cleaned gets no forecast. Its status row gives the reason, and the other zones are still forecast (owner, entry 150, answer 23).
+- A failed request to ENTSO-E stops the whole job with one line, before any forecast. The line holds the class name of the error and the HTTP status, and no token and no request URL (`docs/DECISIONS.md` entry 157).
+- A second run for the same D replaces the downloads, `status.csv` and every forecast file that it makes. The job deletes no file: a forecast file of a zone that gets no forecast in the second run is kept, and its status row says not made (owner, entry 150, answer 25).
+
+The job is started by hand (owner, entry 149, answer 14). No scheduler task exists for it.
+
+The dashboard is a Streamlit page, started by hand with `python -m streamlit run src/epf/dashboard/app.py`. It shows the price forecast of one zone for one delivery day, with its bands and its cheapest hours. It only reads saved files. It downloads nothing, runs no model, scores nothing and writes no file. It never starts the update job. 10.7 describes it.
+
+#### The model of the live forecast
+
+The live forecast is made by `chronos2_fcst_84` (`config/config.yaml`, `live.model`). This is the frozen Chronos-2 setting with covariates of part 7: a context of 84 days, with the calendar and the load, wind and solar forecast beside the prices. A test pins `live.model` to `backtest.chronos2_cov_model`, so the job cannot run a model that was not scored (`tests/test_config.py`, `test_project_config_gives_the_live_job_the_frozen_chronos2_setting_with_covariates`). Nothing is estimated for it: the model loads its pretrained weights, on the live path as in the backtest.
+
+The owner picked this model (`docs/DECISIONS.md` entry 149, answer 5). The builder had recommended `chronos2_84`, which reads the prices only and so needs one download per zone. Before the pick the owner asked whether `chronos2_fcst_84` would be slow to build, and whether its results suffer because Sweden has no solar forecast (entry 149, answer 2). The builder answered with the test-day rows of experiment H:
+
+| Model | DE_LU | FR | ES | SE_1 | SE_2 | SE_3 | SE_4 | Mean |
+|---|---|---|---|---|---|---|---|---|
+| chronos2_fcst_84 | 0.2853 | 0.3787 | 0.4078 | 0.4367 | 0.4094 | 0.4292 | 0.3800 | 0.3896 |
+| chronos2_84 | 0.4568 | 0.4773 | 0.5446 | 0.5426 | 0.5496 | 0.5242 | 0.4608 | 0.5080 |
+
+Source: `reports/results/comparison_core.md`, "Relative MAE, experiment H, test days, core zones". The builder's answer named the values of SE_1 to SE_4 of both rows (`docs/DECISIONS.md` entry 149).
+
+- In the backtest the model already ran with an empty solar forecast in SE_1 to SE_4, because these zones have no solar forecast column (part 2, "The Swedish solar forecast is dropped"). Its relative MAE is lower than that of `chronos2_84` in each of the seven zones of the table.
+- It is not slow to run. Its day loops of the 90 test days of experiment H took 318.3 seconds for the seven zones together, against 82.4 seconds for `chronos2_84` (`reports/results/comparison_core.md`, "## Cost"). The live job forecasts one day.
+- It is more to build: two more downloads per zone, and a rule for an input of D that ENTSO-E has not published yet (10.5).
+- This pick chose one frozen setting for the live path, after its test-day numbers were known. It changed no setting, and the live path gives no result of the comparison.
+
+### 10.2 Live data is kept apart from the frozen snapshot
+
+The experiments of parts 6 to 9 run on a frozen snapshot that ends on 2026-11-19 (part 2). The update job must never change it. These points keep the two apart.
+
+- One folder. The config has one key for the live files, `paths.live: data/live`. The folder lies under `data/`, which git ignores. Its two subfolders, `raw` and `forecasts`, and the name `status.csv` are constants of `src/epf/live/tables.py`. The owner picked `data/live/` (`docs/DECISIONS.md` entry 149, answer 7).
+- Two config sections. `live` holds the model, `min_context_days: 14` and `gate_closure_hour: 12`. `dashboard` holds `default_hours: 4`, `max_hours: 12`, the splits of the saved days and the models with bands (`config/config.yaml`). `live` holds no context length and no lag of its own: the job reads the 84 days from the model entry and the 7 days of the fill from `models.naive.lag_days`. So each number stands in the config once (`docs/DECISIONS.md` entry 152).
+- A test on the config. `paths.live` is none of the folders `raw`, `processed`, `forecasts`, `features`, `finetune_trial` and `finetuned`, it lies inside none of them, and none of them lies inside it (`tests/test_config.py`, `test_project_config_keeps_the_live_files_outside_every_frozen_folder`).
+- No cache of the snapshot. The job calls the fetch functions of the snapshot downloads directly, and not through their cache. So it reads and writes no cache manifest and does not touch `data/raw/` (`docs/DECISIONS.md` entry 153).
+- No command of the live path writes a frozen folder. The job writes under `paths.live` only and adds no results row (`tests/test_live_update.py`, `test_run_appends_no_results_row_and_writes_no_frozen_folder`). The page and its loaders write no file (`tests/test_dashboard_app.py`, `test_the_page_writes_no_file`, and `tests/test_dashboard_loaders.py`, `test_no_loader_writes_a_file`).
+- A hash check around each real run. The sha256 of every file under `data/raw`, `data/processed`, `data/forecasts`, `data/finetuned` and `reports/results` was listed before and after each of the three live runs of 2026-12-21, 906 files each time. The lists are equal: the list after run 3 equals the list after run 2 and the list before run 1. No frozen file changed. After run 1 and after run 3 `git status` showed no tracked file changed by the run. The lists are not in git (`docs/DECISIONS.md` entry 158).
+
+The window of a live run is a new download of its own. The window of the runs of 2026-12-21 starts on 2026-09-29 (10.8), so it holds days of the test period, 2026-08-22 to 2026-11-19, once more. Nothing is fitted or tuned on the live path.
+
+### 10.3 The leakage rule on the live path
+
+The rule is that of part 3, and the same function applies it. Every model input comes from `day_inputs` of `src/epf/evaluation/cutoff.py`, as in the backtest (`docs/DECISIONS.md` entry 153).
+
+What the model reads for delivery day D:
+
+- The prices before 00:00 market time on D. Of these it reads the newest 84 days at most, counted as 84 times 24 hours or 84 times 96 quarter-hours.
+- The load forecast and the wind and solar forecast before 00:00 on D+1, as ENTSO-E holds them when the job runs.
+- The calendar of D and the holiday dates of the country of the zone.
+
+What it does not read:
+
+- No actual load. The job asks ENTSO-E for none, and a live table has no such column (`tests/test_live_tables.py`, `test_download_zone_asks_prices_up_to_d_and_forecasts_through_d_and_no_actual_load`, and `tests/test_live_update.py`, `test_the_inputs_have_no_delayed_column_and_no_weather`).
+- No weather. `chronos2_fcst_84` has no weather group, and the job hands over no weather table.
+- No price of D. The price of D is what the job forecasts.
+
+The price of D needs care, because the download can return it. `entsoe-py` 1.0.0 asks ENTSO-E for one day more on each side of a price request. So an answer of ENTSO-E can hold prices of D. They are cut in four places:
+
+- `entsoe-py` cuts the answer to the asked period, the end included.
+- `fetch_prices` drops the end itself. So no price at or after 00:00 on D is returned or saved in a raw file.
+- `live_table` cleans the prices for the window up to 00:00 on D again. The rows of D in a table have an empty price.
+- `day_inputs` keeps the prices before 00:00 on D.
+
+The fill of 10.4 changes no price at or after 00:00 on D.
+
+One real run was made after the gate closure hour, at a time of day when the day-ahead prices of D are normally published already. Run 3 of 2026-12-21 started at 14:33:58 in market time (10.8). In every raw price file of that run the last price stands at 23:45 market time on 2026-12-21, the last quarter-hour of D-1. So no price of D was saved. Whether ENTSO-E held prices of D at that time was not checked by a request, so this run alone does not show the cut at work. The tests below do, with a fake answer that holds prices of D.
+
+The origin of part 3 is D-1 before the gate closure at 12:00. A run in the morning stands at that origin. A run that starts at or after 12:00 market time prints one line that says so, its status rows hold `after_gate_closure` as True, and the dashboard shows a warning. The job refuses no run because of its hour: the cuts above hold at every hour.
+
+The tests that pin the rule use a fake client and a stub in place of the model, with no network and no file under `data/`:
+
+- `tests/test_live_tables.py`: `test_entsoe_py_asks_for_one_day_more_on_each_side_and_the_module_text_says_so` reads the installed source of `entsoe-py`. `test_a_price_of_d_in_the_answer_is_not_saved_and_not_returned` and `test_a_price_of_d_in_the_raw_frame_does_not_reach_the_table` pin the cuts of the download and of the table.
+- `tests/test_live_update.py`: `test_a_price_of_d_in_the_table_does_not_reach_the_target`, `test_no_covariate_value_at_or_after_the_end_of_d_reaches_the_pipeline` and `test_no_price_of_d_and_no_later_forecast_reaches_the_pipeline_from_the_download` pin what reaches the model. `test_the_fill_reads_no_price_of_d_and_does_not_change_what_day_inputs_cuts` pins the fill against the cut.
+- `tests/test_live_fill.py`: `test_an_empty_price_of_d_is_never_filled_also_when_the_unit_7_days_before_has_a_price` and `test_no_filled_value_comes_from_a_time_at_or_after_d_and_a_price_of_d_is_not_changed`.
+- `tests/test_live_window.py` pins the delivery day, the day bounds on days of 23, 24 and 25 hours, and the start of the window.
+
+### 10.4 An empty price in the window
+
+ENTSO-E can lack the price of a day inside the window (part 2, "The frozen end of the data"). The model code refuses a context with an empty price. On the live path such a price is filled. This is an assumption, and the owner asked for it (`docs/DECISIONS.md` entry 150, answer 29).
+
+- The rule. An empty price before D is replaced by the price of the same wall-clock time in market time 7 days before. This is the rule of the seasonal naive forecast, and the fill calls its function `source_times`. The 7 days are `models.naive.lag_days` of the config, so the fill has no setting of its own.
+- Never from a filled value. The source price is read from the prices as they were downloaded. An empty price whose price 7 days before is empty too stays empty.
+- Never at or after D. No price at or after 00:00 market time on D is filled or changed.
+- In memory. The job fills a copy of the table. The raw files of the run keep the gap.
+- Only the price. A load, wind or solar forecast value that is empty goes to the model empty (10.5).
+- What the status file counts. `filled_units` counts the filled prices that the model read for a forecast that was made, and `filled_days` names their days. A filled price that the model does not read is not counted (owner, entry 150, answer 30). The printed line of the zone and the dashboard name the count and the days.
+- The fallback. A price that cannot be filled moves the start of the context to the day after it. A zone with fewer than 14 whole days of prices left gets no forecast (`config/config.yaml`, `live.min_context_days`), and its status row gives the reason. The shorter context was the owner's first pick for an empty price (entry 149, answer 6). Since answer 29 the fill comes first, and the shorter context is what is left for a price that cannot be filled.
+- Which price cannot be filled: one whose price 7 days before is empty too, and one in the first 7 days of the window, whose source lies before the window.
+
+No forecast of the backtest was made with a filled price. The frozen tables keep every gap empty (part 2, "No gap is filled"), and every result of parts 6 to 9 comes from them. The fill lives in `src/epf/live/fill.py`, and only the update job calls it.
+
+The tests are in `tests/test_live_fill.py`, `tests/test_live_tables.py` and `tests/test_live_update.py` (`docs/DECISIONS.md` entry 155). They cover an empty day on both tables, a source that is empty too, the last unit before D and the first unit of D, the clock-change days, and the count of the status file.
+
+The fill ran on real ENTSO-E data once, in run 3 of 2026-12-21. It filled two days of DE_LU and one day of FR, and the raw files of the run kept the gaps. 10.8 gives the counts.
+
+### 10.5 An input of D that is not published yet
+
+`chronos2_fcst_84` reads the load forecast and the wind and solar forecast of D. ENTSO-E takes the day-ahead wind and solar forecast until 18:00 on D-1 (part 3, "The caveat of the wind and solar forecast"). So a run before the gate closure can find them empty. On 2026-12-21 a run after it found them empty too (10.8).
+
+The owner picked "Forecast anyway and mark it" (`docs/DECISIONS.md` entry 149, answer 9):
+
+- An empty value goes to the model as empty, as on the 7 ES test days without a wind and a solar forecast (part 2, "The ES gap of 6 to 12 Nov 2026"). Nothing of these inputs is filled.
+- The zone still gets a forecast.
+- The job counts, per zone and per input, the market time units of D without a value. The three counts, for the load forecast, the wind forecast and the solar forecast, are columns of `status.csv`. The job prints them, and the dashboard writes one line per input.
+- A zone whose table has no column of an input in the whole window gets the text "no data in the window" in place of a count. This holds for the solar forecast of SE_1 to SE_4, which the config leaves out (`config/config.yaml`, `coverage_gate.drop_columns`).
+
+The count covers D only. An empty forecast value before D also goes to the model empty and is not counted (`docs/DECISIONS.md` entry 156, Limits).
+
+On 2026-12-21 this rule was needed in every zone. Both runs that made forecasts found the wind forecast of D empty in all seven zones (10.8). 10.10 says what that means for the results of the backtest.
+
+### 10.6 The cheapest hours
+
+The rule is the owner's pick (`docs/DECISIONS.md` entry 149, answer 11), and `src/epf/dashboard/cheapest.py` holds it.
+
+- The page picks the N hours of the day with the lowest forecast price. They need not stand in a row.
+- N comes from a slider. It runs from 1 to 12 and opens at 4 (`config/config.yaml`, `dashboard.max_hours` and `dashboard.default_hours`).
+- A tie goes to the earlier time. An empty value is never picked.
+- On the 15-minute table the page picks 4 times N quarter-hours. They are single quarter-hours and need not make N whole hours.
+- The forecast is the line of the chart: the saved point forecast on a saved day, and the 0.5 level of the live forecast for the next day.
+- The picked units are marked on the chart and listed in a table, with their time in market time. On the clock-change day of 25 hours the two hours at 02:00 stay apart, as CEST and CET.
+
+The pick is made on a forecast. The page scores nothing, so no number says how often the picked hours were the cheapest of the day. The tests with hand values are in `tests/test_dashboard_cheapest.py` (`docs/DECISIONS.md` entry 159).
+
+### 10.7 The dashboard
+
+The page has a sidebar with three pickers: the zone, the table, H or Q, and the slider of the cheapest hours. It has two tabs (`docs/DECISIONS.md` entry 160).
+
+- The tab "Next day" shows the newest forecast of the update job for the picked zone and table. It names the delivery day, the model and the time of the run in market time. Then it writes the status of the run: the days of the price context, one line per forecast input with the units of D without a value, and a warning when the run was made after the gate closure hour. Then come the chart, the cheapest hours and the coverage line. A zone without a forecast gets one line with the reason of its status row, and no chart.
+- The tab "Saved days" shows a saved forecast of the backtest beside the actual price. It has three pickers: the split, validation or test, the delivery day and the model, one of the eight models of `backtest.test_models`. The owner picked this view with a model picker (entry 149, answer 10). So test-day forecasts and actual prices stand on screen, and the page scores nothing.
+
+The bands. The owner picked two shaded bands, 50% and 90%, around the line (entry 149, answer 12). The 50% band runs from the 0.25 to the 0.75 level and the 90% band from 0.05 to 0.95. A live forecast always has both. A saved day has them for the three models with saved quantile forecasts: `chronos2_84`, `chronos2_fcst_84` and `lgbm_load_826_slow`, the last with its widened intervals of part 8.2 (`config/config.yaml`, `dashboard.intervals`). The other five models are drawn without bands, and the page says so.
+
+The measured coverage. Under the chart one line gives the share of the test-day prices of the picked zone that fell inside each band. The page reads the two shares from the newest saved row of `reports/results/quantile_core.csv`, and computes nothing. For `chronos2_fcst_84` these are the values of the rows `chronos2_fcst_84_quantiles` in part 8.4. Their mean over the seven zones is 0.4585 for the 50% band and 0.8714 for the 90% band on experiment H, and 0.5068 and 0.8965 on experiment Q (part 8.4). So a band need not hold the share of its name, and the line tells the reader what it held on the test days.
+
+The info text. When the model read filled prices for a live forecast, the tab "Next day" shows one note. It names the number of filled prices and their days, says that a filled price is an empty price replaced by the price 7 days before it, and says that this is an assumption and that no forecast of the backtest was made this way. The owner asked for this text on the page (entry 150, answer 29). A status file without the two fill columns shows no note. Such a file comes from a job that filled nothing, as the files of run 1 did (10.8). Before this guard the tab stopped with `KeyError: 'filled_units'` on such a file. The owner picked the guard (entry 150, answer 34), and it was committed in `03b2af2` with two tests.
+
+Every time on screen is market time, for display only. Every frame has a UTC index. The chart is drawn with matplotlib, and a model has the colour that it has in the figures of the report.
+
+The page is served to the laptop only: `.streamlit/config.toml` sets `address = "localhost"`, as the owner picked (entry 150, answer 28). The same file switches off the email prompt of the first start and the usage statistics.
+
+The page was started twice by the builder, each time headless, so no browser opened it (`docs/DECISIONS.md` entries 160 and 161).
+
+| | Start 1 | Start 2 |
+|---|---|---|
+| Commit | `f6ce6a3` | `03b2af2` |
+| The server answered after | 1.8 seconds | 3.8 seconds, counted from the start of the command, while live run 3 was running |
+| The page returned | HTTP 200 | HTTP 200 |
+| Where Streamlit listened | on every network interface, and it printed network addresses | on localhost only |
+
+- Start 1 was made before `address = "localhost"` stood in the config file. After it the owner picked localhost.
+- Start 2 is the check of that pick. It ran on a test port (`--server.headless true --server.port 8765`). The log of the server holds one address line, a localhost URL, and no "Network URL" and no "External URL" line. `netstat` showed the listener on 127.0.0.1 only. Then the server was stopped.
+- Start 2 loaded the shell of the page only. No browser opened the page, so the builder did not see the tabs drawn in a browser. HTTP 200 shows that the server answers, and not what the page shows. The page tests run every tab with `AppTest`.
+- The owner has not opened the page yet.
+
+The tests are in `tests/test_dashboard_app.py`, `tests/test_dashboard_loaders.py` and `tests/test_dashboard_charts.py`. They run the page through Streamlit's `AppTest`, without a server and without a browser, on small files built in a temporary folder. The layout of the page has no test.
+
+### 10.8 The live runs of 21 Dec 2026
+
+Source of this section: the printed log of each run, the `status.csv` files of the runs under `data/live/forecasts/` and the raw files under `data/live/raw/`, all not in git, and `docs/DECISIONS.md` entry 158. Each request and each run was made after the owner's yes (`docs/DECISIONS.md` entry 150, answers 21, 27, 28, 32 and 33).
+
+The token. On 2026-12-21 one request through `fetch_prices` asked for the DE_LU prices of 2026-11-20 to 2026-11-22. It printed OK, with 0 prices for 2026-11-20, 96 for 2026-11-21 and 96 for 2026-11-22. So the token is valid, and the DE_LU price of 2026-11-20 was still missing at ENTSO-E on 2026-12-21.
+
+Three runs of the update job were made on 2026-12-21. Each was started with `.venv\Scripts\python -m epf.live.update`, in Git Bash with `HF_HUB_OFFLINE=1` and `PYTHONUNBUFFERED=1`. Run 1 made 12 of 14 forecasts, before the fill existed. Run 2 failed on a request error. Run 3 made all 14 forecasts, after the gate closure hour.
+
+The requests. One run sends at least 56 requests to ENTSO-E: for each of the 7 zones at least 2 for the prices and 3 for each of the two forecast queries. `entsoe-py` cuts a forecast query into blocks of one month from the start of the window. Every retry adds one request. The count comes from a check of the installed `entsoe-py` 1.0.0 with the network call replaced, so that no request was sent (`docs/DECISIONS.md` entry 158).
+
+#### The three runs side by side
+
+| | Run 1 | Run 2 | Run 3 |
+|---|---|---|---|
+| Commit | `0173913`, before the fill existed | `ccb7060`, with the fill | `2a189e4`, with the fill. Its update job is the code of `ccb7060` |
+| Start (UTC) | 2026-12-21T08:07:49Z | 2026-12-21T09:26:32Z | 2026-12-21T13:33:58Z |
+| Start in market time | 09:07:49 | 10:26:32 | 14:33:58 |
+| Against the gate closure hour, 12:00 | before | before | after |
+| End (UTC) | 08:37:30Z | 09:48:33Z | 14:00:06Z |
+| Start to end (s) | 1781 | 1321 | 1568 |
+| Exit code | 1 | 1 | 0 |
+| Lines "HTTP 599, retrying in 60 seconds" | 7 | 5 | 3 |
+| Lines "HTTP 527, retrying in 60 seconds" | none recorded | 1 | 0 |
+| Forecasts made, of 14 | 12 | 0 | 14 |
+| Days of price context | DE_LU: no forecast. FR: 31, from 2026-11-21. ES, SE_1, SE_2, SE_3 and SE_4: 84 | no forecast | all seven zones: 84, from 2026-09-29 |
+| Filled prices that the model read | none: the fill did not exist | no forecast | DE_LU: 48 on H and 192 on Q. FR: 24 on H and 96 on Q. The other five zones: 0 |
+| Load forecast of D | empty in DE_LU, SE_1, SE_2, SE_3 and SE_4. There in FR and ES | no status file | there in all seven zones |
+| Wind forecast of D | empty in all seven zones | no status file | empty in all seven zones |
+| Solar forecast of D | empty in DE_LU, FR and ES. "no data in the window" in SE_1, SE_2, SE_3 and SE_4 | no status file | empty in DE_LU, FR and ES. "no data in the window" in SE_1, SE_2, SE_3 and SE_4 |
+
+- "Empty" means empty on all of D: 24 of 24 hours on the hourly table, and in run 3 also 96 of 96 quarter-hours on the 15-minute table. "There" means that no unit of D is empty. The counts of run 1 are those of its hourly table.
+- Run 1 and run 3 took delivery day 2026-12-22 and a window that starts on 2026-09-29, 84 days before it. Run 2 started on the same day in market time, so by the rule of 10.1 it took the same delivery day and the same window.
+- The run times. In run 1 at least 7 minutes of the 1781 seconds were waits of `entsoe-py`, 60 seconds after each of its 7 retry lines. The times of run 2 and run 3 are no clean timings. Pytest runs overlapped run 2, one of them a full suite from 09:37:53Z to 09:41:32Z. One full pytest run from 13:37:08Z to 13:40:41Z, focused test runs and a start of the page overlapped run 3.
+
+#### Run 1
+
+Run 1 made 12 of 14 forecasts. It ran under the first rule for an empty price, the shorter context, because the fill was not built yet.
+
+| Zone | Forecast on H and Q | Price context | Load forecast | Wind forecast | Solar forecast |
+|---|---|---|---|---|---|
+| DE_LU | not made | 2 whole days after the newest empty price, and 14 are needed | 24 | 24 | 24 |
+| FR | made | 31 days, from 2026-11-21 | 0 | 24 | 24 |
+| ES | made | 84 days | 0 | 24 | 24 |
+| SE_1 | made | 84 days | 24 | 24 | no data in the window |
+| SE_2 | made | 84 days | 24 | 24 | no data in the window |
+| SE_3 | made | 84 days | 24 | 24 | no data in the window |
+| SE_4 | made | 84 days | 24 | 24 | no data in the window |
+
+The three columns at the right give the hours of D without a value on the hourly table, of 24.
+
+- The price gaps. In the raw prices of the run DE_LU lacks all 96 quarter-hours of 2026-11-20 and of 2026-12-19, and FR lacks all 96 of 2026-11-20. Each of the other five zones has 8068 of 8068 quarter-hours.
+- A check request after the run asked for the DE_LU prices of 2026-12-18 to 2026-12-21. It returned 96, 0, 96 and 96 prices. So ENTSO-E had no DE_LU price for 2026-12-19, in two requests.
+- The inputs of D. At the run time, about 09:08 in market time on D-1, the wind forecast of D was empty in all seven zones. The solar forecast was empty in DE_LU, FR and ES. The load forecast was there in FR and ES, and empty in the other five zones. 10.10 says what this means.
+- The owner then asked to fill empty days from past data, with a text on the dashboard (entry 150, answer 29). The fill of 10.4 was built after this run.
+
+#### Run 2
+
+Run 2 failed. A request to ENTSO-E failed after the retries of `entsoe-py`, and the job printed its one line: "ENTSO-E call failed: HTTPError, HTTP status 599. The update job stopped before it made a forecast." This is the rule of 10.1: a failed request stops the whole job.
+
+- The run made no forecast and wrote no `status.csv`.
+- The request failed while the job downloaded the fifth zone of the config. By the write times of the files, the raw files of DE_LU, FR, ES and SE_1 were those of run 2 afterwards. The raw files of SE_2, SE_3 and SE_4, the 12 forecast files and both `status.csv` files were those of run 1. So the live folder held files of two runs, until run 3 replaced them.
+- The `status.csv` files of run 1 had the layout of the morning, without the columns `filled_units` and `filled_days`. The page stopped on them, and it got a guard (10.7).
+- After run 2 DE_LU had no live forecast, and the fill had not run on real data. So the owner picked one more run on the same day, marked as late (entry 150, answer 33).
+
+#### Run 3
+
+Run 3 made all 14 forecasts: all seven zones on H and on Q, each with a context of 84 days from 2026-09-29. Its exit code was 0.
+
+It was made after the gate closure hour. It started at 14:33:58 in market time, because the run before noon had failed. The job printed: "This run is after the gate closure of 12:00 market time on D-1, the origin of the forecast protocol. No price of D is saved or handed to the model." Every status row of the run holds `after_gate_closure` as True. So this forecast does not keep the origin of the forecast protocol of part 3. It is a late run, and it is marked as one in the status files and on the dashboard.
+
+| Zone | Days of price context | Filled prices on H | Filled prices on Q | Days of the filled prices | Rows of the raw price file | Load forecast of D | Wind forecast of D | Solar forecast of D |
+|---|---|---|---|---|---|---|---|---|
+| DE_LU | 84 | 48 | 192 | 2026-11-20 and 2026-12-19 | 7876 | 0 | all of D | all of D |
+| FR | 84 | 24 | 96 | 2026-11-20 | 7972 | 0 | all of D | all of D |
+| ES | 84 | 0 | 0 | none | 8068 | 0 | all of D | all of D |
+| SE_1 | 84 | 0 | 0 | none | 8068 | 0 | all of D | no data in the window |
+| SE_2 | 84 | 0 | 0 | none | 8068 | 0 | all of D | no data in the window |
+| SE_3 | 84 | 0 | 0 | none | 8068 | 0 | all of D | no data in the window |
+| SE_4 | 84 | 0 | 0 | none | 8068 | 0 | all of D | no data in the window |
+
+The three columns at the right give the market time units of D without a value. 0 is 0 of 24 hours on H and 0 of 96 quarter-hours on Q. "all of D" is 24 of 24 on H and 96 of 96 on Q.
+
+- The fill ran on real data. For DE_LU the job printed: "DE_LU H: forecast made, context of 84 days. 48 prices were filled from 7 days before (2026-11-20 2026-12-19)." and "DE_LU Q: forecast made, context of 84 days. 192 prices were filled from 7 days before (2026-11-20 2026-12-19)." FR had 24 hourly and 96 quarter-hour prices filled, all of 2026-11-20. These are the gaps that run 1 found.
+- The raw files keep the gaps. The raw price file of the run has 7876 rows for DE_LU, 7972 for FR and 8068 for each of the other five zones. 7876 is 8068 less 192, and 7972 is 8068 less 96. So the fill is in memory only, as the tests pin.
+- No price of D was saved. The last price in every raw price file stands at 23:45 market time on 2026-12-21, the last quarter-hour of D-1. At that time of day the day-ahead prices of D are normally published already. Whether ENTSO-E held prices of D at 14:34 was not checked by a request.
+- The load forecast of D was there in all seven zones. In run 1 it was empty in five of them.
+- The wind forecast of D was empty in all seven zones, and the solar forecast of D in DE_LU, FR and ES, as in run 1. In the raw files of run 3 the wind and solar forecast of every zone has its last value at 23:45 market time on 2026-12-21, the end of D-1. The load forecast of every zone runs to 23:45 on 2026-12-22, the end of D. The same job asks for both through the end of D. 10.10 says what this means.
+- After run 3 the live folder holds 37 files: 21 raw files and, for each of the two tables, 7 forecast files and `status.csv`.
+
+So one run of the day kept the origin and one run forecast all seven zones, and they are not the same run. Run 1 started before 12:00 and made 12 of 14 forecasts. Run 3 made all 14 and started after 12:00.
+
+### 10.9 The architecture picture
+
+The figure of this part is `docs/architecture.png`. `python -m epf.architecture` writes it, and the Mermaid block of `docs/architecture.md`, from the lists `NODES` and `EDGES` in `src/epf/architecture.py`.
+
+- The picture has 15 boxes and 15 arrows, counted from the two lists on 2026-12-21. It shows six steps: download, build, backtest, compare, daily update and dashboard.
+- Steps 1 to 4 are the pipeline of the experiments. Step 5, the daily update, forecasts the next day from live data. Step 6, the dashboard, shows the forecasts.
+- Three boxes are new on 2026-12-21: "5. Daily update", "Live files" and "6. Dashboard". The other twelve stand where they stood in the picture of M2. The owner picked this layout on the drawn picture (`docs/DECISIONS.md` entry 150, answer 31, D19).
+- Four arrows are new. The box "Leakage rule and models" points to the daily update, with the same label as its arrow to the backtest. The daily update writes the live files. The dashboard reads the live files and the box "Forecasts and results".
+- No arrow leads from the live files to a box of the frozen files, and a test fails if one is added (`tests/test_architecture.py`, `test_no_arrow_leads_from_the_live_files_to_a_box_of_the_frozen_files`). Two more tests fail when an arrow of the PNG runs through a box or a label lies over one (`docs/DECISIONS.md` entry 162).
+
+`docs/architecture.md` lists the files of every box and what the picture leaves out.
+
+### 10.10 Limits
+
+#### The wind and solar forecast of D was not at ENTSO-E on 21 Dec 2026
+
+This is the finding of the day that matters most for the results of parts 6 to 9.
+
+What was seen:
+
+- Run 1 asked ENTSO-E at about 09:08 in market time on D-1, and run 3 at about 14:34. D was 2026-12-22 (10.8).
+- In both runs the wind forecast of D was empty in all seven zones. The solar forecast of D was empty in DE_LU, FR and ES, the three zones that have a solar forecast column.
+- In the raw files of run 3 the wind and solar forecast of every zone ends at 23:45 market time on D-1. The load forecast of every zone runs to the end of D. The same job asks for both through the end of D. So the job asked for D, and no wind and no solar value of D came back.
+- So both live forecasts of the day, the 12 of run 1 and the 14 of run 3, were made without any wind or solar value of D.
+
+What it bears on:
+
+- The backtest hands `chronos2_fcst_84` the wind and solar forecast of D for every delivery day. It does so on an assumption: these forecasts are known before the origin, D-1 before 12:00 (`docs/PROJECT_CONTEXT.md` §5, and part 3, "The caveat of the wind and solar forecast").
+- That assumption was named as a limit before. The saved files carry no publication time, so a value sent after the origin cannot be told apart from a value known at the origin. The audit of 2026-12-19 could not rule this out (part 7.5, first point, and `docs/DECISIONS.md` entry 133, Limits).
+- On 2026-12-21 the assumption did not hold for the next day. At 09:08, before the origin, and at 14:34, after it, a forecaster had no wind and no solar forecast of D for any zone.
+- The test-day result of `chronos2_fcst_84` rests on the assumption: a mean relative MAE of 0.3896 on experiment H and 0.4248 on experiment Q (part 7.2). The same holds for its validation result, for the RQ2 gaps of part 7, for its intervals in part 8, and for `lgbm_load_826_slow`, which reads the same forecasts (part 7.5).
+- If the wind and solar forecast of D was not there at the origin on the test days either, these numbers describe a forecast whose inputs a forecaster did not have at the origin. How much of the gain of the covariates is left without the wind and solar forecast of D was not measured.
+
+The limits of the finding:
+
+- It is two observations on one day, at 09:08 and at 14:34 in market time. It is not a rule.
+- No request was made after 18:00, the hour until which ENTSO-E takes these forecasts. So nothing is shown about when they are published, on this day or on any other.
+- Nothing is shown about the 60 validation days and the 90 test days. The finding does not say that a value of the backtest was published after its origin. It shows one day on which the assumption did not hold.
+- No result was changed, and no run was made again. The numbers froze on 2026-12-21 (`docs/DECISIONS.md` entry 149, answer 16, D21).
+- A check on more days, with requests before 12:00 and after 18:00, was not made.
+
+The load forecast of D: at 09:08 it was empty in DE_LU, SE_1, SE_2, SE_3 and SE_4 and there in FR and ES. At 14:34 it was there in all seven zones (10.8). So on this day the load forecast of D of five zones was not there at 09:08 either. When it came between the two runs is not known, so this does not show whether it was there at the origin.
+
+#### Other limits
+
+- One laptop. The job and the page run on the laptop of Appendix A, "Hardware specified". The page is served on localhost only. Nothing is deployed.
+- Started by hand. A person starts the update job and the page. No scheduler task exists, and no service runs the job (owner, `docs/DECISIONS.md` entry 149, answer 14).
+- No live forecast is scored. A live forecast file holds no actual price. The live forecast is no result of the comparison and adds no results row. The coverage line under a live forecast is the coverage of the saved backtest quantiles of `chronos2_fcst_84` on the test days. With a filled price, a shorter context or an empty input of D the live input is not the input of those rows.
+- No run of the day both kept the origin and forecast all seven zones. Run 1 started before 12:00 and gave DE_LU no forecast. Run 3 made all 14 forecasts and started at 14:33:58 in market time, after the gate closure hour, because run 2 had failed (10.8). So the complete live forecast of 2026-12-22 does not keep the origin of the forecast protocol.
+- The fill was never evaluated. It ran on real data once, in run 3, for two days of DE_LU and one day of FR (10.8). No number of this project says how a filled price changes the error. The other way that the owner was offered, the gap handed to the model as empty, was not scored either (`docs/DECISIONS.md` entry 155, Limits).
+- One failed request stops the whole job, and the job has no resume. `entsoe-py` tries a request that ends with HTTP 527, HTTP 599 or a connection error 3 times, and waits 60 seconds between two tries (the defaults `retry_count=3` and `retry_delay=60` of its client in the installed `entsoe/entsoe.py`. The job sets neither). When the last try fails, the job stops, and a new run downloads every zone again. So on 2026-12-21 the 1321 seconds of downloads of run 2 gave no forecast (10.8).
+- ENTSO-E answered several requests with HTTP 599 in every run. `entsoe-py` waited 60 seconds each time: 7 times in run 1, 6 times in run 2, one of them after HTTP 527, and 3 times in run 3 (10.8).
+- A run is long for one day of forecasts. The three runs took 1781, 1321 and 1568 seconds, and each sends at least 56 requests. The times of run 2 and run 3 are no clean timings, because pytest runs overlapped them, and the time of run 1 holds at least 7 minutes of waits (10.8).
+- A failed run can leave files of two runs in the live folder, as run 2 did until run 3 replaced them (10.8). The raw files are not kept per day: every run replaces them.
+- SE_1 to SE_4 have no solar forecast column. The model gets it empty, on the live path as in the backtest, and the status says "no data in the window" (10.5).
+- A zone with a shorter context does not get the frozen 84-day setting. In run 1 this held for FR, with 31 days (10.8).
+- On the hourly table an hour with one missing quarter-hour has an empty price. The fill then replaces the whole hour by the hourly price of 7 days before, although three of its quarter-hours had a price (`docs/DECISIONS.md` entry 155, Limits).
+- The job reads the clock once, at its start. A run that starts before 12:00 and downloads past it is not marked as late (`docs/DECISIONS.md` entry 153, Limits).
+- Whether ENTSO-E held prices of D when run 3 ran was not checked by a request. So no real run shows the cut of the price of D at work. The tests show it (10.3).
+- The page was started headless twice, by the builder (10.7). Both times the page returned HTTP 200. This shows that the server answers. It does not show what the page looks like: no browser opened it. The owner has not opened the page yet, and the screenshots for the report are not taken. The layout of the page has no test.
+- The tab "Next day" shows the newest delivery day only. An older live day stays on disk and has no picker.
+- Unpinned indirect packages. `requirements.txt` pins direct packages only. Nine packages came with `streamlit` 1.68.0 and are not pinned. A fresh clone gets the versions of the unpinned packages that are newest on its day: 22 unpinned packages already differed between the scratch venv of 2026-12-21 and `.venv` (`docs/DECISIONS.md` entry 151, Limits).
+- Whether the Mermaid block of `docs/architecture.md` renders on GitHub is still not confirmed. The two geometry tests check the PNG only (`docs/DECISIONS.md` entry 162, Limits).
 
 ## 11. Limitations and trade-offs
 
@@ -1433,10 +1768,10 @@ The eight items and their wording come from the Student Guide, Appendix A (`data
 
 | Item | Answer | Where it stands |
 |---|---|---|
-| Dependencies listed. "Did you provide a requirements.txt or environment.yml file?" | Yes. `requirements.txt` pins 21 packages with exact versions (21 lines with `==`, counted on 2026-12-21). `huggingface_hub` and `transformers` were pinned on 2026-12-20 (`docs/DECISIONS.md` entry 136, commit `9b87a79`). It also installs the project's own package in editable mode. Python is 3.12. Limit: only direct packages are pinned. The packages that these bring in are not pinned | `requirements.txt`. README "Environment". `docs/DECISIONS.md` entry 3 |
+| Dependencies listed. "Did you provide a requirements.txt or environment.yml file?" | Yes. `requirements.txt` pins 22 packages with exact versions (22 lines with `==`, counted on 2026-12-21, after the pin of `streamlit`). `huggingface_hub` and `transformers` were pinned on 2026-12-20 (`docs/DECISIONS.md` entry 136, commit `9b87a79`). `streamlit` 1.68.0 was pinned on 2026-12-21, for the dashboard (`docs/DECISIONS.md` entry 151, commit `7949119`). It also installs the project's own package in editable mode. Python is 3.12. Limit: only direct packages are pinned. The packages that these bring in are not pinned. Nine such packages came with `streamlit`. A fresh clone gets the versions of the unpinned packages that are newest on its day: 22 unpinned packages differed between the scratch venv of 2026-12-21 and `.venv` (`docs/DECISIONS.md` entry 151, Limits) | `requirements.txt`. README "Environment". `docs/DECISIONS.md` entries 3 and 151 |
 | Hardware specified. "Did you list the GPU/CPU/RAM used?" | Yes, for the laptop: AMD Ryzen AI 9 HX PRO 370 with 12 cores and 24 threads, AMD Radeon 890M integrated graphics, Windows 11. The backtest runs on the CPU. No GPU run exists. Limit: the RAM figure is 59.6 GB in README "Environment" and 55.65 GB in the PowerShell reading of 18 Dec 2026. The two were not compared by unit. In the results files the rows written before 19 Dec 2026 name 59.6 GB: 350 rows of `backtest_core.csv` and 14 rows of `quantile_core.csv`. The rows written on 19 Dec 2026 name 55.6 GB: 70 rows of `backtest_core.csv` and 98 rows of `quantile_core.csv`. The timing trial printed 55.6 GB too (`docs/DECISIONS.md` entry 123). The rows written on 20 Dec 2026 name 55.6 GB as well: the 28 rows of `chronos2_ft_84` in `backtest_core.csv` and the 2 rows of `reports/results/finetune_core.csv` (counted on 2026-12-21). So 350 rows of `backtest_core.csv` name 59.6 GB and 98 name 55.6 GB. The fine-tune ran on the same CPU (`docs/DECISIONS.md` entry 142). Why the total changed was not checked | README "Environment", which names the CPU model. Column `hardware` in `reports/results/backtest_core.csv`, which holds the processor family, the cores, the threads, the RAM and the OS, but not the CPU model name. `docs/M3_PLAN.md` §3, row 8 |
 | Random seeds. "Did you set and report fixed random seeds?" | Yes. The seed is 42. One helper sets it for the Python and the numpy generators and returns it. LightGBM receives it as its `seed` parameter. Chronos-2 and TimesFM 2.5 pass it to `torch.manual_seed`. Their forecasts draw no random number, so there the seed changes nothing. The fine-tune command hands the seed to the trainer of Chronos-2, and the loader of the fine-tuned model passes it to `torch.manual_seed` (`docs/DECISIONS.md` entries 138 and 139). Every results row holds it: all 448 rows of `backtest_core.csv`, all 112 rows of `quantile_core.csv` and both rows of `finetune_core.csv` have the seed 42 (counted on 2026-12-21) | `config/config.yaml` (`seed`). `src/epf/seed.py`. `src/epf/models/lgbm.py`, `src/epf/models/chronos2.py`, `src/epf/models/timesfm25.py`, `src/epf/models/chronos2_ft.py`, `src/epf/models/finetune.py`. Column `seed` in `reports/results/backtest_core.csv`, `reports/results/quantile_core.csv` and `reports/results/finetune_core.csv` |
-| Data availability. "Is the dataset public? If not, did you explain how to access it?" | Yes. All four sources are free to access. README says that the ENTSO-E API needs registration and a token, and how the token is set. Raw data is not in git. The download commands fetch it again. The two LoRA adapters of `chronos2_ft_84` are in git since 2026-12-21, by the owner's decision, with their sha256 pinned by a test, so its forecasts can be made again without a new fit, with the base weights of the pinned revision from Hugging Face. The run logs of 2026-12-20 are in git too, copied byte for byte (`docs/DECISIONS.md` entry 147) | README "Data sources", "ENTSO-E token" and "Data downloads". Part 2 of this file. `data/finetuned/chronos2_ft_84/`. `reports/m3/runs_2026-12-20/`. `docs/MODEL_NOTES.md`, "Chronos-2 LoRA fine-tune", section 1 |
+| Data availability. "Is the dataset public? If not, did you explain how to access it?" | Yes. All four sources are free to access. README says that the ENTSO-E API needs registration and a token, and how the token is set. Raw data is not in git. The download commands fetch it again. The two LoRA adapters of `chronos2_ft_84` are in git since 2026-12-21, by the owner's decision, with their sha256 pinned by a test, so its forecasts can be made again without a new fit, with the base weights of the pinned revision from Hugging Face. The run logs of 2026-12-20 are in git too, copied byte for byte (`docs/DECISIONS.md` entry 147). The live data of the daily update job comes from the same ENTSO-E API, with the same token. It lies under `data/live/`, which is not in git, and every run downloads its window again. The job always forecasts the next day, so no command makes the live forecast of a past day again. The logs of the three live runs of 2026-12-21 and their `status.csv` files are not in git. `docs/DECISIONS.md` entry 158 is their record (part 10 of this file) | README "Data sources", "ENTSO-E token" and "Data downloads". Part 2 and part 10 of this file. `config/config.yaml`, `paths.live`. `data/finetuned/chronos2_ft_84/`. `reports/m3/runs_2026-12-20/`. `docs/MODEL_NOTES.md`, "Chronos-2 LoRA fine-tune", section 1 |
 | Splits defined. "Did you clearly state how much data was used for Training, Validation, and Testing?" | Yes. Split by time: test the last 90 days, validation the 60 days before, train the rest. Absolute dates and day counts are in the split table of part 2 | `config/config.yaml` (`splits`). `docs/DECISIONS.md` entry 29. `docs/PROJECT_CONTEXT.md` §4 |
 | Preprocessing. "Are the cleaning and normalization steps fully described?" | Yes. The cleaning rules, the tables, the gaps that stay empty and the validation checks are described. No value is filled. The LightGBM features are not scaled (`docs/DECISIONS.md` entry 77). TimesFM 2.5 runs with its option `normalize_inputs: true`, which is set as in the example of the model card (`docs/DECISIONS.md` entry 96) | `docs/DATA_NOTES.md`, "Preprocessing". `config/config.yaml`, `foundation_models.timesfm25` |
 | Hyperparameters. "Did you list the specific learning rate, batch size, and epoch count used for your final results?" | Yes, for every scored model. Every setting is an entry under `models` in the config and is copied into each results row (column `model_params`). For example `lgbm_load_826_slow`: 400 trees at a learning rate of 0.025 on 826 days. The settings of 19 Dec 2026 are in the config too: `chronos2_fcst_84` and its two candidates, the twin `lgbm_price_826_slow`, and `backtest.quantile_levels` for the four interval methods (`docs/DECISIONS.md` entries 125, 126 and 135). The fine-tuned model has the entry `chronos2_ft_84` since 2026-12-20: 200 steps, a batch of 256 on H and 32 on Q, a learning rate of 1e-5, LoRA rank 8 and alpha 16, and 84 days of context. Each experiment was trained once for 200 steps (`docs/DECISIONS.md` entries 138 and 142). No epoch is defined: `Chronos2Dataset` is an `IterableDataset` (`chronos/chronos2/dataset.py`, line 86), so the trainer sets `steps_in_epoch` to `max_steps` (`transformers/trainer.py`, line 2554, with `gradient_accumulation_steps=1`), and the logged "epoch 1" is the 200 steps divided by `max_steps`. The 200 steps draw their windows at random, 256 series per step on H and 32 on Q (`docs/MODEL_NOTES.md`, "Chronos-2 LoRA fine-tune", section 2). The entry is copied into both rows of `reports/results/finetune_core.csv` and into its rows of `backtest_core.csv`. The batch and the learning rate of the timing trial are in `docs/DECISIONS.md` entry 123, and the trial wrote no results row | `config/config.yaml`, `models`. Column `model_params` in `reports/results/backtest_core.csv` and `reports/results/finetune_core.csv` |
