@@ -472,6 +472,48 @@ def test_next_day_has_no_note_on_filled_prices_when_the_model_read_none(
     assert len(tab.image) == 1 and len(tab.dataframe) == 1
 
 
+def test_a_status_file_without_the_fill_columns_shows_the_forecast_and_no_note(
+        tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    # The columns of a status file that the update job wrote before it filled prices.
+    columns = ["zone", "made", "reason", "context_start", "context_days", "load_forecast",
+               "wind_forecast", "solar_forecast", "run_utc", "after_gate_closure"]
+    row = status_row(ZONE, load_forecast=0, wind_forecast=2, solar_forecast=24)
+    save_live(config, "H", LIVE_DAY, [{name: row[name] for name in columns}],
+              {ZONE: live_frame("H", LIVE_DAY)})
+    save(config, FIRST_MODEL, "H", VALIDATION, ZONE, point_frame(day_index("H", SAVED_DAY,
+                                                                           SAVED_DAY)))
+    assert list(read_live(config, "H", LIVE_DAY, ZONE)[1]) == columns
+
+    page = run_page(monkeypatch, config)
+
+    assert errors(page) == []
+    tab = page.tabs[NEXT_DAY]
+    assert len(lines_with(tab, "84 days", "2026-09-29")) == 1
+    assert [line.split("`")[1] for line in lines_with(tab, "Input")] == columns[5:8]
+    assert len(lines_with(tab, "solar_forecast", ": 24")) == 1
+    assert len(tab.info) == 0
+    assert lines_with(tab, "filled") == []
+    assert len(tab.image) == 1 and len(tab.dataframe) == 1
+    assert len(page.tabs[SAVED_DAYS].image) == 1 and len(page.tabs[SAVED_DAYS].dataframe) == 1
+
+
+def test_a_status_file_with_the_fill_columns_writes_neither_of_them_as_an_input(
+        tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    save_live(config, "H", LIVE_DAY,
+              [status_row(ZONE, filled_units=96, filled_days=FILLED_DAYS, load_forecast=0,
+                          wind_forecast=2, solar_forecast=24)],
+              {ZONE: live_frame("H", LIVE_DAY)})
+
+    page = run_page(monkeypatch, config)
+
+    assert errors(page) == []
+    inputs = lines_with(page.tabs[NEXT_DAY], "Input")
+    assert [line.split("`")[1] for line in inputs] == ["load_forecast", "wind_forecast",
+                                                       "solar_forecast"]
+
+
 def test_a_zone_that_the_status_marks_as_not_made_shows_its_reason_and_no_chart(
         tmp_path, monkeypatch):
     config = tmp_config(tmp_path)

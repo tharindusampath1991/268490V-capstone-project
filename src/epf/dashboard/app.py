@@ -144,9 +144,11 @@ def show_fill(config: dict, row: dict) -> None:
     Output: nothing. The note names the count, the days and the lag of the
         fill in days. The lag is lag_days of the seasonal naive forecast,
         the reference model, in the config. No note when the count is 0 or
-        its cell is empty.
+        its cell is empty. No note either when the row has no filled_units:
+        a status file without the two columns comes from a job that filled
+        nothing.
     """
-    units = str(row["filled_units"])
+    units = str(row.get("filled_units", ""))
     if units in ("", "0"):
         return
     days = ", ".join(str(row["filled_days"]).split())
