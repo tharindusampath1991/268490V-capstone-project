@@ -95,6 +95,10 @@ from epf.models.chronos2_cov import GROUPS_KEY, Chronos2CovModel
 from epf.models.naive import SeasonalNaive
 from epf.models.zero_shot import CONTEXT, context_steps
 
+# The status value of a forecast group that has no column in the live table of the zone. The
+# table has none when ENTSO-E returned no such column in the window, and also when the config
+# drops the column (coverage_gate.drop_columns), as it does for the frozen tables. In the
+# second case ENTSO-E may have returned values, so the words are not exact there.
 NO_DATA = "no data in the window"
 
 
@@ -107,12 +111,15 @@ def empty_inputs(inputs: DayInputs, forecasts: dict[str, tuple[str, ...]],
                  groups: list[str]) -> dict[str, int | str]:
     """Count the market time units of D on which a forecast group has no value.
 
-    Input: the cut inputs of day D, the day-ahead columns that are summed
-        into each forecast group, and the forecast groups to report.
+    Input: the cut inputs of day D, which come from the live table of the
+        zone, the day-ahead columns that are summed into each forecast
+        group, and the forecast groups to report.
     Output: per group the count of market time units of D without a value,
         by the sum rule of forecast_features: a unit is empty when one of
-        the columns that the zone has is empty. NO_DATA when the zone has
-        no column of the group in the whole window.
+        the columns that the table has is empty. NO_DATA when the table has
+        no column of the group. That is so when ENTSO-E returned none in
+        the window, and also when the config drops the column, whatever
+        ENTSO-E returned. This function cannot tell the two apart.
     """
     counts: dict[str, int | str] = {}
     for group in groups:

@@ -514,6 +514,126 @@ def test_a_status_file_with_the_fill_columns_writes_neither_of_them_as_an_input(
                                                        "solar_forecast"]
 
 
+# The note under the coverage line, on an input of the delivery day that was empty.
+
+def coverage_notes(tab) -> list[str]:
+    """The notes of a tab that say that the measured coverage may not hold."""
+    return [note.value for note in tab.info if "coverage may not hold" in note.value]
+
+
+def in_page_order(block) -> list[str]:
+    """The plain lines, notes and warnings of a block, in the order of the page."""
+    return [node.value for node in block if node.type in ("markdown", "info", "warning")]
+
+
+@pytest.mark.parametrize("other_cell, count", [(0, 24), ("", "24")], ids=["number", "text"])
+def test_next_day_says_under_the_coverage_line_which_input_of_the_day_was_empty(
+        tmp_path, monkeypatch, other_cell, count):
+    config = tmp_config(tmp_path)
+    # An empty cell in the row of another zone turns the count of this zone into the text "24".
+    save_live(config, "H", LIVE_DAY,
+              [status_row(ZONE, first_group=0, second_group=24),
+               status_row(OTHER_ZONE, first_group=0, second_group=other_cell)],
+              {ZONE: live_frame("H", LIVE_DAY)})
+    save_coverage(config)
+    row = read_live(config, "H", LIVE_DAY, ZONE)[1]
+    assert row["second_group"] == count and type(row["second_group"]) is type(count)
+
+    page = run_page(monkeypatch, config)
+
+    tab = page.tabs[NEXT_DAY]
+    assert errors(page) == []
+    notes = coverage_notes(tab)
+    assert len(notes) == 1
+    assert notes[0].startswith("The measured coverage may not hold for this forecast: ")
+    assert "at least one empty value of the delivery day in `second_group`," in notes[0]
+    assert "first_group" not in notes[0]
+    assert "on the test days the model had its inputs wherever the frozen tables hold them" in (
+        notes[0])
+    # The coverage line stands right above the note, and the note is the last line of the tab.
+    coverage_line, last = in_page_order(tab)[-2:]
+    assert "test days" in coverage_line and INTERVALS[LIVE_MODEL] in coverage_line
+    assert last == notes[0]
+    assert coverage_notes(page.tabs[SAVED_DAYS]) == []
+
+
+def test_the_note_names_every_input_with_a_count_above_0_in_one_sentence(tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    save_live(config, "H", LIVE_DAY,
+              [status_row(ZONE, first_group=24, second_group=0, third_group=2,
+                          fourth_group="no data in the window")],
+              {ZONE: live_frame("H", LIVE_DAY)})
+    save_coverage(config)
+
+    page = run_page(monkeypatch, config)
+
+    assert errors(page) == []
+    notes = coverage_notes(page.tabs[NEXT_DAY])
+    assert len(notes) == 1
+    assert "in `first_group`, `third_group`," in notes[0]
+    assert "second_group" not in notes[0] and "fourth_group" not in notes[0]
+    assert notes[0].count(".") == 1 and notes[0].endswith(".")
+
+
+@pytest.mark.parametrize("other_cell, read", [(0, 0), ("", "0")], ids=["number", "text"])
+def test_next_day_has_no_note_under_the_coverage_line_when_every_input_has_the_count_0(
+        tmp_path, monkeypatch, other_cell, read):
+    config = tmp_config(tmp_path)
+    save_live(config, "H", LIVE_DAY,
+              [status_row(ZONE, first_group=0, second_group=0),
+               status_row(OTHER_ZONE, first_group=other_cell, second_group=other_cell)],
+              {ZONE: live_frame("H", LIVE_DAY)})
+    save_coverage(config)
+    row = read_live(config, "H", LIVE_DAY, ZONE)[1]
+    assert row["first_group"] == row["second_group"] == read
+    assert type(row["first_group"]) is type(read)
+
+    page = run_page(monkeypatch, config)
+
+    tab = page.tabs[NEXT_DAY]
+    assert errors(page) == []
+    assert len(lines_with(tab, "test days", INTERVALS[LIVE_MODEL])) == 1
+    assert coverage_notes(tab) == [] and len(tab.info) == 0
+
+
+def test_an_input_that_the_live_table_does_not_have_gets_no_note_under_the_coverage_line(
+        tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    save_live(config, "H", LIVE_DAY,
+              [status_row(ZONE, first_group=0, second_group="no data in the window")],
+              {ZONE: live_frame("H", LIVE_DAY)})
+    save_coverage(config)
+
+    page = run_page(monkeypatch, config)
+
+    tab = page.tabs[NEXT_DAY]
+    assert errors(page) == []
+    assert len(lines_with(tab, "second_group", "no data in the window")) == 1
+    assert len(lines_with(tab, "test days", INTERVALS[LIVE_MODEL])) == 1
+    assert coverage_notes(tab) == [] and len(tab.info) == 0
+
+
+@pytest.mark.parametrize("missing", ["the coverage rows", "the interval name of the model"])
+def test_without_a_coverage_line_the_page_has_no_note_on_the_coverage(
+        tmp_path, monkeypatch, missing):
+    config = tmp_config(tmp_path)
+    save_live(config, "H", LIVE_DAY, [status_row(ZONE, first_group=0, second_group=24)],
+              {ZONE: live_frame("H", LIVE_DAY)})
+    if missing == "the interval name of the model":
+        save_coverage(config)
+        config["dashboard"] = {**CONFIG["dashboard"], "intervals": {}}
+
+    page = run_page(monkeypatch, config)
+
+    tab = page.tabs[NEXT_DAY]
+    assert errors(page) == []
+    assert len(tab.image) == 1 and len(tab.dataframe) == 1
+    # The count of the input still stands in its own line of the status.
+    assert len(lines_with(tab, "second_group", ": 24")) == 1
+    assert lines_with(tab, "test days") == []
+    assert lines_with(tab, "coverage") == [] and len(tab.info) == 0
+
+
 def test_a_zone_that_the_status_marks_as_not_made_shows_its_reason_and_no_chart(
         tmp_path, monkeypatch):
     config = tmp_config(tmp_path)

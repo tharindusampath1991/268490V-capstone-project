@@ -8,7 +8,8 @@ newest forecast of the daily update job, python -m epf.live.update, with the
 status of its run, and a note when the model read prices that the job filled.
 The tab Saved days shows a saved forecast of the backtest beside the actual
 price. Both tabs show the bands of the saved quantiles, the cheapest hours of
-the forecast and the measured coverage of the bands.
+the forecast and the measured coverage of the bands. Under that coverage the
+tab Next day adds one sentence when an input of the delivery day was empty.
 
 Reads, through epf.dashboard.loaders: the live files under paths.live, the
 saved forecasts under paths.forecasts and the quantile results file under
@@ -90,6 +91,8 @@ def show_next_day(config: dict, zone_key: str, experiment: str, hours: int) -> N
         A zone that the status marks as not made gets the reason of its row.
         A zone that it marks as made, without a forecast file, gets the line
         that the file is missing. read_live reads made as True or False.
+        When the coverage line is written, the note of show_empty_inputs
+        follows it. Without a coverage line there is no such note.
     """
     days = live_days(config, experiment)
     if not days:
@@ -112,7 +115,18 @@ def show_next_day(config: dict, zone_key: str, experiment: str, hours: int) -> N
     show_status(config, row)
     show_fill(config, row)
     show_forecast(config, frame, hours, f"{zone_key}, table {experiment}, {day}, {model}", model)
-    show_coverage(config, model, experiment, zone_key)
+    if show_coverage(config, model, experiment, zone_key):
+        show_empty_inputs(row)
+
+
+def status_groups(row: dict) -> list[str]:
+    """Return the forecast groups of a status row, in the order of the file.
+
+    Input: the status row of read_live.
+    Output: every key outside FIRST_COLUMNS and LAST_COLUMNS. Each is a
+        forecast group of the model.
+    """
+    return [name for name in row if name not in [*FIRST_COLUMNS, *LAST_COLUMNS]]
 
 
 def show_status(config: dict, row: dict) -> None:
@@ -120,12 +134,13 @@ def show_status(config: dict, row: dict) -> None:
 
     Input: the config and the status row of read_live. A value of the row can
         be a number, True or False, or a text, so it is written and compared
-        as text. Every key outside FIRST_COLUMNS and LAST_COLUMNS is a
-        forecast group of the model.
+        as text. The value of a forecast group is written as the file holds
+        it: a count, or the text of the update job for a group that has no
+        column in the live table.
     """
     start = pd.Timestamp(row["context_start"]).date()
     st.markdown(f"Context: {row['context_days']} days of prices, from {start}.")
-    for group in (name for name in row if name not in [*FIRST_COLUMNS, *LAST_COLUMNS]):
+    for group in status_groups(row):
         st.markdown(f"Input `{group}`, market time units of the delivery day without a value: "
                     f"{row[group]}")
     if str(row["after_gate_closure"]) == "True":
@@ -158,6 +173,30 @@ def show_fill(config: dict, row: dict) -> None:
             f"price that was replaced by the price {lag_days} days before it. This is an "
             "assumption: the model read a filled price as if it were a real price. No forecast "
             "of the backtest was made this way.")
+
+
+def show_empty_inputs(row: dict) -> None:
+    """Write one sentence under the coverage line when an input of the delivery day was empty.
+
+    Input: the status row of read_live for a forecast that was made. The
+        value of a forecast group is a count, as a number or as a text such
+        as "24", or the text of the update job for a group that has no
+        column in the live table.
+    Output: nothing. One note that names every group with a count above 0.
+        No note when no group has one. A group without a count is not
+        named. The live table has no column of it, because the config drops
+        the column, as it does for the frozen tables, or because ENTSO-E
+        returned none in the window. The status row does not tell the two
+        apart, so the second case gets no note either.
+    """
+    empty = [group for group in status_groups(row)
+             if str(row[group]).isdigit() and int(row[group]) > 0]
+    if not empty:
+        return
+    names = ", ".join(f"`{group}`" for group in empty)
+    st.info("The measured coverage may not hold for this forecast: the model made it with at "
+            f"least one empty value of the delivery day in {names}, and on the test days the "
+            "model had its inputs wherever the frozen tables hold them.")
 
 
 def show_saved_days(config: dict, zone_key: str, experiment: str, hours: int) -> None:
@@ -219,26 +258,28 @@ def show_forecast(config: dict, frame: pd.DataFrame, hours: int, title: str, mod
     st.dataframe(table, hide_index=True)
 
 
-def show_coverage(config: dict, model: str, experiment: str, zone_key: str) -> None:
+def show_coverage(config: dict, model: str, experiment: str, zone_key: str) -> bool:
     """Write the measured coverage of the bands of a model, when it is saved.
 
     Input: the config, the model, the experiment name and the zone key.
-    Output: nothing. One line with the share of the test-day prices of the
-        zone that fell inside each band, read from the saved results rows.
-        No line for a model without a line under dashboard.intervals, and
-        none when no such row is saved.
+    Output: True when the line was written, else False. One line with the
+        share of the test-day prices of the zone that fell inside each
+        band, read from the saved results rows. No line for a model without
+        a line under dashboard.intervals, and none when no such row is
+        saved.
     """
     quantile_name = config["dashboard"]["intervals"].get(model)
     if quantile_name is None:
-        return
+        return False
     shares = coverage(config, quantile_name, experiment, zone_key)
     if shares is None:
-        return
+        return False
     inside = ", ".join(f"{share:.1%} for the {name.removeprefix(COVERAGE)}% band"
                        for name, share in shares.items())
     st.markdown(f"Measured on the test days for {zone_key} on table {experiment} "
                 f"(`{quantile_name}`), the share of the actual prices that fell inside each "
                 f"band: {inside}.")
+    return True
 
 
 if __name__ == "__main__":

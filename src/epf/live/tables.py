@@ -51,6 +51,9 @@ STATUS_FILE = "status.csv"
 # filled_units counts the market time units whose empty price the update job filled and the
 # model read for a forecast. filled_days names the delivery days in market time that hold
 # one, as ISO dates joined by one space. A zone without a forecast has 0 and no day.
+# The column of a forecast group holds the count of the market time units of D without a
+# value, or the text NO_DATA of the update job when the live table has no column of the
+# group: ENTSO-E returned none in the window, or the config drops it.
 FIRST_COLUMNS = ["zone", "made", "reason", "context_start", "context_days", "filled_units",
                  "filled_days"]
 LAST_COLUMNS = ["run_utc", "after_gate_closure"]
@@ -90,7 +93,9 @@ def download_zone(client: EntsoePandasClient, zone_key: str, first: pd.Timestamp
         data. Each frame is written to raw_dir/{dataset}/{zone_key}.parquet
         and replaces the file of the run before, also when it is empty.
     Raises EntsoeRequestError when a request fails. The three requests are
-        made before the first file is written, so a failed run writes no file.
+        made before the first file is written, so a failed call writes no
+        file. The files that earlier calls of the same run wrote for other
+        zones stay.
     """
     raw = {PRICES: fetch_prices(client, zone_key, first, day_start)}
     for dataset, fetch in FORECAST_FETCHERS.items():
@@ -112,7 +117,8 @@ def live_table(raw: dict[str, pd.DataFrame], table_name: str, first: pd.Timestam
         index, with the column names of the processed tables. The table
         always has the column price. A price at or after day_start is cut
         off, so the rows of D have an empty price. A dataset with an empty
-        answer adds no column. A time without a value has a row with an
+        answer adds no column, and a column of dropped is left out whatever
+        ENTSO-E returned. A time without a value has a row with an
         empty value: live_table fills no value. On the 15-minute table a
         row before quarter_hour_start has an empty price.
     Raises CleaningError, with the dataset in front of the message, when a raw
