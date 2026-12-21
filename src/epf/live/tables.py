@@ -12,10 +12,16 @@ Time zones: first, day_start and day_end are 00:00 of a day in market time,
 the start of the window, of D and of D+1. Every frame and table has a UTC
 index.
 
-The price of D is what the job forecasts. So prices are asked for
-[first, day_start) only, and the rows of D in a table have an empty price.
-The load forecast and the wind and solar forecast are asked through the end
-of D. No actual load is asked for.
+The price of D is what the job forecasts. So fetch_prices is called for
+[first, day_start). For the prices entsoe-py asks ENTSO-E for one day more on
+each side, so the answer of ENTSO-E can hold prices of D. entsoe-py cuts it
+to first through day_start, and fetch_prices drops day_start itself. No price
+at or after day_start is returned or saved, and the rows of D in a table have
+an empty price. The load forecast and the wind and solar forecast are asked
+through the end of D. No actual load is asked for.
+
+This module fills no value. The update job fills an empty price of a live
+table afterwards, in memory (epf.live.fill), and the raw files keep the gap.
 """
 
 from pathlib import Path
@@ -41,6 +47,13 @@ from epf.data.validate import HOURLY, QUARTER_HOUR
 RAW_FOLDER = "raw"
 FORECASTS_FOLDER = "forecasts"
 STATUS_FILE = "status.csv"
+# The columns of status.csv before and after the columns of the forecast groups.
+# filled_units counts the market time units whose empty price the update job filled, and
+# filled_days names the delivery days in market time that hold one, as ISO dates joined by
+# one space.
+FIRST_COLUMNS = ["zone", "made", "reason", "context_start", "context_days", "filled_units",
+                 "filled_days"]
+LAST_COLUMNS = ["run_utc", "after_gate_closure"]
 
 FORECAST_FETCHERS = {"load_forecast": fetch_load_forecast,
                      "wind_solar_forecast": fetch_wind_solar_forecast}
@@ -100,8 +113,8 @@ def live_table(raw: dict[str, pd.DataFrame], table_name: str, first: pd.Timestam
         always has the column price. A price at or after day_start is cut
         off, so the rows of D have an empty price. A dataset with an empty
         answer adds no column. A time without a value has a row with an
-        empty value, and nothing is filled. On the 15-minute table a row
-        before quarter_hour_start has an empty price.
+        empty value: live_table fills no value. On the 15-minute table a
+        row before quarter_hour_start has an empty price.
     Raises CleaningError, with the dataset in front of the message, when a raw
         frame holds a timestamp twice, a timestamp off its time grid or a
         column without a name. Raises KeyError for another table name.

@@ -200,11 +200,18 @@ comparison:
   week_models: [mstl_182, lgbm_load_826_slow, chronos2_fcst_84, chronos2_ft_84]
 
 # The daily update job, python -m epf.live.update, reads this section. It forecasts the next
-# delivery day of every zone from live data and writes under paths.live only.
+# delivery day of every zone from live data and writes under paths.live only. The dashboard
+# loaders and the page read live.model too, to find the forecasts of the job.
+# The job fills an empty price before the delivery day with the price of the same wall-clock
+# time in market time models.naive.lag_days days before, 7. That lag has no key here. A value
+# is never filled from a filled value, and no load, wind or solar forecast value is filled.
+# The fill is an assumption: no forecast of the backtest was made with a filled price.
 live:
   # Must be the frozen Chronos-2 setting with covariates, backtest.chronos2_cov_model.
   model: chronos2_fcst_84
-  # A zone with fewer whole days than this after its newest price gap gets no forecast.
+  # A zone with fewer whole days than this after its newest empty price that could not be
+  # filled gets no forecast. Such a price has an empty price 7 days before it too, or lies
+  # in the first 7 days of the window.
   min_context_days: 14
   # Hour of the day in market time. A run at or after it prints that the origin has passed.
   gate_closure_hour: 12

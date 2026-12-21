@@ -46,14 +46,15 @@ MARKET_TZ = "Europe/Berlin"
 NAME = CONFIG["live"]["model"]
 CONTEXT_DAYS = CONFIG["models"][NAME]["context_days"]
 MIN_DAYS = CONFIG["live"]["min_context_days"]
+LAG_DAYS = CONFIG["models"]["naive"]["lag_days"]    # 7: the lag of the fill of an empty price
 LEVELS = tuple(CONFIG["backtest"]["quantile_levels"])
 COLUMNS = cut_columns(CONFIG)
 FEATURES = feature_settings(CONFIG)
 GROUPS = ["load_forecast", "wind_forecast", "solar_forecast"]
 QUANTILE_COLUMNS = ["quantile_0.05", "quantile_0.25", "quantile_0.5", "quantile_0.75",
                     "quantile_0.95"]
-STATUS_COLUMNS = ["zone", "made", "reason", "context_start", "context_days", *GROUPS,
-                  "run_utc", "after_gate_closure"]
+STATUS_COLUMNS = ["zone", "made", "reason", "context_start", "context_days", "filled_units",
+                  "filled_days", *GROUPS, "run_utc", "after_gate_closure"]
 EXPERIMENTS = {"H": hourly_index, "Q": quarter_hour_index}
 PER_DAY = {"H": 24, "Q": 96}
 
@@ -157,11 +158,12 @@ def inputs_of(table: pd.DataFrame, day: date = DAY, make_index=hourly_index):
 
 
 def forecast_of(table: pd.DataFrame, model, day: date = DAY, make_index=hourly_index,
-                holidays: frozenset[date] = frozenset()):
-    """zone_forecast with the window, the columns, the levels and the limit of the config."""
+                holidays: frozenset[date] = frozenset(), lag_days: int = LAG_DAYS):
+    """zone_forecast with the window, the columns, the levels, the limit and the lag of the
+    config."""
     first, _, _ = window(day)
     return zone_forecast(table, day, first, make_index, model, COLUMNS, LEVELS, holidays,
-                         MIN_DAYS, MARKET_TZ)
+                         MIN_DAYS, lag_days, MARKET_TZ)
 
 
 # --- a fake ENTSO-E with one answer per zone ---
@@ -203,6 +205,30 @@ def without_price_day(raw: dict[str, pd.DataFrame], start: pd.Timestamp) -> dict
     end = market_time(start.date() + timedelta(days=1))
     prices = raw[PRICES]
     return {**raw, PRICES: prices[(prices.index < start) | (prices.index >= end)]}
+
+
+def without_price_days(raw: dict[str, pd.DataFrame], *days: int) -> dict:
+    """The raw frames without the price rows of the days some days before D.
+
+    Two days that lie 7 days apart make a gap that cannot be filled: the
+    later day would take the earlier one, which is empty too.
+    """
+    for days_back in days:
+        raw = without_price_day(raw, days_before(days_back))
+    return raw
+
+
+def running_raw() -> dict[str, pd.DataFrame]:
+    """marked_raw with a price before D that is the number of its quarter-hour.
+
+    The quarter-hours are counted from 0 at the window start. So on the
+    15-minute table the price of row q is q, and on the hourly table the
+    price of row r is the mean of 4 r to 4 r + 3, which is 4 r + 1.5.
+    """
+    raw = marked_raw()
+    before_d = raw[PRICES].index < DAY_START
+    raw[PRICES].loc[before_d, "price"] = np.arange(before_d.sum(), dtype=float)
+    return raw
 
 
 def healthy_clients(zone_keys: list[str] = ZONES, day: date = DAY) -> dict[str, FakeClient]:
@@ -252,6 +278,15 @@ def test_the_no_data_text_and_the_layout_names_come_from_one_place():
     assert NO_DATA == "no data in the window"
     assert update.FORECASTS_FOLDER is tables.FORECASTS_FOLDER
     assert update.STATUS_FILE is tables.STATUS_FILE
+
+
+def test_the_status_columns_are_those_of_the_tables_module():
+    text = (REPO_ROOT / "src" / "epf" / "live" / "update.py").read_text(encoding="utf-8")
+
+    assert update.FIRST_COLUMNS is tables.FIRST_COLUMNS
+    assert update.LAST_COLUMNS is tables.LAST_COLUMNS
+    assert "FIRST_COLUMNS =" not in text and "LAST_COLUMNS =" not in text
+    assert [*tables.FIRST_COLUMNS, *GROUPS, *tables.LAST_COLUMNS] == STATUS_COLUMNS
 
 
 # --- empty_inputs ---
@@ -423,8 +458,8 @@ def test_a_zone_without_a_gap_is_handed_the_whole_window_and_the_model_reads_its
     target = sent(stub)["target"]
     assert frame is not None
     assert status == {"made": True, "reason": "", "context_start": "2026-09-29T00:00:00+02:00",
-                      "context_days": CONTEXT_DAYS, "load_forecast": 0, "wind_forecast": 0,
-                      "solar_forecast": 0}
+                      "context_days": CONTEXT_DAYS, "filled_units": 0, "filled_days": "",
+                      "load_forecast": 0, "wind_forecast": 0, "solar_forecast": 0}
     # The window from 29 Sep to 22 Dec 2026 holds 25 Oct, the day of 25 hours.
     assert handed.index.min() == FIRST
     assert len(handed) == handed_units, "84 days and the one more hour of 25 Oct"
@@ -441,6 +476,8 @@ def test_a_context_of_19_days_across_the_day_of_25_hours_has_one_hour_more_than_
     day = date(2026, 11, 5)
     make_index = EXPERIMENTS[experiment]
     table = live_shaped(day, make_index)
+    # 16 Oct cannot be filled: 9 Oct, 7 days before it, is empty too.
+    empty_day(table, days_before(27, day), ["price"])
     empty_day(table, days_before(20, day), ["price"])
     model, stub, _ = model_and_stub()
 
@@ -460,10 +497,12 @@ def test_a_context_of_19_days_across_the_day_of_25_hours_has_one_hour_more_than_
 
 @pytest.mark.parametrize("experiment", ["H", "Q"])
 @pytest.mark.parametrize("gap_days_before, days_left", [(20, 19), (15, 14)])
-def test_the_context_starts_on_the_day_after_an_empty_price_day(experiment, gap_days_before,
-                                                               days_left):
+def test_the_context_starts_on_the_day_after_an_empty_price_day_that_cannot_be_filled(
+        experiment, gap_days_before, days_left):
     make_index = EXPERIMENTS[experiment]
     table = live_shaped(make_index=make_index)
+    # The day 7 days before the gap is empty too. It is filled, and the gap is not.
+    empty_day(table, days_before(gap_days_before + 7), ["price"])
     empty_day(table, days_before(gap_days_before), ["price"])
     model, stub, _ = model_and_stub()
 
@@ -482,9 +521,30 @@ def test_the_context_starts_on_the_day_after_an_empty_price_day(experiment, gap_
     assert all(len(values) == len(kept) for values in sent(stub)["past_covariates"].values())
 
 
-def test_one_empty_price_moves_the_context_start_to_the_next_day():
+@pytest.mark.parametrize("experiment, units", [("H", 79 * 24 + 1), ("Q", 79 * 96 + 4)])
+def test_a_gap_in_the_first_7_days_of_the_window_is_not_filled_and_shortens_the_context(
+        experiment, units):
+    make_index = EXPERIMENTS[experiment]
+    table = live_shaped(make_index=make_index)
+    # 3 Oct, 80 days before D. Its source, 26 Sep, lies before the window start of 29 Sep.
+    empty_day(table, days_before(80), ["price"])
+    model, stub, _ = model_and_stub()
+
+    frame, status = forecast_of(table, model, make_index=make_index)
+
+    assert frame is not None and status["made"]
+    assert (status["filled_units"], status["filled_days"]) == (0, "")
+    assert status["context_days"] == 79
+    assert status["context_start"] == "2026-10-04T00:00:00+02:00"
+    assert len(sent(stub)["target"]) == units, "79 days and the one more hour of 25 Oct"
+    assert not np.isnan(sent(stub)["target"]).any()
+
+
+def test_one_empty_price_that_cannot_be_filled_moves_the_context_start_to_the_next_day():
     table = live_shaped()
-    # 13:00 UTC on 2 Dec 2026 is 14:00 in market time, 20 days before D.
+    # 13:00 UTC is 14:00 in market time. 2 Dec lies 20 days before D, and its source on
+    # 25 Nov is empty too.
+    table.loc[pd.Timestamp("2026-11-25 13:00", tz="UTC"), "price"] = np.nan
     table.loc[pd.Timestamp("2026-12-02 13:00", tz="UTC"), "price"] = np.nan
     model, stub, _ = model_and_stub()
 
@@ -493,14 +553,18 @@ def test_one_empty_price_moves_the_context_start_to_the_next_day():
     assert status["context_days"] == 19
     assert status["context_start"] == "2026-12-03T00:00:00+01:00"
     assert len(sent(stub)["target"]) == 19 * 24
+    # The price of 25 Nov was filled from 18 Nov. It lies before the context start.
+    assert (status["filled_units"], status["filled_days"]) == (1, "2026-11-25")
 
 
 @pytest.mark.parametrize("experiment", ["H", "Q"])
 @pytest.mark.parametrize("gap_days_before, days_left", [(14, 13), (1, 0)])
-def test_a_zone_with_too_few_days_after_its_gap_gets_no_forecast_and_a_reason(
+def test_a_zone_with_too_few_days_after_a_gap_that_cannot_be_filled_gets_no_forecast(
         experiment, gap_days_before, days_left):
     make_index = EXPERIMENTS[experiment]
     table = live_shaped(make_index=make_index)
+    # The day 7 days before the gap is empty too. It is filled, and the gap is not.
+    empty_day(table, days_before(gap_days_before + 7), ["price"])
     empty_day(table, days_before(gap_days_before), ["price"])
     model, stub, loader = model_and_stub()
 
@@ -512,7 +576,10 @@ def test_a_zone_with_too_few_days_after_its_gap_gets_no_forecast_and_a_reason(
     assert status["context_start"] == days_before(days_left).isoformat()
     assert re.search(rf"\b{days_left} whole days\b", status["reason"])
     assert re.search(rf"\b{MIN_DAYS}\b", status["reason"])
+    assert "could not be filled" in status["reason"]
     assert "\n" not in status["reason"]
+    assert status["filled_units"] == PER_DAY[experiment]
+    assert status["filled_days"] == days_before(gap_days_before + 7).date().isoformat()
     # The inputs of D are still counted, and the weights are never loaded.
     assert [status[group] for group in GROUPS] == [0, 0, 0]
     assert stub.calls == [] and loader.calls == []
@@ -528,6 +595,7 @@ def test_a_table_without_any_price_gives_no_forecast_and_zero_days():
     assert frame is None and status["made"] is False
     assert status["context_days"] == 0
     assert status["context_start"] == DAY_START.isoformat()
+    assert (status["filled_units"], status["filled_days"]) == (0, "")
     assert stub.calls == []
 
 
@@ -538,8 +606,140 @@ def test_the_status_of_a_zone_names_its_keys_in_the_order_of_the_file():
 
     _, status = forecast_of(table, model)
 
-    assert list(status) == ["made", "reason", "context_start", "context_days", *GROUPS]
+    assert list(status) == ["made", "reason", "context_start", "context_days", "filled_units",
+                            "filled_days", *GROUPS]
     assert [status[group] for group in GROUPS] == [24, 0, NO_DATA]
+
+
+# --- zone_forecast: the fill of an empty price ---
+
+
+@pytest.mark.parametrize("experiment", ["H", "Q"])
+def test_an_empty_price_day_is_filled_from_7_days_before_and_the_context_stays_whole(experiment):
+    make_index, per_day = EXPERIMENTS[experiment], PER_DAY[experiment]
+    table = live_shaped(make_index=make_index)
+    empty_day(table, days_before(20), ["price"])
+    model, stub, _ = model_and_stub()
+
+    frame, status = forecast_of(table, model, make_index=make_index)
+
+    # 2 Dec, 20 days before D, starts 64 days and one hour after the window start, since
+    # 25 Oct has 25 hours: hourly row 1537. It takes 25 Nov, 168 hours before: the hourly
+    # rows 1369 to 1392, and the 15-minute rows 5476 to 5571. The price of a row is its number.
+    source_row = 1369 * per_day // 24
+    gap = make_index(days_before(20), days_before(19))
+    handed = model.seen[0].prices
+    target = sent(stub)["target"]
+    assert frame is not None
+    assert status == {"made": True, "reason": "", "context_start": "2026-09-29T00:00:00+02:00",
+                      "context_days": CONTEXT_DAYS, "filled_units": per_day,
+                      "filled_days": "2026-12-02", "load_forecast": 0, "wind_forecast": 0,
+                      "solar_forecast": 0}
+    assert handed[gap].tolist() == list(range(source_row, source_row + per_day))
+    assert len(target) == CONTEXT_DAYS * per_day
+    assert not np.isnan(target).any()
+    assert target.tolist() == handed.iloc[-len(target):].tolist()
+    # The fill is made on a copy: the table of the caller still has the gap.
+    assert table.loc[gap, "price"].isna().all()
+
+
+def test_one_empty_price_is_filled_and_the_context_stays_whole():
+    table = live_shaped()
+    # 13:00 UTC on 2 Dec 2026 is 14:00 in market time, 20 days before D: row 1551.
+    moment = pd.Timestamp("2026-12-02 13:00", tz="UTC")
+    table.loc[moment, "price"] = np.nan
+    model, stub, _ = model_and_stub()
+
+    _, status = forecast_of(table, model)
+
+    assert status["context_days"] == CONTEXT_DAYS
+    assert (status["filled_units"], status["filled_days"]) == (1, "2026-12-02")
+    assert model.seen[0].prices[moment] == 1551.0 - 168
+    assert len(sent(stub)["target"]) == CONTEXT_DAYS * 24
+
+
+def test_the_filled_days_are_named_oldest_first_and_joined_by_one_space():
+    table = live_shaped()
+    empty_day(table, days_before(3), ["price"])      # 19 Dec
+    empty_day(table, days_before(32), ["price"])     # 20 Nov
+    model, _, _ = model_and_stub()
+
+    _, status = forecast_of(table, model)
+
+    assert status["made"] and status["context_days"] == CONTEXT_DAYS
+    assert status["filled_units"] == 48
+    assert status["filled_days"] == "2026-11-20 2026-12-19"
+
+
+def test_a_filled_unit_is_named_by_its_day_in_market_time():
+    table = live_shaped()
+    # 23:00 UTC on 1 Dec is 00:00 in market time on 2 Dec.
+    table.loc[pd.Timestamp("2026-12-01 23:00", tz="UTC"), "price"] = np.nan
+    model, _, _ = model_and_stub()
+
+    _, status = forecast_of(table, model)
+
+    assert (status["filled_units"], status["filled_days"]) == (1, "2026-12-02")
+
+
+def test_the_lag_of_the_fill_is_the_one_that_zone_forecast_is_given():
+    table = live_shaped()
+    empty_day(table, days_before(20), ["price"])
+    model, _, _ = model_and_stub()
+
+    forecast_of(table, model, lag_days=14)
+
+    # 14 days before 2 Dec is 18 Nov: 336 hours before the hourly rows 1537 to 1560.
+    gap = hourly_index(days_before(20), days_before(19))
+    assert model.seen[0].prices[gap].tolist() == list(range(1537 - 336, 1561 - 336))
+
+
+def test_an_empty_forecast_input_is_not_filled_and_goes_to_the_model_empty():
+    table = live_shaped()
+    empty_day(table, days_before(20), ["price", "load_forecast"])
+    model, stub, _ = model_and_stub()
+
+    _, status = forecast_of(table, model)
+
+    gap = hourly_index(days_before(20), days_before(19))
+    inputs = model.seen[0]
+    assert status["filled_units"] == 24
+    assert inputs.prices[gap].notna().all()
+    assert inputs.day_ahead.loc[gap, "load_forecast"].isna().all()
+    assert int(np.isnan(sent(stub)["past_covariates"]["load_forecast"]).sum()) == 24
+    assert not np.isnan(sent(stub)["past_covariates"]["wind_forecast"]).any()
+
+
+@pytest.mark.parametrize("experiment", ["H", "Q"])
+def test_the_fill_reads_no_price_of_d_and_does_not_change_what_day_inputs_cuts(experiment):
+    make_index, per_day = EXPERIMENTS[experiment], PER_DAY[experiment]
+    table = hand_table(FIRST, market_time(DAY + timedelta(days=3)), make_index)
+    table.loc[table.index >= DAY_START, "price"] = PRICE_MARK
+    # 15 Dec lies 7 days before D, and 21 Dec is the day before D.
+    empty_day(table, days_before(7), ["price"])
+    empty_day(table, days_before(1), ["price"])
+    model, stub, _ = model_and_stub()
+
+    _, status = forecast_of(table, model, make_index=make_index)
+
+    inputs = model.seen[0]
+    plain = day_inputs(table, DAY_START, DAY_END, make_index(DAY_START, DAY_END), COLUMNS,
+                       history_days=CONTEXT_DAYS)
+    assert (status["filled_units"], status["filled_days"]) == (2 * per_day,
+                                                               "2026-12-15 2026-12-21")
+    # The cut is the one of the table as it came: the same rows, the same forecast inputs.
+    assert inputs.prices.index.equals(plain.prices.index)
+    assert inputs.prices.index.max() < DAY_START
+    assert inputs.target_index.equals(plain.target_index)
+    pd.testing.assert_frame_equal(inputs.day_ahead, plain.day_ahead)
+    known = plain.prices.notna()
+    pd.testing.assert_series_equal(inputs.prices[known], plain.prices[known])
+    # A filled price is the price 7 days before, here 168 hours: the number of that row.
+    rows = np.flatnonzero(table.index.isin(plain.prices.index[~known]))
+    assert len(rows) == 2 * per_day
+    assert inputs.prices[~known].tolist() == (rows - 7 * per_day).tolist()
+    assert PRICE_MARK not in inputs.prices.to_numpy()
+    assert PRICE_MARK not in sent(stub)["target"]
 
 
 # --- zone_forecast: the quantile frame ---
@@ -632,6 +832,7 @@ def test_the_status_file_has_one_row_per_zone_and_lf_line_ends(tmp_path, experim
     assert rows[ALL_COLUMNS] == {
         "zone": ALL_COLUMNS, "made": "True", "reason": "",
         "context_start": "2026-09-29T00:00:00+02:00", "context_days": str(CONTEXT_DAYS),
+        "filled_units": "0", "filled_days": "",
         "load_forecast": "0", "wind_forecast": "0", "solar_forecast": "0",
         "run_utc": "2026-12-21T09:00:00+00:00", "after_gate_closure": "False"}
     assert rows[NO_OFFSHORE]["wind_forecast"] == "0"
@@ -717,14 +918,147 @@ def test_the_holidays_of_the_country_of_the_zone_reach_the_model(tmp_path):
     assert set(sent(stub)["future_covariates"]["weekday"]) == {6.0}
 
 
+# --- run: the fill of an empty price ---
+
+
+def test_an_empty_price_day_is_filled_from_the_download_to_the_pipeline_and_the_status_file(
+        tmp_path):
+    # ENTSO-E has no price for 2 Dec, 20 days before D. 25 Nov, 7 days before it, has one.
+    clients = {ALL_COLUMNS: FakeClient(without_price_days(running_raw(), 20))}
+
+    code, config, stub, model = run_job(tmp_path, clients)
+
+    assert code == 0
+    # 2 Dec starts at the hourly row 1537 of the window and 25 Nov at 1369, 168 hours
+    # before. The hourly price of row r is 4 r + 1.5, and the 15-minute price of row q is q.
+    filled_values = {"H": [4 * row + 1.5 for row in range(1369, 1393)],
+                     "Q": [float(row) for row in range(4 * 1369, 4 * 1393)]}
+    for number, (experiment, make_index) in enumerate(EXPERIMENTS.items()):
+        gap = make_index(days_before(20), days_before(19))
+        handed = model.seen[number].prices
+        target = stub.calls[number]["inputs"][0]["target"]
+        row = status_rows(config, experiment)[ALL_COLUMNS]
+        assert row["made"] == "True" and row["reason"] == ""
+        assert row["context_start"] == "2026-09-29T00:00:00+02:00"
+        assert row["context_days"] == str(CONTEXT_DAYS)
+        assert row["filled_units"] == str(PER_DAY[experiment])
+        assert row["filled_days"] == "2026-12-02"
+        assert handed[gap].tolist() == filled_values[experiment]
+        assert len(target) == CONTEXT_DAYS * PER_DAY[experiment]
+        assert not np.isnan(target).any()
+        assert target.tolist() == handed.iloc[-len(target):].tolist()
+        assert (day_folder(config, experiment) / f"{ALL_COLUMNS}.parquet").exists()
+    # The raw price file still has the gap: the fill is made in memory only.
+    saved = pd.read_parquet(live_folder(config) / RAW_FOLDER / PRICES / f"{ALL_COLUMNS}.parquet")
+    gap = quarter_hour_index(days_before(20), days_before(19))
+    assert not saved.index.isin(gap).any()
+    assert len(saved) == CONTEXT_DAYS * 96 + 4 - 96, "84 days, the hour of 25 Oct, less 2 Dec"
+    assert saved["price"].notna().all()
+    assert_frozen_folders_untouched(config)
+
+
+def test_the_lag_of_the_fill_is_the_lag_of_the_naive_forecast_in_the_config(tmp_path, capsys):
+    config = live_config(tmp_path, [ALL_COLUMNS])
+    config["models"] = {**config["models"], "naive": {"lag_days": 14}}
+    clients = {ALL_COLUMNS: FakeClient(without_price_days(running_raw(), 20))}
+    model, _, _ = model_and_stub()
+
+    code = run(config, NOW, ZonesClient(clients), model)
+
+    # 14 days before 2 Dec is 18 Nov: the hourly rows 1201 to 1224, 336 hours before.
+    gap = hourly_index(days_before(20), days_before(19))
+    assert code == 0
+    assert model.seen[0].prices[gap].tolist() == [4 * row + 1.5 for row in range(1201, 1225)]
+    assert (f"{ALL_COLUMNS} H: forecast made, context of {CONTEXT_DAYS} days. 24 prices were "
+            "filled from 14 days before (2026-12-02).") in capsys.readouterr().out.splitlines()
+
+
+def test_a_zone_without_a_gap_and_a_zone_whose_gap_cannot_be_filled_have_no_filled_unit(tmp_path):
+    clients = {
+        ALL_COLUMNS: FakeClient(marked_raw()),
+        # 3 Oct, 80 days before D: its source, 26 Sep, lies before the window.
+        NO_OFFSHORE: FakeClient(without_price_days(marked_raw(), 80)),
+    }
+
+    code, config, stub, _ = run_job(tmp_path, clients)
+
+    assert code == 0
+    for experiment in EXPERIMENTS:
+        rows = status_rows(config, experiment)
+        assert [rows[zone]["made"] for zone in clients] == ["True", "True"]
+        assert [rows[zone]["filled_units"] for zone in clients] == ["0", "0"]
+        assert [rows[zone]["filled_days"] for zone in clients] == ["", ""]
+        assert [rows[zone]["context_days"] for zone in clients] == [str(CONTEXT_DAYS), "79"]
+        assert rows[NO_OFFSHORE]["context_start"] == "2026-10-04T00:00:00+02:00"
+    # The shorter context holds 79 days and the one more hour of 25 Oct, and no empty price.
+    targets = [call["inputs"][0]["target"] for call in stub.calls]
+    assert [len(target) for target in targets] == [CONTEXT_DAYS * 24, 79 * 24 + 1,
+                                                   CONTEXT_DAYS * 96, 79 * 96 + 4]
+    assert not any(np.isnan(target).any() for target in targets)
+
+
+@pytest.mark.parametrize("gap_days, line_end", [
+    ((), "."),
+    ((20,), ". {units} prices were filled from 7 days before (2026-12-02)."),
+    ((3, 32), ". {two_days} prices were filled from 7 days before (2026-11-20 2026-12-19)."),
+    ((80,), "."),
+])
+def test_the_line_of_a_zone_names_the_filled_prices_only_when_something_was_filled(
+        tmp_path, capsys, gap_days, line_end):
+    clients = {ALL_COLUMNS: FakeClient(without_price_days(marked_raw(), *gap_days))}
+
+    run_job(tmp_path, clients)
+
+    lines = capsys.readouterr().out.splitlines()
+    days = 79 if gap_days == (80,) else CONTEXT_DAYS
+    for experiment, units in PER_DAY.items():
+        end = line_end.format(units=units, two_days=2 * units)
+        assert f"{ALL_COLUMNS} {experiment}: forecast made, context of {days} days{end}" in lines
+    assert sum("filled from" in line for line in lines) == (0 if line_end == "." else 2)
+
+
+def test_the_line_of_one_filled_price_says_price_was(tmp_path, capsys):
+    raw = marked_raw()
+    # The four quarter-hours of 14:00 in market time on 2 Dec: one hourly price.
+    hour = quarter_hour_index(pd.Timestamp("2026-12-02 13:00", tz="UTC"),
+                              pd.Timestamp("2026-12-02 14:00", tz="UTC"))
+    clients = {ALL_COLUMNS: FakeClient({**raw, PRICES: raw[PRICES].drop(hour)})}
+
+    run_job(tmp_path, clients)
+
+    lines = capsys.readouterr().out.splitlines()
+    assert (f"{ALL_COLUMNS} H: forecast made, context of {CONTEXT_DAYS} days. 1 price was "
+            "filled from 7 days before (2026-12-02).") in lines
+    assert (f"{ALL_COLUMNS} Q: forecast made, context of {CONTEXT_DAYS} days. 4 prices were "
+            "filled from 7 days before (2026-12-02).") in lines
+
+
+def test_the_line_of_a_zone_without_a_forecast_names_its_filled_prices_too(tmp_path, capsys):
+    # 14 Dec and 21 Dec are empty. 14 Dec is filled from 7 Dec, and 21 Dec, the day before
+    # D, cannot be filled, so no day of context is left.
+    clients = {ALL_COLUMNS: FakeClient(without_price_days(marked_raw(), 8, 1))}
+
+    code, config, _, _ = run_job(tmp_path, clients)
+
+    lines = capsys.readouterr().out.splitlines()
+    assert code == 1
+    for experiment, units in PER_DAY.items():
+        row = status_rows(config, experiment)[ALL_COLUMNS]
+        assert (row["made"], row["context_days"]) == ("False", "0")
+        assert (row["filled_units"], row["filled_days"]) == (str(units), "2026-12-14")
+        assert (f"{ALL_COLUMNS} {experiment}: no forecast. {row['reason']} {units} prices were "
+                "filled from 7 days before (2026-12-14).") in lines
+
+
 # --- run: the gap rule, an empty answer and an unpublished input ---
 
 
 def test_the_gap_rule_from_the_download_to_the_status_file(tmp_path):
+    # A gap with an empty day 7 days before it cannot be filled. The earlier day is filled.
     clients = {
         ALL_COLUMNS: FakeClient(marked_raw()),
-        NO_OFFSHORE: FakeClient(without_price_day(marked_raw(), days_before(20))),
-        NO_SOLAR: FakeClient(without_price_day(marked_raw(), days_before(14))),
+        NO_OFFSHORE: FakeClient(without_price_days(marked_raw(), 27, 20)),
+        NO_SOLAR: FakeClient(without_price_days(marked_raw(), 21, 14)),
     }
 
     code, config, stub, _ = run_job(tmp_path, clients)
@@ -739,6 +1073,10 @@ def test_the_gap_rule_from_the_download_to_the_status_file(tmp_path):
         assert rows[NO_OFFSHORE]["reason"] == ""
         assert "13 whole days" in rows[NO_SOLAR]["reason"]
         assert str(MIN_DAYS) in rows[NO_SOLAR]["reason"]
+        # 25 Nov and 1 Dec, the earlier day of each pair, were filled.
+        assert [rows[zone]["filled_units"] for zone in ZONES] == [
+            "0", str(PER_DAY[experiment]), str(PER_DAY[experiment])]
+        assert [rows[zone]["filled_days"] for zone in ZONES] == ["", "2026-11-25", "2026-12-01"]
         assert sorted(path.name for path in folder.iterdir()) == [
             f"{ALL_COLUMNS}.parquet", f"{NO_OFFSHORE}.parquet", STATUS_FILE]
     # Two zones on two tables were forecast. No target holds an empty price.
@@ -766,6 +1104,7 @@ def test_a_zone_whose_price_answer_is_empty_is_not_made_with_zero_days(tmp_path,
         assert rows[NO_OFFSHORE]["context_days"] == "0"
         assert rows[NO_OFFSHORE]["context_start"] == DAY_START.isoformat()
         assert "0 whole days" in rows[NO_OFFSHORE]["reason"]
+        assert (rows[NO_OFFSHORE]["filled_units"], rows[NO_OFFSHORE]["filled_days"]) == ("0", "")
         assert rows[NO_OFFSHORE]["load_forecast"] == "0"
         assert not (day_folder(config, experiment) / f"{NO_OFFSHORE}.parquet").exists()
         assert f"{NO_OFFSHORE} {experiment}: no forecast" in printed.out
@@ -788,9 +1127,11 @@ def test_an_input_of_d_that_is_not_published_is_counted_and_the_zone_is_forecast
         assert [rows[zone]["wind_forecast"] for zone in ZONES] == [str(units)] * 3
         assert [rows[zone]["solar_forecast"] for zone in ZONES] == [str(units), str(units),
                                                                     NO_DATA]
-    # Nothing is filled: the wind forecast of D goes to the pipeline empty.
+    # No forecast input is filled: the wind forecast of D goes to the pipeline empty.
     assert all(np.isnan(call["inputs"][0]["future_covariates"]["wind_forecast"]).all()
                for call in stub.calls)
+    for experiment in EXPERIMENTS:
+        assert {row["filled_units"] for row in status_rows(config, experiment).values()} == {"0"}
 
 
 # --- run: a zone that cannot be cleaned, and a request error ---
@@ -815,7 +1156,8 @@ def test_a_zone_that_cannot_be_cleaned_is_marked_and_the_other_zones_are_forecas
         assert [rows[zone]["made"] for zone in ZONES] == ["True", "False", "True"]
         assert "prices: " in bad["reason"] and "1 repeated" in bad["reason"]
         assert "\n" not in bad["reason"]
-        assert [bad[column] for column in ("context_start", "context_days", *GROUPS)] == [""] * 5
+        assert [bad[column] for column in ("context_start", "context_days", "filled_units",
+                                           "filled_days", *GROUPS)] == [""] * 7
         assert bad["run_utc"] == "2026-12-21T09:00:00+00:00"
         assert sorted(path.name for path in day_folder(config, experiment).iterdir()) == [
             f"{ALL_COLUMNS}.parquet", f"{NO_SOLAR}.parquet", STATUS_FILE]
@@ -918,7 +1260,8 @@ def test_a_zone_that_gets_no_forecast_in_a_second_run_keeps_its_file_of_the_firs
     old_bytes = {experiment: path.read_bytes() for experiment, path in old_files.items()}
     all_files = files_under(tmp_path)
     clients = healthy_clients()
-    clients[NO_SOLAR] = FakeClient(without_price_day(marked_raw(), days_before(3)))
+    # 19 Dec cannot be filled, because 12 Dec is empty too. 2 days of prices stand after it.
+    clients[NO_SOLAR] = FakeClient(without_price_days(marked_raw(), 10, 3))
     capsys.readouterr()
 
     code, _, _, _ = run_job(tmp_path, clients)
@@ -942,7 +1285,8 @@ def test_a_zone_that_gets_no_forecast_in_a_second_run_keeps_its_file_of_the_firs
 
 def test_a_run_that_lacks_forecasts_ends_with_one_line_that_counts_them(tmp_path, capsys):
     clients = healthy_clients()
-    clients[NO_SOLAR] = FakeClient(without_price_day(marked_raw(), days_before(3)))
+    # 19 Dec cannot be filled, because 12 Dec is empty too. 2 days of prices stand after it.
+    clients[NO_SOLAR] = FakeClient(without_price_days(marked_raw(), 10, 3))
 
     code, config, _, _ = run_job(tmp_path, clients)
 
@@ -1015,7 +1359,8 @@ def test_only_a_run_after_the_gate_closure_says_so(tmp_path, capsys, clock, late
 def test_run_prints_the_day_the_window_one_line_per_zone_and_table_and_the_folder(tmp_path,
                                                                                   capsys):
     clients = healthy_clients()
-    clients[NO_SOLAR] = FakeClient(without_price_day(marked_raw(), days_before(20)))
+    # 2 Dec cannot be filled, because 25 Nov is empty too. 19 days of prices stand after it.
+    clients[NO_SOLAR] = FakeClient(without_price_days(marked_raw(), 27, 20))
 
     _, config, _, _ = run_job(tmp_path, clients)
 

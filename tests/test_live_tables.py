@@ -6,6 +6,7 @@ Files are written under tmp_path only, and no test touches data/. Moments are
 Prices are in EUR/MWh and the load, wind and solar values in MW.
 """
 
+import inspect
 import re
 from datetime import date
 from pathlib import Path
@@ -14,6 +15,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import requests
+from entsoe import EntsoePandasClient
 from entsoe.exceptions import NoMatchingDataError
 
 from epf.config import REPO_ROOT, load_config
@@ -22,6 +24,7 @@ from epf.data.entsoe_api import EntsoeRequestError
 from epf.data.market_time import expected_price_index, hourly_index, quarter_hour_index
 from epf.data.resolution import align_to_hours, align_to_quarter_hours
 from epf.data.validate import HOURLY, QUARTER_HOUR
+from epf.live import tables
 from epf.live.tables import (
     FORECAST_DATASETS,
     FORECASTS_FOLDER,
@@ -173,6 +176,12 @@ def test_the_layout_names_of_the_live_folder():
     assert (RAW_FOLDER, FORECASTS_FOLDER, STATUS_FILE) == ("raw", "forecasts", "status.csv")
 
 
+def test_the_status_columns_before_and_after_the_forecast_groups_stand_beside_the_file_name():
+    assert tables.FIRST_COLUMNS == ["zone", "made", "reason", "context_start", "context_days",
+                                    "filled_units", "filled_days"]
+    assert tables.LAST_COLUMNS == ["run_utc", "after_gate_closure"]
+
+
 def test_the_forecast_datasets_are_the_two_forecasts_and_not_the_actual_load():
     assert FORECAST_DATASETS == (LOAD, WIND_SOLAR)
     assert set(FORECAST_DATASETS) < set(COVARIATES)
@@ -238,6 +247,21 @@ def test_a_price_of_d_in_the_answer_is_not_saved_and_not_returned(tmp_path, late
     assert saved.index.max() == last_before_d
     assert (saved.index < DAY_START).all()
     assert len(saved) == len(raw[PRICES]) == CONTEXT_DAYS * 96
+
+
+def test_entsoe_py_asks_for_one_day_more_on_each_side_and_the_module_text_says_so():
+    # The installed entsoe-py widens the price request by one day on each side and cuts the
+    # answer to start through end, with end itself. No client is built here.
+    source = inspect.getsource(EntsoePandasClient.query_day_ahead_prices)
+    assert "start=start-pd.Timedelta(days=1)" in source
+    assert "end=end+pd.Timedelta(days=1)" in source
+    assert "series.truncate(before=start, after=end)" in source
+
+    text = " ".join(tables.__doc__.split())
+
+    assert "one day more on each side" in text
+    assert "[first, day_start) only" not in text
+    assert "No price at or after day_start is returned or saved" in text
 
 
 def test_the_forecasts_of_d_are_saved_and_returned(tmp_path):
@@ -431,6 +455,22 @@ def test_the_q_price_is_the_quarter_hour_price_and_a_missing_one_is_an_empty_row
     price = table.loc[table.index < DAY_START, "price"]
     assert price[utc("2026-12-14 09:15")] == 20.0
     assert price.index[price.isna()].tolist() == [utc("2026-12-16 17:30")]
+
+
+@pytest.mark.parametrize("table_name, per_day", [(HOURLY, 24), (QUARTER_HOUR, 96)])
+def test_live_table_fills_no_price_also_when_the_day_7_days_before_has_one(table_name, per_day):
+    raw = raw_window(FIRST, DAY_START, DAY_END)
+    gap_start, gap_end = market_time("2026-12-19"), market_time("2026-12-20")
+    prices = raw[PRICES]
+    raw[PRICES] = prices[(prices.index < gap_start) | (prices.index >= gap_end)]
+
+    table = live_table(raw, table_name, FIRST, DAY_START, DAY_END, SWITCH, [])
+
+    price = table.loc[table.index < DAY_START, "price"]
+    in_gap = (price.index >= gap_start) & (price.index < gap_end)
+    # 12 Dec, 7 days before, holds a price. The update job fills the gap later, in memory.
+    assert price[in_gap].isna().all() and int(in_gap.sum()) == per_day
+    assert price[~in_gap].notna().all()
 
 
 def test_an_hourly_price_before_the_first_15_minute_day_stays_as_it_is_on_h():
