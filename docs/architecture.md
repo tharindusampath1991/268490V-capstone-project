@@ -21,6 +21,8 @@ flowchart LR
     report[("Comparison files<br/>comparison_core.md,<br/>significance and slices<br/>files, result figures")]
     explore["Explore (EDA)<br/>price and driver figures,<br/>train days only, and<br/>feature frames to look at"]
     explore_files[("EDA files<br/>reports/figures<br/>data/features")]
+    update["5. Daily update<br/>download a short window<br/>from ENTSO-E, forecast the<br/>next day for every zone"]
+    live[("Live files<br/>data/live<br/>the raw window, the forecast<br/>and the status of each run")]
     config --> downloads
     downloads --> raw
     raw --> build
@@ -32,6 +34,8 @@ flowchart LR
     compare --> report
     processed --> explore
     explore --> explore_files
+    rule_and_models -->|"cut inputs, forecast"| update
+    update --> live
 ```
 <!-- diagram:end -->
 
@@ -78,6 +82,8 @@ A folder under `data/` is not in git. `NODES` names it by its key under `paths` 
 | Comparison files | data | `reports/results/comparison_core.md`, `reports/results/significance_core_validation.csv`, `reports/results/significance_core_validation.md`, `reports/results/significance_core_test.csv`, `reports/results/significance_core_test.md`, `reports/results/slices_core_validation.csv`, `reports/results/slices_core_validation.md`, `reports/results/slices_core_test.csv`, `reports/results/slices_core_test.md`, `reports/results/widening_core.csv`, and `results_relative_mae.png`, `results_forecast_week.png`, `results_significance_validation.png`, `results_significance_test.png`, `results_slices_H_validation.png`, `results_slices_Q_validation.png`, `results_slices_H_test.png` and `results_slices_Q_test.png` in `reports/figures` |
 | Explore (EDA) | command | `src/epf/eda/price_figures.py`, `src/epf/eda/driver_figures.py`, `src/epf/features/build.py` |
 | EDA files | data | The `eda1_*.png` and `eda2_*.png` files in `reports/figures`, and the folder of the config key `features`, `data/features` |
+| 5. Daily update | command | `src/epf/live/update.py` |
+| Live files | data | The folder of the config key `live`, `data/live` |
 
 ## The steps, one by one
 

@@ -55,6 +55,13 @@ def node_ids() -> list[str]:
     return [node.id for node in NODES]
 
 
+def node_of(node_id: str) -> architecture.Node:
+    """The node with an id. Fails with the id when no node has it."""
+    found = [node for node in NODES if node.id == node_id]
+    assert len(found) == 1, node_id
+    return found[0]
+
+
 def block_of(document: str) -> str:
     """The text between the two marker lines of a document."""
     return document.split(START_MARKER)[1].split(END_MARKER)[0]
@@ -131,6 +138,50 @@ def test_every_node_is_an_end_of_at_least_one_edge():
 def test_every_node_has_a_position_and_no_two_nodes_share_one():
     assert set(POSITIONS) == set(node_ids())
     assert len(set(POSITIONS.values())) == len(POSITIONS)
+
+
+# The lists: the daily update job and its files.
+
+def test_the_daily_update_is_a_command_node_whose_path_is_the_update_module():
+    update = node_of("update")
+
+    assert update.kind == COMMAND
+    assert update.paths == ("src/epf/live/update.py",)
+    assert update.key == ""
+
+
+def test_the_live_files_are_a_data_node_named_by_the_config_key_live_and_by_no_path():
+    live = node_of("live")
+
+    assert live.kind == DATA
+    assert live.key == "live"
+    assert live.paths == ()
+    assert load_config()["paths"]["live"] in label_text(live, load_config())
+
+
+def test_the_update_gets_the_rule_and_the_models_and_writes_the_live_files():
+    labels = {(edge.source, edge.target): edge.label for edge in EDGES}
+
+    assert ("update", "live") in labels
+    # The update job uses the leakage rule and the model as the backtest does.
+    assert labels[("rule_and_models", "update")] == labels[("rule_and_models", "backtest")]
+    assert labels[("rule_and_models", "update")] == "cut inputs, forecast"
+
+
+def test_no_arrow_leads_from_the_live_files_to_a_box_of_the_frozen_files():
+    frozen = ("raw", "processed", "results", "report")
+
+    assert "live" in node_ids()
+    assert set(frozen) < set(node_ids())
+    assert [edge for edge in EDGES if edge.source == "live" and edge.target in frozen] == []
+    # The update job writes the live files and no other box.
+    assert [edge.target for edge in EDGES if edge.source == "update"] == ["live"]
+
+
+def test_the_update_and_the_live_files_stand_in_the_top_row_right_of_the_module_box():
+    assert POSITIONS["rule_and_models"] == (2, 0)
+    assert POSITIONS["update"] == (3, 0)
+    assert POSITIONS["live"] == (4, 0)
 
 
 # The labels.
