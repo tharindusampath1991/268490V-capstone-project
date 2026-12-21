@@ -168,6 +168,8 @@ NODES = [
          "next day for every zone", COMMAND, ("src/epf/live/update.py",)),
     Node("live", "Live files\n{folder}\nthe raw window, the forecast\n"
          "and the status of each run", DATA, key="live"),
+    Node("dashboard", "6. Dashboard\nforecast, bands and cheapest\nhours per zone, for the next\n"
+         "day and for saved days", COMMAND, ("src/epf/dashboard/app.py",)),
 ]
 
 EDGES = [
@@ -184,6 +186,8 @@ EDGES = [
     Edge("explore", "explore_files"),
     Edge("rule_and_models", "update", "cut inputs, forecast"),
     Edge("update", "live"),
+    Edge("live", "dashboard"),
+    Edge("results", "dashboard"),
 ]
 
 POSITIONS = {   # id to (column, row). Column 0 is at the left and row 0 at the top.
@@ -192,6 +196,7 @@ POSITIONS = {   # id to (column, row). Column 0 is at the left and row 0 at the 
     "raw": (0, 2), "processed": (1, 2), "results": (2, 2), "report": (3, 2),   # written by a step
     "explore": (1, 3), "explore_files": (2, 3),                                # the side branch
     "update": (3, 0), "live": (4, 0),                                          # the daily update
+    "dashboard": (4, 1),                                                       # the page
 }
 
 

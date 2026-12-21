@@ -184,6 +184,32 @@ def test_the_update_and_the_live_files_stand_in_the_top_row_right_of_the_module_
     assert POSITIONS["live"] == (4, 0)
 
 
+# The lists: the dashboard page.
+
+def test_the_dashboard_is_a_command_node_whose_path_is_the_page():
+    dashboard = node_of("dashboard")
+
+    assert dashboard.kind == COMMAND
+    assert dashboard.paths == ("src/epf/dashboard/app.py",)
+    assert dashboard.key == ""
+
+
+def test_the_dashboard_reads_the_live_files_and_the_results_and_writes_no_box():
+    labels = {(edge.source, edge.target): edge.label for edge in EDGES}
+
+    assert labels[("live", "dashboard")] == ""
+    assert labels[("results", "dashboard")] == ""
+    assert sorted(edge.source for edge in EDGES if edge.target == "dashboard") == [
+        "live", "results"]
+    # The page only reads: no arrow leads out of it.
+    assert [edge.target for edge in EDGES if edge.source == "dashboard"] == []
+
+
+def test_the_dashboard_stands_under_the_live_files():
+    assert POSITIONS["live"] == (4, 0)
+    assert POSITIONS["dashboard"] == (4, 1)
+
+
 # The labels.
 
 def test_the_label_of_an_ignored_folder_is_built_from_the_config_value():

@@ -23,6 +23,7 @@ flowchart LR
     explore_files[("EDA files<br/>reports/figures<br/>data/features")]
     update["5. Daily update<br/>download a short window<br/>from ENTSO-E, forecast the<br/>next day for every zone"]
     live[("Live files<br/>data/live<br/>the raw window, the forecast<br/>and the status of each run")]
+    dashboard["6. Dashboard<br/>forecast, bands and cheapest<br/>hours per zone, for the next<br/>day and for saved days"]
     config --> downloads
     downloads --> raw
     raw --> build
@@ -36,6 +37,8 @@ flowchart LR
     explore --> explore_files
     rule_and_models -->|"cut inputs, forecast"| update
     update --> live
+    live --> dashboard
+    results --> dashboard
 ```
 <!-- diagram:end -->
 
@@ -84,6 +87,7 @@ A folder under `data/` is not in git. `NODES` names it by its key under `paths` 
 | EDA files | data | The `eda1_*.png` and `eda2_*.png` files in `reports/figures`, and the folder of the config key `features`, `data/features` |
 | 5. Daily update | command | `src/epf/live/update.py` |
 | Live files | data | The folder of the config key `live`, `data/live` |
+| 6. Dashboard | command | `src/epf/dashboard/app.py` |
 
 ## The steps, one by one
 

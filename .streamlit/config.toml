@@ -1,0 +1,9 @@
+# Settings of Streamlit for the dashboard page, src/epf/dashboard/app.py.
+
+[server]
+# The first start asks nothing: no prompt for an email address in the terminal.
+showEmailPrompt = false
+
+[browser]
+# No usage data is sent to Streamlit.
+gatherUsageStats = false

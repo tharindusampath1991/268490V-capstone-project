@@ -1,0 +1,734 @@
+"""Tests for the dashboard page, src/epf/dashboard/app.py.
+
+Streamlit's AppTest runs the page file inside the test process, as the script
+__main__, without a server and without a browser. A test hands the page its
+config by replacing epf.config.load_config: the page imports that name anew on
+every run, so it gets the replacement.
+
+The config is the project config with its forecast, live and results folders
+under tmp_path. Every file is built here by hand: small live files with their
+status file, small saved forecast files and a small quantile results file. No
+test uses the network or opens a file under data/. Frames have a UTC index, a
+delivery day is a day in market time, Europe/Berlin, and prices are in EUR/MWh.
+The layout of the page has no test.
+"""
+
+import re
+import sys
+import tomllib
+from datetime import date, timedelta
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")   # draws to memory, so no window opens
+
+import matplotlib.pyplot as plt
+import numpy as np
+import pandas as pd
+import pytest
+import streamlit
+from streamlit.testing.v1 import AppTest
+
+from epf.config import REPO_ROOT, load_config, ordered_zones
+from epf.dashboard.loaders import split_days
+from epf.data.market_time import hourly_index, quarter_hour_index
+from epf.data.splits import TEST, VALIDATION
+from epf.evaluation.backtest import ACTUAL, EXPERIMENTS, FORECAST
+from epf.evaluation.quantiles import KIND
+from epf.evaluation.results import append_rows, results_path, write_forecasts
+from epf.live.tables import FORECASTS_FOLDER, STATUS_FILE
+
+APP_PATH = REPO_ROOT / "src" / "epf" / "dashboard" / "app.py"
+STREAMLIT_CONFIG = REPO_ROOT / ".streamlit" / "config.toml"
+GUARD = 'if __name__ == "__main__":\n    main()\n'
+TIMEOUT = 120           # seconds for one run of the page. The first run imports its modules.
+
+CONFIG = load_config()
+MARKET_TZ = CONFIG["market"]["timezone"]
+ZONES = [zone.key for zone in ordered_zones(CONFIG)]
+ZONE, OTHER_ZONE, THIRD_ZONE = ZONES[:3]
+LIVE_MODEL = CONFIG["live"]["model"]
+INTERVALS = CONFIG["dashboard"]["intervals"]
+MODELS = CONFIG["backtest"]["test_models"]
+FIRST_MODEL = MODELS[0]                                    # the model picker opens with it
+BANDED = next(model for model in MODELS if model in INTERVALS)
+QUANTILE_COLUMNS = [f"quantile_{level:g}" for level in CONFIG["backtest"]["quantile_levels"]]
+MAKE_INDEX = {"H": hourly_index, "Q": quarter_hour_index}
+UNITS_PER_HOUR = {"H": 1, "Q": 4}
+HOURS = CONFIG["dashboard"]["default_hours"]
+SAVED_DAY = split_days(CONFIG, VALIDATION)[0]              # the day picker opens with it
+LIVE_DAY = date(2026, 12, 22)
+LONG_DAY = date(2026, 10, 25)                              # 25 hours in market time
+REASON = "13 whole days of prices stand after the newest empty price, and 14 are needed."
+NEXT_DAY, SAVED_DAYS = 0, 1                                # the places of the two tabs
+WIDGETS = {"zone": "selectbox", "table": "radio", "hours": "slider",   # key to kind of widget
+           "split": "selectbox", "day": "selectbox", "model": "selectbox"}
+
+
+@pytest.fixture(autouse=True)
+def leave_the_process_as_it_was():
+    """Close the figures of a test and put back the main module of the process.
+
+    A run of AppTest leaves the module of the page under sys.modules["__main__"].
+    The tests after this file get back the one that was there.
+    """
+    main_module = sys.modules["__main__"]
+    yield
+    plt.close("all")
+    sys.modules["__main__"] = main_module
+
+
+def tmp_config(tmp_path: Path) -> dict:
+    """The project config with its forecast, live and results folders under tmp_path."""
+    folders = {key: str(tmp_path / key) for key in ("forecasts", "live", "results")}
+    return {**CONFIG, "paths": {**CONFIG["paths"], **folders}}
+
+
+def run_page(monkeypatch, config: dict) -> AppTest:
+    """Run the page file once, with a config in the place of the project config."""
+    monkeypatch.setattr("epf.config.load_config", lambda: config)
+    return AppTest.from_file(str(APP_PATH), default_timeout=TIMEOUT).run()
+
+
+def errors(page: AppTest) -> list[str]:
+    """The messages of the exceptions that a run of the page showed."""
+    return [error.value for error in page.exception]
+
+
+def lines(block) -> list[str]:
+    """Every line of text of the page or of one tab: plain lines, notes and warnings."""
+    return [element.value for kind in (block.markdown, block.info, block.warning)
+            for element in kind]
+
+
+def lines_with(block, *parts: str) -> list[str]:
+    """The lines of a block that hold every one of the given parts."""
+    return [line for line in lines(block) if all(part in line for part in parts)]
+
+
+def pick(page: AppTest, **values) -> AppTest:
+    """Set widgets by their key, as a visitor would, and run the page again."""
+    for key, value in values.items():
+        getattr(page, WIDGETS[key])(key=key).set_value(value)
+    return page.run()
+
+
+def moment(day: date) -> pd.Timestamp:
+    """00:00 market time on a day."""
+    return pd.Timestamp(day, tz=MARKET_TZ)
+
+
+def day_index(experiment: str, first: date, last: date) -> pd.DatetimeIndex:
+    """The market time units of the days first to last, in UTC."""
+    return MAKE_INDEX[experiment](moment(first), moment(last + timedelta(days=1)))
+
+
+def point_frame(index: pd.DatetimeIndex, level: float = 50.0) -> pd.DataFrame:
+    """A point forecast file: a forecast that rises by 1 per unit and the actual price 3 above."""
+    forecast = level + np.arange(len(index), dtype=float)
+    return pd.DataFrame({FORECAST: forecast, ACTUAL: forecast + 3.0}, index=index)
+
+
+def quantile_frame(index: pd.DatetimeIndex, level: float = 50.0) -> pd.DataFrame:
+    """A quantile file: five levels 10 apart around the same rising line, and an actual price."""
+    middle = level + np.arange(len(index), dtype=float)
+    columns = {name: middle + 10.0 * (place - 2) for place, name in enumerate(QUANTILE_COLUMNS)}
+    return pd.DataFrame({**columns, ACTUAL: middle + 3.0}, index=index)
+
+
+def live_frame(experiment: str, day: date, level: float = 50.0) -> pd.DataFrame:
+    """A live forecast file: the five quantile columns on the units of D, and no actual price."""
+    return quantile_frame(day_index(experiment, day, day), level).drop(columns=ACTUAL)
+
+
+def save(config: dict, name: str, experiment: str, split: str, zone: str,
+         frame: pd.DataFrame) -> None:
+    """Write a forecast file where the backtest and the interval commands write theirs."""
+    write_forecasts(Path(config["paths"]["forecasts"]), name, experiment, split, zone, frame)
+
+
+def status_row(zone: str, made: bool = True, reason: str = "", late: bool = False,
+               **groups) -> dict:
+    """One row of a status file, with the forecast groups that the caller names."""
+    return {"zone": zone, "made": made, "reason": reason,
+            "context_start": "2026-09-29T00:00:00+02:00", "context_days": 84, **groups,
+            "run_utc": "2026-12-21T09:30:00+00:00", "after_gate_closure": late}
+
+
+def save_live(config: dict, experiment: str, day: date, rows: list[dict],
+              frames: dict[str, pd.DataFrame]) -> Path:
+    """Write the status file and the forecast files of one live day, and return its folder."""
+    folder = (Path(config["paths"]["live"]) / FORECASTS_FOLDER / LIVE_MODEL / experiment
+              / day.isoformat())
+    folder.mkdir(parents=True)
+    text = pd.DataFrame(rows).to_csv(index=False, lineterminator="\n")
+    (folder / STATUS_FILE).write_bytes(text.encode("utf-8"))
+    for zone, frame in frames.items():
+        frame.to_parquet(folder / f"{zone}.parquet")
+    return folder
+
+
+def save_coverage(config: dict) -> None:
+    """Write one test-day row per interval name, table and zone to the quantile results file."""
+    rows = [{"run_started_utc": "2026-12-19T15:00:00Z", "model": name, "split": TEST,
+             "experiment": experiment, "zone": zone, "mean_pinball": 5.0, "coverage_50": 0.4585,
+             "width_50": 20.0, "coverage_90": 0.8714, "width_90": 60.0}
+            for name in INTERVALS.values() for experiment in MAKE_INDEX for zone in ZONES]
+    append_rows(results_path(Path(config["paths"]["results"]), KIND, "core"), pd.DataFrame(rows))
+
+
+def zone_level(zone: str) -> float:
+    """The first forecast price of a zone in the files of fill: 100, 200 and so on."""
+    return 100.0 * (ZONES.index(zone) + 1)
+
+
+def fill(config: dict) -> None:
+    """Write a live day and a saved day for every zone on both tables, and the coverage rows.
+
+    The saved day is the first validation day, for the first model of the model
+    picker and for a model with saved quantiles. Every zone has its own price level.
+    """
+    for experiment in MAKE_INDEX:
+        save_live(config, experiment, LIVE_DAY,
+                  [status_row(zone, first_group=0, second_group="no data in the window")
+                   for zone in ZONES],
+                  {zone: live_frame(experiment, LIVE_DAY, zone_level(zone)) for zone in ZONES})
+        index = day_index(experiment, SAVED_DAY, SAVED_DAY + timedelta(days=1))
+        for zone in ZONES:
+            points = point_frame(index, zone_level(zone))
+            save(config, FIRST_MODEL, experiment, VALIDATION, zone, points)
+            save(config, BANDED, experiment, VALIDATION, zone, points)
+            save(config, INTERVALS[BANDED], experiment, VALIDATION, zone,
+                 quantile_frame(index, zone_level(zone)))
+    save_coverage(config)
+
+
+def files_under(folder: Path) -> dict[Path, bytes]:
+    """Every file under a folder with its content."""
+    return {path: path.read_bytes() for path in folder.rglob("*") if path.is_file()}
+
+
+def table_of(block) -> pd.DataFrame:
+    """The one table of a tab: its cheapest market time units."""
+    assert len(block.dataframe) == 1
+    return block.dataframe[0].value
+
+
+# Nothing is saved yet.
+
+def test_with_empty_folders_the_page_says_that_no_live_forecast_exists_yet(tmp_path, monkeypatch):
+    page = run_page(monkeypatch, tmp_config(tmp_path))
+
+    assert errors(page) == []
+    assert [tab.label for tab in page.tabs] == ["Next day", "Saved days"]
+    next_day, saved_days = page.tabs[NEXT_DAY], page.tabs[SAVED_DAYS]
+    assert len(lines_with(next_day, "No live forecast exists yet",
+                          "python -m epf.live.update")) == 1
+    assert len(lines_with(saved_days, "No saved forecast exists")) == 1
+    assert len(page.image) == 0 and len(page.dataframe) == 0
+    assert list(tmp_path.rglob("*")) == []
+
+
+def test_the_caption_says_that_the_page_only_reads_files(tmp_path, monkeypatch):
+    page = run_page(monkeypatch, tmp_config(tmp_path))
+
+    assert len(page.title) == 1
+    assert len(page.caption) == 1
+    assert "only reads" in page.caption[0].value
+
+
+# The sidebar.
+
+def test_the_zone_picker_has_one_option_per_zone_in_the_order_of_ordered_zones(
+        tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    # The first zone of the file moves to the group extra, so ordered_zones puts it last.
+    config["zones"] = [{**CONFIG["zones"][0], "group": "extra"}, *CONFIG["zones"][1:]]
+    in_order = [zone.key for zone in ordered_zones(config)]
+
+    page = run_page(monkeypatch, config)
+
+    assert errors(page) == []
+    assert in_order == [*ZONES[1:], ZONES[0]] and len(in_order) == 7
+    assert page.sidebar.selectbox(key="zone").options == in_order
+    assert page.selectbox(key="zone").value == in_order[0]
+
+
+def test_the_table_picker_has_the_experiments_of_the_backtest(tmp_path, monkeypatch):
+    page = run_page(monkeypatch, tmp_config(tmp_path))
+
+    table = page.sidebar.radio(key="table")
+    assert table.value == "H"
+    assert len(table.options) == len(EXPERIMENTS) == 2
+    assert [label[0] for label in table.options] == list(EXPERIMENTS)
+    assert "hourly" in table.options[0] and "15-minute" in table.options[1]
+
+
+def test_the_hours_slider_runs_from_1_to_max_hours_and_opens_at_default_hours(
+        tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    config["dashboard"] = {**CONFIG["dashboard"], "default_hours": 3, "max_hours": 9}
+
+    slider = run_page(monkeypatch, config).sidebar.slider(key="hours")
+
+    assert (slider.min, slider.max, slider.value) == (1, 9, 3)
+
+    slider = run_page(monkeypatch, tmp_config(tmp_path)).slider(key="hours")
+
+    assert (slider.min, slider.max, slider.value) == (1, CONFIG["dashboard"]["max_hours"], HOURS)
+
+
+# Every zone on both tables.
+
+@pytest.mark.parametrize("experiment", list(EXPERIMENTS))
+def test_every_zone_shows_its_own_forecast_on_both_tabs(tmp_path, monkeypatch, experiment):
+    config = tmp_config(tmp_path)
+    fill(config)
+    page = run_page(monkeypatch, config)
+    units = HOURS * UNITS_PER_HOUR[experiment]
+
+    for zone in ZONES:
+        page = pick(page, zone=zone, table=experiment)
+
+        assert errors(page) == [], zone
+        for tab in (page.tabs[NEXT_DAY], page.tabs[SAVED_DAYS]):
+            assert len(tab.image) == 1, zone
+            cheapest = table_of(tab)
+            assert len(cheapest) == units, zone
+            # The files rise by 1 per unit from the level of the zone, so the first units
+            # of the day are the cheapest ones.
+            assert list(cheapest.iloc[:, 1]) == [zone_level(zone) + n for n in range(units)]
+        assert len(lines_with(page.tabs[NEXT_DAY], zone, "test days")) == 1, zone
+    assert plt.get_fignums() == []
+
+
+# The tab Next day.
+
+def test_next_day_shows_the_status_the_chart_the_cheapest_units_and_the_coverage(
+        tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    fill(config)
+
+    tab = run_page(monkeypatch, config).tabs[NEXT_DAY]
+
+    # The run time of the status row is 09:30 UTC, which is 10:30 in market time.
+    assert len(lines_with(tab, str(LIVE_DAY), LIVE_MODEL, "2026-12-21 10:30")) == 1
+    assert len(lines_with(tab, "84 days", "2026-09-29")) == 1
+    # One line per forecast group of the status row, with its value as the file holds it.
+    assert len(lines_with(tab, "first_group", ": 0")) == 1
+    assert len(lines_with(tab, "second_group", "no data in the window")) == 1
+    assert lines_with(tab, "gate closure") == []
+    assert len(tab.image) == 1
+    cheapest = table_of(tab)
+    assert list(cheapest.columns) == ["Time, market time", "Forecast, EUR/MWh"]
+    assert list(cheapest.iloc[:, 0]) == ["00:00 CET", "01:00 CET", "02:00 CET", "03:00 CET"]
+    assert list(cheapest.iloc[:, 1]) == [100.0, 101.0, 102.0, 103.0]
+    coverage = lines_with(tab, "test days", INTERVALS[LIVE_MODEL])
+    assert len(coverage) == 1
+    assert "45.9%" in coverage[0] and "87.1%" in coverage[0]
+    assert "50% band" in coverage[0] and "90% band" in coverage[0]
+
+
+def test_next_day_shows_the_newest_live_day_and_reads_the_files_again_on_every_run(
+        tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    older, newer = LIVE_DAY - timedelta(days=1), LIVE_DAY + timedelta(days=1)
+    for day, level in ((LIVE_DAY, 300.0), (older, 200.0)):
+        save_live(config, "H", day, [status_row(ZONE)], {ZONE: live_frame("H", day, level)})
+
+    page = run_page(monkeypatch, config)
+
+    assert len(lines_with(page.tabs[NEXT_DAY], f"Delivery day **{LIVE_DAY}**")) == 1
+    assert table_of(page.tabs[NEXT_DAY]).iloc[0, 1] == 300.0
+
+    # The update job ran again, for the next day. The page keeps nothing from its last run.
+    save_live(config, "H", newer, [status_row(ZONE)], {ZONE: live_frame("H", newer, 400.0)})
+    page = page.run()
+
+    assert errors(page) == []
+    assert len(lines_with(page.tabs[NEXT_DAY], f"Delivery day **{newer}**")) == 1
+    assert table_of(page.tabs[NEXT_DAY]).iloc[0, 1] == 400.0
+
+
+def test_a_run_after_the_gate_closure_is_named(tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    save_live(config, "H", LIVE_DAY, [status_row(ZONE, late=True)],
+              {ZONE: live_frame("H", LIVE_DAY)})
+
+    page = run_page(monkeypatch, config)
+
+    assert errors(page) == []
+    late = lines_with(page.tabs[NEXT_DAY], "after the gate closure")
+    assert len(late) == 1
+    assert f"{CONFIG['live']['gate_closure_hour']}:00" in late[0]
+    assert "No price of the delivery day" in late[0]
+    assert len(page.tabs[NEXT_DAY].image) == 1
+
+
+def test_a_run_before_the_gate_closure_is_not_named_when_the_status_holds_it_as_text(
+        tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    # One empty cell turns the column into text, so the row of the zone holds "False".
+    save_live(config, "H", LIVE_DAY,
+              [status_row(ZONE), {**status_row(OTHER_ZONE), "after_gate_closure": ""}],
+              {ZONE: live_frame("H", LIVE_DAY), OTHER_ZONE: live_frame("H", LIVE_DAY)})
+
+    page = run_page(monkeypatch, config)
+
+    assert errors(page) == []
+    assert len(page.tabs[NEXT_DAY].image) == 1
+    assert lines_with(page.tabs[NEXT_DAY], "gate closure") == []
+
+    page = pick(page, zone=OTHER_ZONE)                    # the empty cell is no late run either
+
+    assert errors(page) == []
+    assert lines_with(page.tabs[NEXT_DAY], "gate closure") == []
+
+
+def test_a_zone_that_the_status_marks_as_not_made_shows_its_reason_and_no_chart(
+        tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    save_live(config, "H", LIVE_DAY,
+              [status_row(ZONE), status_row(OTHER_ZONE, made=False, reason=REASON)],
+              {ZONE: live_frame("H", LIVE_DAY), OTHER_ZONE: live_frame("H", LIVE_DAY)})
+
+    page = pick(run_page(monkeypatch, config), zone=OTHER_ZONE)
+
+    tab = page.tabs[NEXT_DAY]
+    assert errors(page) == []
+    assert len(lines_with(tab, OTHER_ZONE, REASON)) == 1
+    assert len(tab.image) == 0 and len(tab.dataframe) == 0
+
+
+def test_a_status_file_with_empty_cells_and_text_values_raises_nothing(tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    reason = "The downloaded data cannot be cleaned. prices: a timestamp stands twice."
+    # The row of a zone that could not be cleaned holds made and reason only. Its empty
+    # cells turn the numbers of the other rows into text, such as "84".
+    failed = {**status_row(OTHER_ZONE, made=False, reason=reason, first_group="",
+                           second_group=""), "context_start": "", "context_days": ""}
+    save_live(config, "H", LIVE_DAY, [status_row(ZONE, first_group=0, second_group=3), failed],
+              {ZONE: live_frame("H", LIVE_DAY)})
+
+    page = run_page(monkeypatch, config)
+
+    tab = page.tabs[NEXT_DAY]
+    assert errors(page) == []
+    assert len(lines_with(tab, "84 days", "2026-09-29")) == 1
+    assert len(lines_with(tab, "first_group", ": 0")) == 1
+    assert len(lines_with(tab, "second_group", ": 3")) == 1
+    assert len(tab.image) == 1
+
+    page = pick(page, zone=OTHER_ZONE)
+
+    tab = page.tabs[NEXT_DAY]
+    assert errors(page) == []
+    assert len(lines_with(tab, OTHER_ZONE, reason)) == 1
+    assert lines_with(tab, "first_group") == []
+    assert len(tab.image) == 0
+
+
+def test_a_zone_without_a_status_row_and_a_made_zone_without_a_file_get_one_line_each(
+        tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    save_live(config, "H", LIVE_DAY, [status_row(ZONE), status_row(OTHER_ZONE)],
+              {ZONE: live_frame("H", LIVE_DAY)})
+
+    page = pick(run_page(monkeypatch, config), zone=THIRD_ZONE)       # no row in the status file
+
+    tab = page.tabs[NEXT_DAY]
+    assert errors(page) == []
+    assert len(lines_with(tab, "No live forecast exists", THIRD_ZONE, str(LIVE_DAY))) == 1
+    assert len(tab.image) == 0
+
+    page = pick(page, zone=OTHER_ZONE)                                 # made, and no file
+
+    tab = page.tabs[NEXT_DAY]
+    assert errors(page) == []
+    assert len(lines_with(tab, OTHER_ZONE, "file is missing")) == 1
+    assert len(tab.image) == 0
+
+    page = pick(page, zone=ZONE, table="Q")                            # no live day on this table
+
+    assert errors(page) == []
+    assert len(lines_with(page.tabs[NEXT_DAY], "No live forecast exists yet")) == 1
+
+
+def test_the_two_hours_at_two_of_the_day_of_25_hours_stand_apart_in_the_table(
+        tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    frame = live_frame("H", LONG_DAY, level=500.0)
+    assert len(frame) == 25
+    frame.iloc[2] = [1.0, 2.0, 3.0, 4.0, 5.0]       # 02:00 summer time
+    frame.iloc[3] = [2.0, 3.0, 4.0, 5.0, 6.0]       # 02:00 winter time, one hour later
+    save_live(config, "H", LONG_DAY, [status_row(ZONE)], {ZONE: frame})
+
+    page = pick(run_page(monkeypatch, config), hours=2)
+
+    assert errors(page) == []
+    cheapest = table_of(page.tabs[NEXT_DAY])
+    assert list(cheapest.iloc[:, 0]) == ["02:00 CEST", "02:00 CET"]
+    assert list(cheapest.iloc[:, 1]) == [3.0, 4.0]                    # the median of each row
+
+
+# The cheapest hours.
+
+@pytest.mark.parametrize("experiment", list(EXPERIMENTS))
+def test_the_slider_sets_the_hours_and_an_hour_is_four_units_on_the_15_minute_table(
+        tmp_path, monkeypatch, experiment):
+    config = tmp_config(tmp_path)
+    fill(config)
+
+    page = pick(run_page(monkeypatch, config), table=experiment, hours=2)
+
+    assert errors(page) == []
+    for tab in (page.tabs[NEXT_DAY], page.tabs[SAVED_DAYS]):
+        assert len(table_of(tab)) == 2 * UNITS_PER_HOUR[experiment]
+    last = {"H": "01:00 CET", "Q": "01:45 CET"}[experiment]
+    assert table_of(page.tabs[NEXT_DAY]).iloc[-1, 0] == last
+
+
+@pytest.mark.parametrize("kind", ["no value", "one row"])
+def test_a_forecast_without_a_value_and_a_frame_of_one_row_get_a_chart_without_marks(
+        tmp_path, monkeypatch, kind):
+    config = tmp_config(tmp_path)
+    live = live_frame("H", LIVE_DAY)
+    saved = point_frame(day_index("H", SAVED_DAY, SAVED_DAY))
+    if kind == "no value":
+        live[:] = np.nan
+        saved[FORECAST] = np.nan
+    else:
+        live, saved = live.iloc[:1], saved.iloc[:1]
+    save_live(config, "H", LIVE_DAY, [status_row(ZONE)], {ZONE: live})
+    save(config, FIRST_MODEL, "H", VALIDATION, ZONE, saved)
+
+    page = run_page(monkeypatch, config)
+
+    assert errors(page) == []
+    for tab in (page.tabs[NEXT_DAY], page.tabs[SAVED_DAYS]):
+        assert len(tab.image) == 1
+        assert len(tab.dataframe) == 0
+        assert len(lines_with(tab, "No cheapest hours are marked")) == 1
+    assert plt.get_fignums() == []
+
+
+# The tab Saved days.
+
+def test_saved_days_has_pickers_for_the_split_the_day_and_the_model(tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    fill(config)
+
+    page = run_page(monkeypatch, config)
+
+    tab = page.tabs[SAVED_DAYS]
+    split, day, model = (tab.selectbox(key=key) for key in ("split", "day", "model"))
+    assert split.options == CONFIG["dashboard"]["history_splits"] == [VALIDATION, TEST]
+    assert day.options == [str(each) for each in split_days(CONFIG, VALIDATION)]
+    assert model.options == MODELS and len(MODELS) == 8
+    assert (split.value, day.value, model.value) == (VALIDATION, SAVED_DAY, FIRST_MODEL)
+    assert len(page.tabs[NEXT_DAY].selectbox) == 0
+
+
+def test_saved_days_shows_the_actual_price_beside_the_forecast(tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    fill(config)
+
+    tab = run_page(monkeypatch, config).tabs[SAVED_DAYS]
+
+    assert len(tab.image) == 1
+    cheapest = table_of(tab)
+    assert list(cheapest.columns) == ["Time, market time", "Forecast, EUR/MWh",
+                                      "Actual price, EUR/MWh"]
+    # The first validation day is in summer time.
+    assert list(cheapest.iloc[:, 0]) == ["00:00 CEST", "01:00 CEST", "02:00 CEST", "03:00 CEST"]
+    assert list(cheapest.iloc[:, 1]) == [100.0, 101.0, 102.0, 103.0]
+    assert list(cheapest.iloc[:, 2]) == [103.0, 104.0, 105.0, 106.0]
+
+
+def test_saved_days_says_whether_bands_are_shown_and_gives_the_coverage_of_a_banded_model(
+        tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    fill(config)
+
+    page = run_page(monkeypatch, config)                       # the first model has no bands
+
+    tab = page.tabs[SAVED_DAYS]
+    assert FIRST_MODEL not in INTERVALS
+    assert len(lines_with(tab, "No bands", FIRST_MODEL)) == 1
+    assert all(model in lines_with(tab, "No bands")[0] for model in INTERVALS)
+    assert lines_with(tab, "test days") == []
+
+    page = pick(page, model=BANDED)
+
+    tab = page.tabs[SAVED_DAYS]
+    assert errors(page) == []
+    assert lines_with(tab, "No bands") == []
+    assert len(lines_with(tab, "bands", INTERVALS[BANDED])) >= 1
+    coverage = lines_with(tab, "test days", INTERVALS[BANDED], ZONE)
+    assert len(coverage) == 1
+    assert "45.9%" in coverage[0] and "87.1%" in coverage[0]
+    assert len(tab.image) == 1
+
+
+def test_a_banded_model_whose_quantile_file_is_missing_is_drawn_without_bands_and_says_so(
+        tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    save(config, BANDED, "H", VALIDATION, ZONE, point_frame(day_index("H", SAVED_DAY, SAVED_DAY)))
+
+    page = pick(run_page(monkeypatch, config), model=BANDED)
+
+    tab = page.tabs[SAVED_DAYS]
+    assert errors(page) == []
+    assert BANDED in INTERVALS
+    assert len(tab.image) == 1 and len(tab.dataframe) == 1
+    assert len(lines_with(tab, "No bands", BANDED)) == 1
+
+
+def test_a_choice_without_a_saved_forecast_gets_one_line_and_no_chart(tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    fill(config)
+    page = run_page(monkeypatch, config)
+
+    page = pick(page, split=TEST)                              # no file of the test days
+
+    tab = page.tabs[SAVED_DAYS]
+    first_test_day = split_days(CONFIG, TEST)[0]
+    assert errors(page) == []
+    # The day picker left the validation day and opens with the first day of the new split.
+    assert tab.selectbox(key="day").value == first_test_day
+    assert len(lines_with(tab, "No saved forecast exists", FIRST_MODEL, ZONE,
+                          str(first_test_day))) == 1
+    assert len(tab.image) == 0 and len(tab.dataframe) == 0
+
+    page = pick(pick(page, split=VALIDATION), day=SAVED_DAY + timedelta(days=5))   # not in the file
+
+    assert errors(page) == []
+    assert len(lines_with(page.tabs[SAVED_DAYS], "No saved forecast exists")) == 1
+
+    page = pick(page, day=SAVED_DAY, model=MODELS[-1])                # no file of this model
+
+    assert errors(page) == []
+    assert len(lines_with(page.tabs[SAVED_DAYS], "No saved forecast exists", MODELS[-1])) == 1
+    assert len(page.tabs[NEXT_DAY].image) == 1                  # the other tab still draws
+
+
+# The figures and the files.
+
+def test_no_figure_stays_open_after_a_run(tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    fill(config)
+
+    page = run_page(monkeypatch, config)
+
+    assert len(page.image) == 2
+    assert plt.get_fignums() == []
+
+    page = pick(page, zone=OTHER_ZONE, table="Q", model=BANDED)
+
+    assert len(page.image) == 2
+    assert plt.get_fignums() == []
+
+
+def test_the_page_closes_each_chart_before_it_draws_the_next(tmp_path, monkeypatch):
+    # Streamlit closes every pyplot figure when a run ends, so the test before this one
+    # would also pass on a page that closes nothing. Here the open figures are counted
+    # while the run draws: at each chart only that chart is open.
+    config = tmp_config(tmp_path)
+    fill(config)
+    show, open_figures = streamlit.pyplot, []
+
+    def counting(figure, **options):
+        """Stand in for st.pyplot: note the open figures, then show the figure."""
+        open_figures.append(len(plt.get_fignums()))
+        return show(figure, **options)
+
+    monkeypatch.setattr("streamlit.pyplot", counting)
+
+    page = run_page(monkeypatch, config)
+
+    assert errors(page) == []
+    assert len(page.image) == 2
+    assert open_figures == [1, 1]
+
+
+def test_the_page_draws_in_memory_whatever_backend_was_set(tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    fill(config)
+    matplotlib.use("svg")
+    try:
+        page = run_page(monkeypatch, config)
+        backend = matplotlib.get_backend()
+    finally:
+        matplotlib.use("Agg")
+
+    assert errors(page) == []
+    assert backend.lower() == "agg"
+
+
+def test_the_page_writes_no_file(tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    fill(config)
+    before = files_under(tmp_path)
+
+    page = run_page(monkeypatch, config)
+    page = pick(page, zone=OTHER_ZONE, table="Q", hours=6, model=BANDED)
+    page = pick(page, split=TEST, zone=THIRD_ZONE, table="H")
+
+    assert errors(page) == []
+    # Per table: a status file and 7 live files, and 3 saved files per zone. Then the results file.
+    assert len(before) == 2 * (1 + 7 + 3 * 7) + 1
+    assert files_under(tmp_path) == before
+
+
+# main: the config of the caller.
+
+def test_main_uses_the_config_it_is_given_and_does_not_load_one(tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    config["dashboard"] = {**CONFIG["dashboard"], "default_hours": 3, "max_hours": 9}
+
+    def refuse():
+        raise AssertionError("main loaded the project config")
+
+    def script(config):
+        from epf.dashboard.app import main
+        main(config)
+
+    # The page module is imported here as a module, not run as a script, so it shows nothing.
+    monkeypatch.setattr("epf.dashboard.app.load_config", refuse)
+
+    page = AppTest.from_function(script, default_timeout=TIMEOUT, kwargs={"config": config}).run()
+
+    assert errors(page) == []
+    assert page.slider(key="hours").max == 9
+    assert len(lines_with(page.tabs[NEXT_DAY], "No live forecast exists yet")) == 1
+    assert list(tmp_path.rglob("*")) == []
+
+
+# The files of the page.
+
+def test_the_page_file_ends_with_the_guard_that_streamlit_runs():
+    text = APP_PATH.read_text(encoding="utf-8")
+
+    assert text.endswith(GUARD)
+    assert text.count('if __name__ == "__main__":') == 1
+
+
+def test_the_streamlit_config_asks_no_email_and_sends_no_usage_data():
+    settings = tomllib.loads(STREAMLIT_CONFIG.read_text(encoding="utf-8"))
+
+    assert settings == {"server": {"showEmailPrompt": False},
+                        "browser": {"gatherUsageStats": False}}
+
+
+def test_the_page_code_names_no_zone_and_keeps_no_cache():
+    # The same check as test_the_loader_code_names_no_zone_and_does_not_import_streamlit of
+    # tests/test_dashboard_loaders.py, on src/epf/dashboard/app.py.
+    names = [str(zone[key]) for zone in CONFIG["zones"] for key in ("key", "energy_charts")]
+    names += [zone["weather_point"]["place"] for zone in CONFIG["zones"]]
+
+    text = APP_PATH.read_text(encoding="utf-8")
+
+    found = [name for name in names if re.search(rf"\b{re.escape(name)}\b", text)]
+    assert found == []
+    assert "st.cache" not in text

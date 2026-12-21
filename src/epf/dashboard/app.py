@@ -1,0 +1,214 @@
+"""The dashboard page: the price forecast of one zone and one delivery day on screen.
+
+Usage, from the repo root:
+    .venv\\Scripts\\python -m streamlit run src/epf/dashboard/app.py
+
+The page shows every zone of the config alike. The tab Next day shows the
+newest forecast of the daily update job, python -m epf.live.update, with the
+status of its run. The tab Saved days shows a saved forecast of the backtest
+beside the actual price. Both tabs show the bands of the saved quantiles, the
+cheapest hours of the forecast and the measured coverage of the bands.
+
+Reads, through epf.dashboard.loaders: the live files under paths.live, the
+saved forecasts under paths.forecasts and the quantile results file under
+paths.results. The page writes no file, starts no download, runs no model and
+scores nothing. It keeps nothing between two runs, so a new forecast of the
+update job is on screen after the next click. It holds no rule of its own:
+loaders.py reads, charts.py draws and cheapest.py picks the cheapest units.
+
+Time zones: every frame has a UTC index. Every time on screen is market time,
+market.timezone of the config. The page converts for display only.
+"""
+
+import matplotlib
+import matplotlib.pyplot as plt
+import pandas as pd
+import streamlit as st
+
+from epf.config import load_config, ordered_zones
+from epf.dashboard.charts import forecast_figure, point_forecast, quantile_columns
+from epf.dashboard.cheapest import cheapest_units, units_for_hours
+from epf.dashboard.loaders import COVERAGE, coverage, live_days, read_live, read_saved, split_days
+from epf.eda.price_plots import UNIT
+from epf.evaluation.backtest import ACTUAL
+from epf.evaluation.comparison_plots import model_colours
+from epf.evaluation.firmness import REFERENCE
+from epf.live.update import FIRST_COLUMNS, LAST_COLUMNS
+
+TITLE = "Next-day electricity price forecast"
+CAPTION = ("The price forecast of one zone for one delivery day, with its bands and its cheapest "
+           "hours. The page only reads saved files: it downloads nothing and runs no model.")
+TABLES = {"H": "H, hourly", "Q": "Q, 15-minute"}   # experiment name to its label in the sidebar
+RUN_FORMAT = "%Y-%m-%d %H:%M"
+UNIT_FORMAT = "%H:%M %Z"   # with CET or CEST: a day of 25 hours has the hour 02:00 twice
+
+
+def main(config: dict | None = None) -> None:
+    """Draw the whole page: the title, the sidebar and the two tabs.
+
+    Input: the config. None loads config/config.yaml.
+    Output: nothing. Streamlit runs this from the top on every click.
+    """
+    # Streamlit runs the page in a thread that is not the main one. A backend that opens
+    # windows fails there, so the figures are drawn in memory.
+    matplotlib.use("Agg")
+    config = load_config() if config is None else config
+    st.set_page_config(page_title=TITLE)
+    st.title(TITLE)
+    st.caption(CAPTION)
+    zone_key, experiment, hours = sidebar(config)
+    next_day, saved_days = st.tabs(["Next day", "Saved days"])
+    with next_day:
+        show_next_day(config, zone_key, experiment, hours)
+    with saved_days:
+        show_saved_days(config, zone_key, experiment, hours)
+
+
+def sidebar(config: dict) -> tuple[str, str, int]:
+    """Draw the three pickers of the sidebar and return what they hold.
+
+    Input: the config.
+    Output: the zone key, the experiment name, H or Q, and the number of
+        cheapest hours to pick.
+    """
+    settings = config["dashboard"]
+    zone_keys = [zone.key for zone in ordered_zones(config)]
+    zone_key = st.sidebar.selectbox("Zone", zone_keys, key="zone")
+    experiment = st.sidebar.radio("Table", list(TABLES), format_func=TABLES.get, key="table")
+    hours = st.sidebar.slider("Cheapest hours", 1, settings["max_hours"],
+                              settings["default_hours"], key="hours")
+    return zone_key, experiment, hours
+
+
+def show_next_day(config: dict, zone_key: str, experiment: str, hours: int) -> None:
+    """Show the newest forecast of the update job for one zone and table, with its status.
+
+    Input: the config, the zone key, the experiment name and the hours to pick.
+    Output: nothing. One line stands in place of the chart when no run was
+        made yet, when the run has no row of the zone, or the zone no forecast.
+    """
+    days = live_days(config, experiment)
+    if not days:
+        st.info(f"No live forecast exists yet for table {experiment}. "
+                "`python -m epf.live.update` makes one.")
+        return
+    day, model = days[-1], config["live"]["model"]
+    frame, row = read_live(config, experiment, day, zone_key)
+    if row is None:
+        st.info(f"No live forecast exists for {zone_key} on table {experiment} "
+                f"for delivery day {day}.")
+        return
+    run_time = pd.Timestamp(row["run_utc"]).tz_convert(config["market"]["timezone"])
+    st.markdown(f"Delivery day **{day}**. Model `{model}`. "
+                f"Run at {run_time.strftime(RUN_FORMAT)} market time.")
+    if frame is None:
+        st.warning(f"{zone_key} has no forecast for this day. "
+                   f"{row['reason'] or 'Its forecast file is missing.'}")
+        return
+    show_status(config, row)
+    show_forecast(config, frame, hours, f"{zone_key}, table {experiment}, {day}, {model}", model)
+    show_coverage(config, model, experiment, zone_key)
+
+
+def show_status(config: dict, row: dict) -> None:
+    """Write the status of a forecast that was made: its context and its inputs.
+
+    Input: the config and the status row of read_live. A value of the row can
+        be a number, True or False, or a text, so it is written and compared
+        as text. Every key outside FIRST_COLUMNS and LAST_COLUMNS is a
+        forecast group of the model.
+    """
+    start = pd.Timestamp(row["context_start"]).date()
+    st.markdown(f"Context: {row['context_days']} days of prices, from {start}.")
+    for group in (name for name in row if name not in [*FIRST_COLUMNS, *LAST_COLUMNS]):
+        st.markdown(f"Input `{group}`, market time units of the delivery day without a value: "
+                    f"{row[group]}")
+    if str(row["after_gate_closure"]) == "True":
+        st.warning("This run was made after the gate closure of "
+                   f"{config['live']['gate_closure_hour']}:00 market time on the day before "
+                   "delivery. No price of the delivery day was saved or handed to the model.")
+
+
+def show_saved_days(config: dict, zone_key: str, experiment: str, hours: int) -> None:
+    """Show a saved forecast of the backtest beside the actual price.
+
+    Input: the config, the zone key, the experiment name and the hours to pick.
+    Output: nothing. The split, the delivery day and the model are picked in
+        the tab. One line stands in place of the chart when no forecast is
+        saved for the choice.
+    """
+    intervals = config["dashboard"]["intervals"]
+    left, middle, right = st.columns(3)
+    split = left.selectbox("Split", config["dashboard"]["history_splits"], key="split")
+    day = middle.selectbox("Delivery day", split_days(config, split), key="day")
+    model = right.selectbox("Model", config["backtest"]["test_models"], key="model")
+    frame = read_saved(config, model, experiment, split, zone_key, day)
+    if frame is None:
+        st.info(f"No saved forecast exists for `{model}`, {zone_key}, table {experiment}, "
+                f"{split} day {day}.")
+        return
+    show_forecast(config, frame, hours, f"{zone_key}, table {experiment}, {day}, {model}", model)
+    if quantile_columns(frame):
+        st.markdown(f"The bands are the saved quantile forecasts `{intervals[model]}`.")
+    else:
+        st.markdown(f"No bands are shown: no quantile forecast of `{model}` is saved for this "
+                    f"day. The models with saved quantile forecasts are {', '.join(intervals)}.")
+    show_coverage(config, model, experiment, zone_key)
+
+
+def show_forecast(config: dict, frame: pd.DataFrame, hours: int, title: str, model: str) -> None:
+    """Draw the chart of one delivery day and list its cheapest market time units.
+
+    Input: the config, a frame of a loader with a UTC index and prices in
+        EUR/MWh, the hours to pick, the title of the chart and the model,
+        which gets its colour of the report figures.
+    Output: nothing. The figure is closed after it is shown. The table has
+        one row per picked unit, with its time in market time. A frame of
+        fewer than two rows has no step between two units, so nothing is
+        picked from it.
+    """
+    market_tz = config["market"]["timezone"]
+    forecast = point_forecast(frame)
+    picked = frame.index[:0]
+    if len(frame) >= 2:
+        picked = cheapest_units(forecast, units_for_hours(frame.index, hours))
+    colour = model_colours(config["backtest"]["test_models"], REFERENCE)[model]
+    figure = forecast_figure(frame, picked, title, market_tz, colour)
+    st.pyplot(figure)
+    plt.close(figure)
+    if len(picked) == 0:
+        st.info("No cheapest hours are marked: the forecast of this day holds fewer than two "
+                "values.")
+        return
+    table = pd.DataFrame({"Time, market time": picked.tz_convert(market_tz).strftime(UNIT_FORMAT),
+                          f"Forecast, {UNIT}": forecast[picked].round(2).to_numpy()})
+    if ACTUAL in frame:
+        table[f"Actual price, {UNIT}"] = frame.loc[picked, ACTUAL].round(2).to_numpy()
+    st.markdown(f"Cheapest hours: the {len(picked)} market time units with the lowest forecast.")
+    st.dataframe(table, hide_index=True)
+
+
+def show_coverage(config: dict, model: str, experiment: str, zone_key: str) -> None:
+    """Write the measured coverage of the bands of a model, when it is saved.
+
+    Input: the config, the model, the experiment name and the zone key.
+    Output: nothing. One line with the share of the test-day prices of the
+        zone that fell inside each band, read from the saved results rows.
+        No line for a model without a line under dashboard.intervals, and
+        none when no such row is saved.
+    """
+    quantile_name = config["dashboard"]["intervals"].get(model)
+    if quantile_name is None:
+        return
+    shares = coverage(config, quantile_name, experiment, zone_key)
+    if shares is None:
+        return
+    inside = ", ".join(f"{share:.1%} for the {name.removeprefix(COVERAGE)}% band"
+                       for name, share in shares.items())
+    st.markdown(f"Measured on the test days for {zone_key} on table {experiment} "
+                f"(`{quantile_name}`), the share of the actual prices that fell inside each "
+                f"band: {inside}.")
+
+
+if __name__ == "__main__":
+    main()
