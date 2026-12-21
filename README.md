@@ -43,7 +43,7 @@ The steps below go from a new clone to the comparison file, and then to the dail
 | 16 | `.venv\Scripts\python -m epf.evaluation.tables --experiment H --split validation` | Step 3 | 2 seconds | [Backtest](#backtest) |
 | 17 | `.venv\Scripts\python -m epf.evaluation.comparison` | Step 3 | 2 seconds | [Model comparison](#model-comparison) |
 | 18 | `.venv\Scripts\python -m epf.live.update` | Step 5 and the network. It loads the Chronos-2 weights of step 14 | 26 to 30 minutes | [Daily update](#daily-update) |
-| 19 | `.venv\Scripts\python -m streamlit run src/epf/dashboard/app.py` | Step 3 | 2 seconds to start. It runs until it is stopped | [Dashboard](#dashboard) |
+| 19 | `.venv\Scripts\python -m streamlit run src/epf/dashboard/app.py` | Step 3 | 1.8 to 3.8 seconds to start. It runs until it is stopped | [Dashboard](#dashboard) |
 
 - The times are from the laptop named under "Environment". The install of step 3 found most packages in the cache of pip. A first install downloads them and takes longer.
 - A clone holds the results rows under `reports/results/` and all figures, and no data. Steps 16 and 17 read only these rows. So steps 1 to 4, 16 and 17 run without a token, without a download and without a model run. Step 19 needs none of the three either. Without live files and without saved forecasts each tab of the page shows one line that no forecast exists.
@@ -52,7 +52,7 @@ The steps below go from a new clone to the comparison file, and then to the dail
 - Run the download steps one at a time. A download made today can differ from the raw files behind the committed results, because ENTSO-E can add a value later. Step 10 then ends with an error (see "Build the data" and DECISIONS entry 34).
 - The EDA commands, the feature command, the firmness command, the quantile forecasts, the comparison figures and the architecture diagram are not on this path. Each has its section below.
 - On 2026-11-30 a fresh clone of commit `372653a`, made from the local repo folder with the raw files and the forecast files copied in, ran steps 2 to 4, 10, 11, 16 and 17 as written and each passed, while steps 1, 5 to 9 and 12 to 15 were not run from it: no clone from GitHub, no download and no model run other than the naive one.
-- Steps 18 and 19 were added on 2026-12-21. The fresh-clone run of 2026-11-30 covered none of the two. Step 18 was run three times in the working repo on the laptop, and its time is that of the two runs that made forecasts, 1781 and 1568 seconds. The page of step 19 was started there twice without a browser (see "Daily update" and "Dashboard").
+- Steps 18 and 19 were added on 2026-12-21. The fresh-clone run of 2026-11-30 covered neither of the two. Step 18 was run three times in the working repo on the laptop, and its time is that of the two runs that made forecasts, 1781 and 1568 seconds. The page of step 19 was started there twice without a browser (see "Daily update" and "Dashboard").
 
 ## Demo video
 
@@ -556,7 +556,7 @@ The command ran three times on 21 Dec 2026, on the laptop named under "Environme
 - Run 3 started after the gate closure of 12:00 market time, because the run before noon had failed. The command printed that it was after the gate closure, and `after_gate_closure` is True in every row of its two `status.csv` files. So this forecast does not keep the origin of the forecast protocol. No price of D was saved or handed to the model.
 - pytest runs overlapped run 2 and run 3, so 1321 and 1568 seconds are no clean timing.
 
-One limit showed in these runs. At the time of run 1, about 09:08 market time, and of run 3, about 14:34, ENTSO-E had no wind forecast of D for any of the seven zones, and no solar forecast of D for DE_LU, FR and ES. So both live forecasts were made without a wind or solar value of D, while the backtest hands the model the wind and solar forecast of D from the frozen data, on the assumption that they are known before the origin. These are two observations on one day and not a rule.
+One limit showed in these runs. At the time of run 1, about 09:08 market time, and of run 3, about 14:34, ENTSO-E had no wind forecast of D for any of the seven zones, and no solar forecast of D for DE_LU, FR and ES. So both live forecasts were made without a wind or solar value of D, while the backtest hands the model the wind and solar forecast of D from the frozen data, on the assumption that they are known before the origin. The results of `chronos2_fcst_84` and of `lgbm_load_826_slow` on the validation and the test days rest on that assumption, because both models read these forecasts. These are two observations on one day and not a rule. No request was made after 18:00, so nothing is shown about when the forecasts are published. Nothing is shown about the validation and the test days either, and no result was changed. The details are in [reports/m3/report_record.md](reports/m3/report_record.md), part 10.10, and in DECISIONS entry 158.
 
 The command is started by hand. No service and no scheduled task runs it. The line below would create a Windows task that starts it each day. It is NOT set up and NOT tested: no task was created, and the line was never run.
 
