@@ -5,10 +5,14 @@ for, so these tests use no network, no model download and no torch. Each
 price table is a running number per market time unit, starting at 0, so a
 context value names the position of its price. One test loads the fine-tuned
 weights of experiment H. It skips itself when the folder of those weights is
-missing.
+missing or when the Hugging Face cache has no copy of the pinned Chronos-2
+revision. The adapters are committed (DECISIONS entry 147), so in a clone the
+second reason is the one that can skip it.
 """
 
 import re
+import sys
+import types
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -22,6 +26,10 @@ from epf.config import REPO_ROOT, load_config
 from epf.data.market_time import hourly_index, quarter_hour_index
 from epf.evaluation.backtest import build_model, run_days
 from epf.evaluation.cutoff import Columns, DayInputs, cut_columns, day_inputs
+
+# pytest puts the folder tests/ on sys.path, so the helper of the real-weights test of
+# test_chronos2_cov.py is imported here and not copied.
+from test_chronos2_cov import pinned_weights_cached
 
 MARKET_TZ = "Europe/Berlin"
 COLUMNS = Columns(price="price", day_ahead=("load_forecast",), delayed=("actual_load",))
@@ -291,6 +299,67 @@ def test_the_backtest_refuses_the_family_in_a_config_without_the_chronos2_sectio
         build_model(config, NAME)
 
 
+def fake_module(name: str, **members) -> types.ModuleType:
+    """A module that holds only the named members, to stand in for a library in sys.modules."""
+    module = types.ModuleType(name)
+    for key, value in members.items():
+        setattr(module, key, value)
+    return module
+
+
+def test_the_loader_merges_the_adapter_into_the_base_model_at_the_pinned_revision(
+        monkeypatch, tmp_path):
+    calls = []
+    base, merged = object(), object()
+
+    class Network:
+        """Stands in for chronos.chronos2.model.Chronos2Model."""
+
+        @staticmethod
+        def from_pretrained(model_id, **options):
+            calls.append(("base", model_id, options))
+            return base
+
+    class Adapted:
+        """Stands in for the PeftModel that holds the adapter."""
+
+        def merge_and_unload(self):
+            calls.append(("merge",))
+            return merged
+
+    class PeftModel:
+        """Stands in for peft.PeftModel."""
+
+        @staticmethod
+        def from_pretrained(model, folder, **options):
+            calls.append(("adapter", model, folder, options))
+            return Adapted()
+
+    class Pipeline:
+        """Stands in for chronos.chronos2.Chronos2Pipeline."""
+
+        def __init__(self, model):
+            calls.append(("pipeline", model))
+            self.model = model
+
+    fakes = [fake_module("torch", manual_seed=lambda seed: calls.append(("seed", seed))),
+             fake_module("chronos.chronos2", Chronos2Pipeline=Pipeline),
+             fake_module("chronos.chronos2.model", Chronos2Model=Network),
+             fake_module("peft", PeftModel=PeftModel)]
+    for module in fakes:
+        monkeypatch.setitem(sys.modules, module.__name__, module)
+
+    pipeline = chronos2_ft.load_finetuned(SOURCE, tmp_path, 42)
+
+    assert calls == [("seed", 42),
+                     ("base", "amazon/chronos-2", {"revision": "abc123", "device_map": "cpu"}),
+                     ("adapter", base, str(tmp_path), {"strict_adapter_check": "error"}),
+                     ("merge",),
+                     ("pipeline", merged)]
+    assert isinstance(pipeline, Pipeline)
+    assert pipeline.model is merged
+
+
 def real_adapter_folder() -> Path:
     """The folder of the fine-tuned weights of experiment H of the config entry."""
     root = REPO_ROOT / load_config()["paths"]["finetuned"]
@@ -299,6 +368,8 @@ def real_adapter_folder() -> Path:
 
 @pytest.mark.skipif(not real_adapter_folder().is_dir(),
                     reason="the fine-tuned weights of experiment H are not there")
+@pytest.mark.skipif(not pinned_weights_cached(),
+                    reason="the Hugging Face cache has no copy of the pinned Chronos-2 revision")
 def test_real_fine_tuned_weights_give_a_finite_forecast_of_one_day(monkeypatch):
     monkeypatch.setenv("HF_HUB_OFFLINE", "1")
     monkeypatch.setattr(hub_constants, "HF_HUB_OFFLINE", True)

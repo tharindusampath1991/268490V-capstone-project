@@ -1,0 +1,123 @@
+2026-12-20T18:25:33Z
+
+Experiment H, validation days 2026-06-23 to 2026-08-21, zones ['DE_LU', 'FR', 'ES', 'SE_1', 'SE_2', 'SE_3', 'SE_4']
+
+1. Recompute from the forecast files, without the harness metrics
+   35 model and zone pairs. Largest relative difference of MAE and relative MAE to the saved rows: 0.0e+00
+   forecasts outside the validation days or not 1440 per zone: 0. Actual prices that differ from the processed table: 0. Empty forecasts: 0
+   (these three counts are over the files of the given models and of naive)
+   mean of the daily MAE values, weighted by their market time units, against the pooled MAE, largest relative difference: 3.6e-16. Days per model and zone: [60]
+   largest difference of one daily MAE in the daily file to the forecast files: 0.0e+00 EUR/MWh
+
+2. Mean relative MAE over the 7 zones, by half of the days
+                    first 30 days  last 30 days  all 60 days
+chronos2_fcst_84           0.4875        0.4662       0.4746
+lgbm_load_826_slow         0.5375        0.5365       0.5316
+chronos2_ft_84             0.5695        0.5434       0.5528
+chronos2_84                0.5728        0.5446       0.5551
+mstl_182                   0.7135        0.6694       0.6887
+
+3. How often is each model the best of the 5 in a zone, and its median and mean over the zones
+                    zones won  median over zones   mean
+chronos2_fcst_84            7             0.4688 0.4746
+lgbm_load_826_slow          0             0.5122 0.5316
+chronos2_ft_84              0             0.5427 0.5528
+chronos2_84                 0             0.5463 0.5551
+mstl_182                    0             0.6837 0.6887
+   best model per zone: {'DE_LU': 'chronos2_fcst_84', 'FR': 'chronos2_fcst_84', 'ES': 'chronos2_fcst_84', 'SE_1': 'chronos2_fcst_84', 'SE_2': 'chronos2_fcst_84', 'SE_3': 'chronos2_fcst_84', 'SE_4': 'chronos2_fcst_84'}
+
+4. Bootstrap over the 60 days (2000 resamples of whole days, seed 42):
+   difference in mean relative MAE over the 7 zones, other model minus chronos2_ft_84
+   chronos2_fcst_84    mean -0.0786   95% interval -0.1011 to -0.0583   share of resamples where chronos2_ft_84 is better: 0.0%
+   lgbm_load_826_slow  mean -0.0216   95% interval -0.0527 to +0.0069   share of resamples where chronos2_ft_84 is better: 7.1%
+   chronos2_84         mean +0.0023   95% interval -0.0005 to +0.0051   share of resamples where chronos2_ft_84 is better: 95.4%
+   mstl_182            mean +0.1373   95% interval +0.1002 to +0.1815   share of resamples where chronos2_ft_84 is better: 100.0%
+
+5. Mean relative MAE over the 6 zones without SE_2
+chronos2_fcst_84     0.4756
+lgbm_load_826_slow   0.5348
+chronos2_ft_84       0.5471
+chronos2_84          0.5494
+mstl_182             0.6924
+
+6a. Relative MAE by hour of the day (Europe/Berlin), mean over the 7 zones
+      chronos2_fcst_84  lgbm_load_826_slow  chronos2_ft_84  chronos2_84  mstl_182
+hour                                                                             
+0               0.3428              0.5150          0.3528       0.3523    0.4327
+1               0.3688              0.5220          0.3837       0.3841    0.4939
+2               0.3760              0.5103          0.3984       0.3979    0.5307
+3               0.3867              0.4925          0.4166       0.4152    0.5457
+4               0.3994              0.4847          0.4377       0.4363    0.5625
+5               0.4168              0.4923          0.4650       0.4664    0.5663
+6               0.4587              0.5329          0.4995       0.4983    0.5614
+7               0.4743              0.5202          0.5164       0.5143    0.6097
+8               0.4757              0.5096          0.5188       0.5182    0.6252
+9               0.4624              0.5179          0.5260       0.5286    0.6706
+10              0.4971              0.5549          0.5585       0.5627    0.7670
+11              0.5153              0.5555          0.5794       0.5838    0.8101
+12              0.5203              0.5873          0.5890       0.5924    0.8833
+13              0.5265              0.5888          0.5870       0.5910    0.9127
+14              0.5166              0.5661          0.5762       0.5803    0.8891
+15              0.5116              0.5517          0.5764       0.5787    0.8246
+16              0.5061              0.5453          0.5909       0.5939    0.7661
+17              0.4884              0.5203          0.6225       0.6282    0.7292
+18              0.4682              0.5066          0.6108       0.6146    0.6940
+19              0.5038              0.5182          0.6278       0.6302    0.7271
+20              0.5086              0.5339          0.6278       0.6302    0.7342
+21              0.5320              0.5674          0.6575       0.6605    0.7397
+22              0.5491              0.5910          0.6796       0.6841    0.7526
+23              0.5449              0.6378          0.6767       0.6818    0.7776
+
+6b. Relative MAE of chronos2_ft_84 by hour of the day (Europe/Berlin) and zone
+      DE_LU     FR     ES   SE_1   SE_2   SE_3   SE_4   mean
+hour                                                        
+0    0.4341 0.4121 0.4446 0.3426 0.3075 0.2552 0.2737 0.3528
+1    0.4889 0.4738 0.3488 0.3671 0.3474 0.3248 0.3353 0.3837
+2    0.5090 0.4421 0.3666 0.3951 0.3678 0.3559 0.3525 0.3984
+3    0.5385 0.4163 0.3984 0.4264 0.4024 0.3802 0.3536 0.4166
+4    0.5608 0.4144 0.4106 0.4714 0.4383 0.4039 0.3644 0.4377
+5    0.5504 0.5100 0.3765 0.5282 0.4941 0.4159 0.3799 0.4650
+6    0.5554 0.5979 0.4350 0.5636 0.5327 0.4251 0.3871 0.4995
+7    0.5450 0.6013 0.4765 0.5796 0.5439 0.4566 0.4117 0.5164
+8    0.5950 0.5646 0.4812 0.5745 0.5601 0.4406 0.4159 0.5188
+9    0.6274 0.4986 0.4753 0.5649 0.5211 0.4988 0.4956 0.5260
+10   0.6410 0.4771 0.5415 0.6096 0.5556 0.5472 0.5372 0.5585
+11   0.6569 0.4544 0.6047 0.6337 0.5912 0.5526 0.5620 0.5794
+12   0.6216 0.4669 0.6001 0.6468 0.6406 0.5947 0.5526 0.5890
+13   0.5680 0.4350 0.6168 0.6664 0.6576 0.6158 0.5495 0.5870
+14   0.5291 0.4310 0.6466 0.6839 0.6599 0.5800 0.5028 0.5762
+15   0.4892 0.4331 0.6644 0.7100 0.6867 0.5602 0.4913 0.5764
+16   0.5355 0.4518 0.6532 0.6841 0.6686 0.5971 0.5461 0.5909
+17   0.6167 0.5293 0.7070 0.7119 0.6670 0.5816 0.5439 0.6225
+18   0.6137 0.5565 0.6262 0.7417 0.6680 0.5494 0.5202 0.6108
+19   0.6080 0.5116 0.5392 0.7486 0.6804 0.6949 0.6118 0.6278
+20   0.6124 0.5916 0.4843 0.7282 0.6979 0.6809 0.5994 0.6278
+21   0.5924 0.6152 0.6014 0.7302 0.6729 0.7176 0.6728 0.6575
+22   0.6367 0.6365 0.6055 0.7507 0.6979 0.7348 0.6947 0.6796
+23   0.6398 0.6742 0.5696 0.7430 0.7345 0.6870 0.6885 0.6767
+
+6c. Mean relative MAE over the 7 zones by calendar week (Monday to Sunday)
+            days  chronos2_fcst_84  lgbm_load_826_slow  chronos2_ft_84  chronos2_84  mstl_182
+week from                                                                                    
+2026-06-22     6            0.6874              0.6621          0.7456       0.7525    0.9158
+2026-06-29     7            0.5383              0.5974          0.6875       0.6831    0.8159
+2026-07-06     7            0.3290              0.3495          0.3871       0.3926    0.5112
+2026-07-13     7            0.4911              0.6023          0.5685       0.5761    0.7895
+2026-07-20     7            0.5236              0.6420          0.6117       0.6083    0.8905
+2026-07-27     7            0.5126              0.5809          0.6076       0.6073    0.8294
+2026-08-03     7            0.4802              0.5356          0.5878       0.5885    0.7632
+2026-08-10     7            0.3880              0.4741          0.4352       0.4426    0.4999
+2026-08-17     5            0.4751              0.5285          0.5567       0.5578    0.6011
+
+6d. Days of chronos2_ft_84: delivery days with a daily MAE above naive, and the share of its summed absolute error in its 6 worst days
+       days above naive  of days share in the 6 worst days
+DE_LU                10       60                     27.5%
+FR                   11       60                     20.2%
+ES                   11       60                     21.1%
+SE_1                 14       60                     40.2%
+SE_2                 13       60                     39.2%
+SE_3                  8       60                     22.4%
+SE_4                 10       60                     24.6%
+   daily MAE above naive on 77 of the 420 days of all zones
+exit 0
+2026-12-20T18:25:37Z

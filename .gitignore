@@ -5,7 +5,21 @@
 
 # Data. Raw downloads and processed tables are rebuilt by scripts.
 # Anchored to the repo root so src/epf/data/ stays tracked.
-/data/
+# /data/* and not /data/, since git cannot re-include a file of an ignored folder: the two
+# LoRA adapters of chronos2_ft_84 are committed by the owner's decision (DECISIONS entry 147).
+/data/*
+!/data/finetuned/
+/data/finetuned/*
+!/data/finetuned/chronos2_ft_84/
+/data/finetuned/chronos2_ft_84/*
+!/data/finetuned/chronos2_ft_84/H/
+!/data/finetuned/chronos2_ft_84/Q/
+/data/finetuned/chronos2_ft_84/*/*
+!/data/finetuned/chronos2_ft_84/*/finetuned-ckpt/
+/data/finetuned/chronos2_ft_84/*/finetuned-ckpt/*
+!/data/finetuned/chronos2_ft_84/*/finetuned-ckpt/adapter_config.json
+!/data/finetuned/chronos2_ft_84/*/finetuned-ckpt/adapter_model.safetensors
+!/data/finetuned/chronos2_ft_84/*/finetuned-ckpt/README.md
 
 # Virtual environment
 .venv/
@@ -20,6 +34,8 @@ __pycache__/
 # Model weights and checkpoints. Anchored to the repo root so src/epf/models/ stays tracked.
 /models/
 *.safetensors
+# The two LoRA adapters of chronos2_ft_84 are committed (DECISIONS entry 147).
+!/data/finetuned/chronos2_ft_84/*/finetuned-ckpt/adapter_model.safetensors
 *.pt
 *.pth
 *.ckpt

@@ -1,0 +1,33 @@
+task1-commit | start 2026-12-20T07:41:17Z | end 2026-12-20T07:43:51Z | 1529 passed, 1 skipped in 150.89s (0:02:30)
+task2-commit | start 2026-12-20T08:07:03Z | end 2026-12-20T08:09:47Z | 1568 passed, 1 skipped in 159.86s (0:02:39)
+task3-red | start 2026-12-20T08:22:52Z | end 2026-12-20T08:23:02Z | args tests/test_comparison_plots.py tests/test_comparison_figures.py tests/test_diagnostic_figures.py -q | 2 errors in 5.63s
+task3-red-diag | start 2026-12-20T08:23:07Z | end 2026-12-20T08:23:13Z | args tests/test_diagnostic_figures.py -q -k more_models_than_colours | 1 failed, 23 deselected in 3.13s
+task3-red-group | start 2026-12-20T08:24:30Z | end 2026-12-20T08:24:44Z | args tests/test_comparison_plots.py -q | 1 error in 7.68s
+task3-red-plots | start 2026-12-20T08:24:51Z | end 2026-12-20T08:25:07Z | args tests/test_comparison_plots.py -q | 1 failed, 29 passed in 12.47s
+task3-green | start 2026-12-20T08:25:48Z | end 2026-12-20T08:26:19Z | args tests/test_comparison_plots.py tests/test_comparison_figures.py tests/test_diagnostic_figures.py tests/test_config.py tests/test_comparison.py -q | 151 passed in 28.17s
+task3-full | start 2026-12-20T08:26:42Z | end 2026-12-20T08:30:41Z | args -q | 1586 passed, 1 skipped in 231.33s (0:03:51)
+task3-fix-red | start 2026-12-20T08:38:25Z | end 2026-12-20T08:38:45Z | args tests/test_comparison_figures.py -q | 13 failed, 30 passed in 15.40s
+task3-fix-green | start 2026-12-20T08:39:17Z | end 2026-12-20T08:39:41Z | args tests/test_comparison_plots.py tests/test_comparison_figures.py tests/test_diagnostic_figures.py tests/test_config.py tests/test_comparison.py -q | 159 passed in 21.50s
+task3-fix-full | start 2026-12-20T08:39:47Z | end 2026-12-20T08:43:04Z | args -q | 1594 passed, 1 skipped in 189.91s (0:03:09)
+task3-rereview | start 2026-12-20T08:45:24Z | end 2026-12-20T08:45:38Z | args tests/test_comparison_figures.py -q | 43 passed in 10.77s
+task3-commit | start 2026-12-20T08:46:07Z | end 2026-12-20T08:49:26Z | 1594 passed, 1 skipped in 193.11s (0:03:13)
+task4-commit | start 2026-12-20T09:02:29Z | end 2026-12-20T09:05:43Z | 1594 passed, 1 skipped in 186.52s (0:03:06)
+task6a-commit | start 2026-12-20T10:46:17Z | end 2026-12-20T10:49:40Z | 1594 passed, 1 skipped in 196.76s (0:03:16)
+fits-commit | start 2026-12-20T18:19:53Z | end 2026-12-20T18:21:39Z | 1595 passed in 103.86s (0:01:43)
+val-commit | start 2026-12-20T18:25:45Z | end 2026-12-20T18:27:22Z | 1595 passed in 93.77s (0:01:33)
+gateE-open | start 2026-12-20T18:28:06Z | end 2026-12-20T18:29:41Z | 1595 passed in 93.39s (0:01:33)
+test-commit | start 2026-12-20T18:34:57Z | end 2026-12-20T18:36:33Z | 1595 passed in 93.59s (0:01:33)
+task5 | start 2026-12-20T18:37:58Z | end 2026-12-20T18:38:02Z | args tests/test_config.py -q | 3 failed, 36 passed in 2.11s
+task5 | start 2026-12-20T18:38:17Z | end 2026-12-20T18:38:19Z | args tests/test_config.py -q | 39 passed in 1.73s
+task5 | start 2026-12-20T18:38:28Z | end 2026-12-20T18:38:31Z | args tests/test_comparison_figures.py -q -k project_config | 2 passed, 41 deselected in 2.08s
+task5-commit | start 2026-12-20T18:39:33Z | end 2026-12-20T18:41:09Z | 1596 passed in 93.45s (0:01:33)
+task6b-commit | start 2026-12-20T19:04:54Z | end 2026-12-20T19:06:33Z | 1596 passed in 95.55s (0:01:35)
+task6c-commit | start 2026-12-21T02:58:02Z | end 2026-12-21T02:59:36Z | 1596 passed in 91.66s (0:01:31)
+clone-record | start 2026-12-21T03:02:00Z | end 2026-12-21T03:03:42Z | 1596 passed in 99.47s (0:01:39)
+final-fix-sha-red | start 2026-12-21T03:16:02Z | end 2026-12-21T03:16:03Z | args tests/test_finetuned_adapters.py -q | 1 failed, 3 passed in 0.20s
+final-fix-sha-green | start 2026-12-21T03:16:07Z | end 2026-12-21T03:16:08Z | args tests/test_finetuned_adapters.py -q | 4 passed in 0.10s
+final-fix-loader-red | start 2026-12-21T03:16:50Z | end 2026-12-21T03:16:52Z | args tests/test_chronos2_ft.py -q -k loader_merges | 1 failed, 43 deselected in 1.67s
+final-fix-loader-green | start 2026-12-21T03:16:58Z | end 2026-12-21T03:17:10Z | args tests/test_chronos2_ft.py tests/test_chronos2_cov.py tests/test_finetuned_adapters.py -v | ============================= 141 passed in 9.05s =============================
+final-fix-skip-check | start 2026-12-21T03:17:15Z | end 2026-12-21T03:17:18Z | args tests/test_chronos2_ft.py -q -rs | 43 passed, 1 skipped in 1.41s
+final-fix-arch | start 2026-12-21T03:20:01Z | end 2026-12-21T03:20:03Z | args tests/test_architecture.py -q | 30 passed in 1.74s
+final-fix-full | start 2026-12-21T03:20:09Z | end 2026-12-21T03:22:17Z | args -q -rs | 1601 passed in 125.64s (0:02:05)

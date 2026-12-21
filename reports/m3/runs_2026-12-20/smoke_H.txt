@@ -1,0 +1,18 @@
+start 2026-12-20T08:09:58Z
+Start: the smoke fit of chronos2_ft_84 on experiment H, 2026-12-20T08:10:06Z
+Hardware: AMD64 Family 26 Model 36 Stepping 0, AuthenticAMD | 12 cores, 24 threads | 55.6 GB RAM | Windows 11
+Loading weights:   0%|          | 0/170 [00:00<?, ?it/s]Loading weights:  11%|#         | 18/170 [00:00<00:00, 163.26it/s]Loading weights:  21%|##        | 35/170 [00:00<00:01, 133.51it/s]Loading weights: 100%|##########| 170/170 [00:00<00:00, 667.26it/s]
+  0%|          | 0/2 [00:00<?, ?it/s] 50%|#####     | 1/2 [02:53<02:53, 173.79s/it]100%|##########| 2/2 [05:31<00:00, 164.21s/it]                                              {'train_runtime': '331.3', 'train_samples_per_second': '1.545', 'train_steps_per_second': '0.006', 'train_loss': '3.047', 'epoch': '1'}
+100%|##########| 2/2 [05:31<00:00, 164.21s/it]100%|##########| 2/2 [05:31<00:00, 165.68s/it]
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\peft\utils\save_and_load.py:364: UserWarning: Could not find a config file in amazon/chronos-2 - will assume that the vocabulary was not modified.
+  warnings.warn(
+Fit: 333.73 s of training, peak 44552 MB, train loss 3.046940803527832
+Record: model chronos2_ft_84, experiment H, start_utc 2026-12-20T08:10:07Z, end_utc 2026-12-20T08:15:40Z, train_seconds 333.730969700031, steps 2, batch_size 256, seconds_per_step 166.8654848500155, train_loss 3.046940803527832, peak_memory_mb 44551.859375, hardware AMD64 Family 26 Model 36 Stepping 0, AuthenticAMD | 12 cores, 24 threads | 55.6 GB RAM | Windows 11, seed 42, trainable_params 1206912, total_params 120684576, model_params {"family": "chronos2_ft", "context_days": 84, "steps": 200, "batch_size": {"H": 256, "Q": 32}, "learning_rate": 1e-05, "lora_rank": 8, "lora_alpha": 16, "model_id": "amazon/chronos-2", "revision": "29ec3766d36d6f73f0696f85560a422f50e8498c", "device": "cpu"}
+Loading weights:   0%|          | 0/170 [00:00<?, ?it/s]Loading weights:  13%|#2        | 22/170 [00:00<00:00, 207.15it/s]Loading weights:  32%|###2      | 55/170 [00:00<00:00, 262.32it/s]Loading weights:  48%|####8     | 82/170 [00:00<00:00, 249.98it/s]Loading weights: 100%|##########| 170/170 [00:00<00:00, 506.83it/s]
+Loading weights:   0%|          | 0/170 [00:00<?, ?it/s]Loading weights:  15%|#4        | 25/170 [00:00<00:00, 227.83it/s]Loading weights:  28%|##8       | 48/170 [00:00<00:00, 190.23it/s]Loading weights: 100%|##########| 170/170 [00:00<00:00, 631.40it/s]
+pass: the adapter at C:\Repo\268490V-capstone-project\data\finetune_trial\smoke\H\finetuned-ckpt loads onto the base model at revision 29ec3766d36d6f73f0696f85560a422f50e8498c
+pass: 73 of 98 weights of the LoRA target modules differ from the base model
+pass: the forecast of the day after the train days is finite in all 7 zones
+End: 2026-12-20T08:15:44Z
+exit 0
+end 2026-12-20T08:15:46Z

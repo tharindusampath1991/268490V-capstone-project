@@ -4515,7 +4515,7 @@ Fitted, scored on the validation and the test days and brought into the comparis
 
 The training cost is in `reports/results/finetune_core.csv`, one row per experiment. The forecast rows are in `reports/results/backtest_core.csv` and `daily_core.csv`. With the header, these two files had 421 and 28141 lines before the validation run, 435 and 28981 after it, and 449 and 30241 after the test run (`wc -l` of the two files and of the copies `backtest_core_before_val.csv`, `daily_core_before_val.csv`, `backtest_core_before_test.csv` and `daily_core_before_test.csv`).
 
-The run logs of the day are kept in `.superpowers/sdd/2026-12-20-m3-day-3/runs/`, which is not committed: `fit_H.txt`, `fit_Q.txt`, `val.txt`, `test.txt`, `tables_val.txt`, `tables_test.txt`, `firmness_val.txt`, `gateE_red.txt`, `pytest_overlap.log` and the nine `cmd_*.txt`. Below they are named `runs/...`. The ledger of the day is `.superpowers/sdd/plan/progress.md`, and the plan of day 3 is `.superpowers/sdd/2026-12-20-m3-day-3/plan.md`. Neither is committed. Each number below names its file. The commit times come from `git log`, in UTC.
+The run logs of the day are committed in `reports/m3/runs_2026-12-20/`, copied byte for byte on 2026-12-21 UTC (DECISIONS entry 147): `fit_H.txt`, `fit_Q.txt`, `val.txt`, `test.txt`, `tables_val.txt`, `tables_test.txt`, `firmness_val.txt`, `gateE_red.txt`, `pytest_overlap.log`, the nine `cmd_*.txt` and the other logs that the README of the folder lists. Below they are named `runs/...`. The four copies of the results files named above stay in the run folder of the day, `.superpowers/sdd/2026-12-20-m3-day-3/runs/`, which is not committed. The ledger of the day is `.superpowers/sdd/plan/progress.md`, and the plan of day 3 is `.superpowers/sdd/2026-12-20-m3-day-3/plan.md`. Neither is committed. Each number below names its file. The commit times come from `git log`, in UTC.
 
 The setting was scored on the test days once, after its validation rows were committed (section 5). SE_1 and SE_2 are near-duplicates (DECISIONS entry 48), so the seven zones are not seven independent results.
 
@@ -4552,6 +4552,16 @@ The config entry, as `model_params` of `finetune_core.csv` holds it with the mod
 - The rows of `backtest_core.csv` also hold `"adapters": {"H": "chronos2_ft_84/H", "Q": "chronos2_ft_84/Q"}` (entry 138). A read-only snippet of 2026-12-21, which wrote no file, printed the `model_params` of the rows.
 - The fit reads the train prices of the seven zones, one series per zone, to 2026-06-22. The cut is 00:00 market time on 2026-06-23. No validation price goes into the fit (entry 139).
 - Each adapter was fitted once and is never fitted again. `chronos2_84` fits nothing (entry 138, Limits).
+- The two adapters are committed under `data/finetuned/chronos2_ft_84/`, by the owner's decision of 2026-12-21 (entry 147): `adapter_model.safetensors`, `adapter_config.json` and `README.md` of each experiment. `.gitattributes` marks them `-text`, so a clone gets the same bytes. Their sizes and sha256, computed on 2026-12-21 UTC with Python hashlib (`runs/adapter_sha256.txt`), are pinned by `tests/test_finetuned_adapters.py`:
+
+| Adapter | File | Bytes | sha256 |
+|---|---|---|---|
+| H | `adapter_model.safetensors` | 4854584 | `798da23c184c133111d1899d6d41095f4e4d3a897f1c6e026a527ff534fde175` |
+| H | `adapter_config.json` | 1362 | `59f39a173f1c2997d6bc01f5a758517bea1ed01037034778842fecf2ced45f9a` |
+| Q | `adapter_model.safetensors` | 4854584 | `b1d6dd5a043d7924740fd2b9c8d12926a8b01c1d0d4b195a6b0323dc070de269` |
+| Q | `adapter_config.json` | 1362 | `30a6f0675b29d7ae3c7923f98ef62bb614b04b984ecab1e64d5b996ba4a053bb` |
+
+- The loading: `load_finetuned` loads the base model at the pinned revision with the device of the config, attaches the adapter with `strict_adapter_check="error"`, merges it and wraps the result in `Chronos2Pipeline` (entry 138). `test_the_loader_merges_the_adapter_into_the_base_model_at_the_pinned_revision` in `tests/test_chronos2_ft.py` pins these calls with fakes (entry 147). The adapter config holds `"revision": null`. The file `refs/main` of the model in the local Hugging Face cache, `~/.cache/huggingface/hub/models--amazon--chronos-2/refs/main`, named `915ec4364a8c2ad819c5cbfaf17fb092943969b0` when it was read on 2026-12-21, not the pinned `29ec3766d36d6f73f0696f85560a422f50e8498c`. So the main branch of the model on the hub has moved past the pin. Whether the weights at main differ from the pinned ones was not checked. The snapshot folder of the cache holds the pinned commit only.
 - The forecast is that of `chronos2_84`: the last 84 days of prices before the price cut as the context, and the 0.5 quantile as the point forecast (entry 138).
 - The q and k weights of the group attention get no gradient, because the fit hands one series per group. After the smoke fit 24 of 97 target weights were unchanged, and all 24 are these q and k weights (entry 139).
 
@@ -4598,6 +4608,7 @@ Each fit also printed a `Record:` line with the values of its row. The two rows 
 
 - `train_seconds` is the `perf_counter` time around `fit`, which holds the copy of the model and the save of the adapter. The seconds per step are `train_seconds` divided by the steps (entry 139). The trainer's own `train_runtime` is 2.577e+04 seconds on H and 1.034e+04 on Q. The progress bars ended at `200/200 [7:09:30<00:00, 128.85s/it]` and `200/200 [2:52:21<00:00, 51.71s/it]`.
 - Both rows name the hardware line above, seed 42, 1206912 trainable and 120684576 total parameters.
+- No epoch is defined for these fits. `Chronos2Dataset` is an `IterableDataset` (`chronos/chronos2/dataset.py`, line 86, `chronos-forecasting` 2.3.2), so the trainer has no length of the data and sets `steps_in_epoch` to `max_steps` times `gradient_accumulation_steps` (`transformers/trainer.py`, line 2554, `transformers` 5.24.1), and `Chronos2Pipeline.fit` sets `gradient_accumulation_steps=1`. So the logged `'epoch': '0.5'` and `'epoch': '1'` are the step divided by 200, not passes over the data. Each step draws its windows at random from the seven series (`_generate_train_batches` of the same file): 256 series per step on H and 32 on Q. These lines were read in the installed packages on 2026-12-21.
 - The trainer logs the loss every 100 steps (entry 139). It fell from 3.095 at step 100 to 3.038 at step 200 on H, and from 4.702 to 4.635 on Q. The train loss is the mean that the trainer logs at the end. No validation loss was computed, because the command hands no `validation_inputs` to the fit (entry 139).
 - Each log holds the peft warning of entry 122, Limits: "Could not find a config file in amazon/chronos-2 - will assume that the vocabulary was not modified."
 
@@ -5071,7 +5082,7 @@ The nine commands of Task 5, each run once by the controller, each with exit cod
 .venv\Scripts\python -m epf.evaluation.firmness --winner chronos2_ft_84 --models chronos2_ft_84 chronos2_84 chronos2_fcst_84 lgbm_load_826_slow mstl_182 --without SE_2
 ```
 
-- The fine-tune command refuses to run when `finetuned-ckpt` already exists in its output folder (entry 139). A new fit needs the folder `data/finetuned/chronos2_ft_84/H` or `.../Q` moved away first, and a new fit gives other weights than those that the results rows name.
+- The fine-tune command refuses to run when `finetuned-ckpt` already exists in its output folder (entry 139). A new fit needs the folder `data/finetuned/chronos2_ft_84/H` or `.../Q` moved away first, and a new fit may give other weights than those that the results rows name. The committed adapters and their sha256 are in section 1.
 - A fit appends one row to `finetune_core.csv`. On the laptop the progress bar of H ended at 7:09:30 and that of Q at 2:52:21 (section 2). The logs of the day ran in Git Bash with `HF_HUB_OFFLINE=1 PYTHONUNBUFFERED=1`.
 - A backtest run adds rows to `backtest_core.csv` and `daily_core.csv`.
 - Do not run `--model chronos2_ft_84 --split test` again without asking. The test run was done once (section 5).

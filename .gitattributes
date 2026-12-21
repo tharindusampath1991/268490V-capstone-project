@@ -9,3 +9,7 @@ reports/results/significance_*.md text eol=lf
 reports/results/slices_*.csv text eol=lf
 reports/results/slices_*.md text eol=lf
 reports/results/widening_core.csv text eol=lf
+# The two LoRA adapters (DECISIONS entry 147) are checked out byte for byte, so their sha256 stays.
+data/finetuned/** -text
+# The run logs of 20 Dec hold CRLF and LF lines as printed, so git must not convert them.
+reports/m3/runs_2026-12-20/** -text

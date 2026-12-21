@@ -82,7 +82,8 @@ def test_every_config_key_of_a_node_is_a_key_under_paths():
 
 def test_a_folder_that_git_ignores_is_named_by_its_config_key_and_not_by_a_path():
     ignored = (REPO_ROOT / ".gitignore").read_text(encoding="utf-8")
-    assert "/data/" in ignored.splitlines()
+    # /data/* and not /data/ since the two LoRA adapters are committed (DECISIONS entry 147).
+    assert "/data/*" in ignored.splitlines()
 
     assert [path for node in NODES for path in node.paths if path.startswith("data/")] == []
 

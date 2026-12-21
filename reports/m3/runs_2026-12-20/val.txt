@@ -1,0 +1,38 @@
+start 2026-12-20T18:21:58Z
+
+===== core zones, validation days, model chronos2_ft_84 =====
+Loading weights:   0%|          | 0/170 [00:00<?, ?it/s]Loading weights:  10%|#         | 17/170 [00:00<00:01, 152.37it/s]Loading weights: 100%|##########| 170/170 [00:00<00:00, 1059.27it/s]
+DE_LU  H  days 60  mtus 1440  empty 0  MAE 20.43  RMSE 36.82  relative MAE 0.5841  10.50 s  peak 1015 MB
+DE_LU  H  pass: 60 scored days | pass: 1440 market time units | pass: no empty forecast | pass: every forecast is finite
+FR     H  days 60  mtus 1440  empty 0  MAE 17.14  RMSE 25.29  relative MAE 0.5028  6.75 s  peak 1021 MB
+FR     H  pass: 60 scored days | pass: 1440 market time units | pass: no empty forecast | pass: every forecast is finite
+ES     H  days 60  mtus 1440  empty 0  MAE 13.18  RMSE 19.33  relative MAE 0.5427  6.72 s  peak 1026 MB
+ES     H  pass: 60 scored days | pass: 1440 market time units | pass: no empty forecast | pass: every forecast is finite
+SE_1   H  days 60  mtus 1440  empty 0  MAE 11.45  RMSE 19.86  relative MAE 0.6209  6.86 s  peak 1030 MB
+SE_1   H  pass: 60 scored days | pass: 1440 market time units | pass: no empty forecast | pass: every forecast is finite
+SE_2   H  days 60  mtus 1440  empty 0  MAE 11.73  RMSE 19.65  relative MAE 0.5873  6.78 s  peak 1030 MB
+SE_2   H  pass: 60 scored days | pass: 1440 market time units | pass: no empty forecast | pass: every forecast is finite
+SE_3   H  days 60  mtus 1440  empty 0  MAE 15.98  RMSE 23.03  relative MAE 0.5332  6.80 s  peak 1031 MB
+SE_3   H  pass: 60 scored days | pass: 1440 market time units | pass: no empty forecast | pass: every forecast is finite
+SE_4   H  days 60  mtus 1440  empty 0  MAE 22.80  RMSE 36.18  relative MAE 0.4987  6.83 s  peak 1035 MB
+SE_4   H  pass: 60 scored days | pass: 1440 market time units | pass: no empty forecast | pass: every forecast is finite
+Loading weights:   0%|          | 0/170 [00:00<?, ?it/s]Loading weights:   9%|8         | 15/170 [00:00<00:01, 148.73it/s]Loading weights: 100%|##########| 170/170 [00:00<00:00, 955.03it/s]
+DE_LU  Q  days 60  mtus 5760  empty 0  MAE 21.38  RMSE 40.40  relative MAE 0.6053  20.24 s  peak 1510 MB
+DE_LU  Q  pass: 60 scored days | pass: 5760 market time units | pass: no empty forecast | pass: every forecast is finite
+FR     Q  days 60  mtus 5760  empty 0  MAE 18.34  RMSE 28.45  relative MAE 0.5265  19.73 s  peak 1514 MB
+FR     Q  pass: 60 scored days | pass: 5760 market time units | pass: no empty forecast | pass: every forecast is finite
+ES     Q  days 60  mtus 5760  empty 0  MAE 14.21  RMSE 21.23  relative MAE 0.5792  19.56 s  peak 1514 MB
+ES     Q  pass: 60 scored days | pass: 5760 market time units | pass: no empty forecast | pass: every forecast is finite
+SE_1   Q  days 60  mtus 5760  empty 0  MAE 12.08  RMSE 20.92  relative MAE 0.6423  19.70 s  peak 1514 MB
+SE_1   Q  pass: 60 scored days | pass: 5760 market time units | pass: no empty forecast | pass: every forecast is finite
+SE_2   Q  days 60  mtus 5760  empty 0  MAE 13.00  RMSE 21.57  relative MAE 0.6398  19.93 s  peak 1514 MB
+SE_2   Q  pass: 60 scored days | pass: 5760 market time units | pass: no empty forecast | pass: every forecast is finite
+SE_3   Q  days 60  mtus 5760  empty 0  MAE 16.79  RMSE 25.09  relative MAE 0.5527  19.89 s  peak 1514 MB
+SE_3   Q  pass: 60 scored days | pass: 5760 market time units | pass: no empty forecast | pass: every forecast is finite
+SE_4   Q  days 60  mtus 5760  empty 0  MAE 23.72  RMSE 39.21  relative MAE 0.5116  20.25 s  peak 1514 MB
+SE_4   Q  pass: 60 scored days | pass: 5760 market time units | pass: no empty forecast | pass: every forecast is finite
+
+Wrote 14 rows to C:\Repo\268490V-capstone-project\reports\results\backtest_core.csv
+Wrote 840 rows to C:\Repo\268490V-capstone-project\reports\results\daily_core.csv
+exit 0
+end 2026-12-20T18:25:15Z
