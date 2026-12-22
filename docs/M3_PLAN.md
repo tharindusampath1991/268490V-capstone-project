@@ -268,7 +268,7 @@ Before Tue 22 Dec. The owner answered D20 to D22 on 2026-12-21, in one answer: "
 
 Each one stands in a file already. The report states it with the result it belongs to.
 
-- The wind and solar forecast is assumed to be known before the 12:00 gate closure. ENTSO-E allows it until 18:00 on D-1, and publication times were not checked (PROJECT_CONTEXT §5, entry 51). On 2026-12-21 two live runs, at about 09:08 and at about 14:34 in market time, found the wind and solar forecast of the next day at ENTSO-E for no zone. These are two observations on one day, with no request after 18:00 (entry 158, and part 10.10 of the record).
+- The wind and solar forecast is assumed to be known before the 12:00 gate closure. ENTSO-E allows it until 18:00 on D-1, and publication times were not checked (PROJECT_CONTEXT §5, entry 51). On 2026-12-21 two live runs, at about 09:08 and at about 14:34 in market time, found the wind and solar forecast of the next day at ENTSO-E for no zone. These are two observations on one day, with no request after 18:00 (entry 158, and part 10.10 of the record). On 2026-12-22 a live run at 11:15 in market time again found none for the next day. A request at 18:30 found the DE_LU forecast of the next day in full, and a run at 19:05 found it in all seven zones (entry 167).
 - Weather: one point per zone, weakest for DE-LU. Data from 2024-03-15 only (entries 26, 27 and 78).
 - ES: 7 of the 90 test days, 6 to 12 Nov 2026, have no wind and no solar forecast (entry 30).
 - SE1 to SE4 have no solar forecast. SE4 has the most solar of the four (entry 32).

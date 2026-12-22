@@ -1720,6 +1720,39 @@ The three columns at the right give the market time units of D without a value. 
 
 So no run of the day made all 14 forecasts before the gate closure hour. Run 1 and run 2 started before 12:00 market time. Run 1 made 12 of 14 forecasts, and run 2 failed and made none. Run 3 made all 14 and started after 12:00.
 
+#### Run 4, of 22 Dec 2026, before the gate closure
+
+Source: the printed log of the run, its two `status.csv` files under `data/live/forecasts/chronos2_fcst_84/{H|Q}/2026-12-23/` and its raw files, all not in git, and `docs/DECISIONS.md` entry 167.
+
+Run 4 was made at commit `432e5e4`, after the owner's word. It started at 11:15:22 in market time on 2026-12-22, before the gate closure hour, and took 1397 seconds, with 3 waits after HTTP 599. No pytest run overlapped it. Its exit code was 0. Delivery day D was 2026-12-23, and the window started on 2026-09-30.
+
+- It made all 14 forecasts, each with a context of 84 days, and `after_gate_closure` is False in every status row. So it is the first run that made all 14 forecasts and keeps the origin of the forecast protocol.
+- The fill: 48 hourly and 192 quarter-hour prices in DE_LU, of 2026-11-20 and 2026-12-19, and 24 and 96 in FR, of 2026-11-20. None in the other five zones. These are the gaps of run 3.
+- The load forecast of D was there in all seven zones. The wind forecast of D was empty on all of D in all seven zones, and the solar forecast in DE_LU, FR and ES. For SE_1 to SE_4 the status says "no data in the window" (10.5).
+- No price of D was saved: the last price in every raw price file stands at 23:45 market time on 2026-12-22. The sha256 of the 906 frozen files was the same before and after the run.
+
+In the evening of the same day one request asked ENTSO-E for the DE_LU wind and solar forecast of 2026-12-22 and 2026-12-23. It was sent at 18:30:01 in market time. Solar, Wind Offshore and Wind Onshore each had 96 of 96 quarter-hours on both days. 10.10 says what this means.
+
+#### Run 5, of the evening of 22 Dec 2026, with the wind and solar forecast
+
+Source: the log, the `status.csv` files and the raw files of runs 4 and 5, not in git, and `docs/DECISIONS.md` entry 167.
+
+Run 5 was made for the same delivery day, 2026-12-23, after the wind and solar forecast had arrived. It started at 19:05:29 in market time, took 1442 seconds and made all 14 forecasts. It is after the gate closure hour, so it does not keep the origin of the forecast protocol. No value of the load, wind or solar forecast of D was empty, but for the solar column that the config leaves out for SE_1 to SE_4. The 906 frozen files did not change.
+
+The two runs show how much the live forecast depends on these inputs. The numbers are the median forecast on H, in EUR/MWh.
+
+| Zone | Mean of the day, run 4 | Mean of the day, run 5 | Mean absolute change | Inputs that differ |
+|---|---|---|---|---|
+| DE_LU | 176.79 | 135.20 | 41.89 | wind and solar of D new, load of D revised by 0.16% |
+| FR | 181.95 | 169.52 | 12.43 | wind and solar of D new, load of D revised by 0.84% |
+| ES | 133.05 | 153.06 | 20.01 | wind and solar of D new, load of D revised by 0.70% |
+| SE_1 | 51.99 | 55.36 | 5.61 | wind of D new |
+| SE_2 | 58.63 | 59.10 | 9.04 | wind of D new |
+| SE_3 | 139.98 | 135.10 | 4.88 | wind of D new |
+| SE_4 | 182.78 | 175.10 | 7.68 | wind of D new |
+
+The load percentages are mean absolute changes over the quarter-hours of D. The prices of the two runs are equal. The table shows a change of the forecast on one day. It does not show which forecast is better, because no live forecast is scored.
+
 ### 10.9 The architecture picture
 
 The figure of this part is `docs/architecture.png`. `python -m epf.architecture` writes it, and the Mermaid block of `docs/architecture.md`, from the lists `NODES` and `EDGES` in `src/epf/architecture.py`.
@@ -1765,14 +1798,28 @@ The limits of the finding:
 
 The load forecast of D: at 09:08 it was empty in DE_LU, SE_1, SE_2, SE_3 and SE_4 and there in FR and ES. At 14:34 it was there in all seven zones (10.8). So on this day the load forecast of D of five zones was not there at 09:08 either. When it came between the two runs is not known, so this does not show whether it was there at the origin.
 
+#### What 22 Dec 2026 added to this finding
+
+Source: `docs/DECISIONS.md` entry 167, and 10.8, "Run 4".
+
+- Run 4 started at 11:15:22 in market time on 2026-12-22 and again got no wind forecast of D for any zone, and no solar forecast of D for DE_LU, FR and ES. D was 2026-12-23. The raw DE_LU file was written at 11:18:33.
+- At 18:30:01 on the same day the DE_LU forecast of D was there in full: 96 of 96 quarter-hours for solar, for wind offshore and for wind onshore.
+- So on this day the DE_LU forecast of D arrived between 11:18:33 and 18:30:01. Whether it was there at 12:00 is not known. On 2026-12-21 it is known: run 3 started after 12:00 and found none.
+- Run 5 started at 19:05:29 on the same day and found the wind forecast of D in full in all seven zones, and the solar forecast in DE_LU, FR and ES. So on this day they arrived in every zone after the downloads of run 4.
+- With these inputs the live forecast changed in every zone, most in DE_LU, by 41.89 EUR/MWh on average over the hours of the day (10.8, "Run 5").
+- The load forecast of D was revised between run 4 and run 5 in DE_LU, FR and ES, by 0.16%, 0.84% and 0.70% on average. So a load forecast that was there before 12:00 can change after it. Whether the frozen tables hold such later values is not known.
+- What is said above stands, and it is stronger now: on both days a run before 12:00 did not get the wind and solar forecast of D, and the forecast came later. So the results of `chronos2_fcst_84` and `lgbm_load_826_slow` must be read as results with inputs that a forecaster may not have at the origin.
+- The models that read prices only do not depend on these forecasts: `naive`, `mstl_182`, `lgbm_price_826_slow`, `chronos2_84`, `timesfm25_84` and `chronos2_ft_84`. The lowest mean relative MAE among them on the test days is that of `chronos2_ft_84`, 0.5046 on H and 0.5328 on Q (part 9, and `reports/results/comparison_core.md`).
+- The limits: two days are not a rule. Nothing is shown about the 60 validation days and the 90 test days. The size of the effect on the results was not measured, and no result was changed. The two bullets above on "two observations" and on "No request was made after 18:00" describe 2026-12-21.
+
 #### Other limits
 
 - One laptop. The job and the page run on the laptop of Appendix A, "Hardware specified". The page is served on localhost only when its command is started in the repo folder, because Streamlit reads `.streamlit/config.toml` from the folder in which it is started (entry 161). Nothing is deployed.
 - The zone map needs the internet. The browser fetches its tiles, their style, sprites and fonts from CARTO, basemaps.cartocdn.com. These were the only outside requests seen in the first browser check of 22 Dec 2026, and no full capture of the network was made. Without the internet the map has no tiles, and what it shows then was not checked (`docs/DECISIONS.md` entry 166).
 - Started by hand. A person starts the update job and the page. No scheduler task exists, and no service runs the job (owner, `docs/DECISIONS.md` entry 149, answer 14).
 - No live forecast is scored. A live forecast file holds no actual price. The live forecast is no result of the comparison and adds no results row. The coverage line under a live forecast is the coverage of the saved backtest quantiles of `chronos2_fcst_84` on the test days. With a filled price, a shorter context or an empty input of D the live input is not the input of those rows. For an empty input of D the page says so in one sentence under the line (10.7). For a filled price the info text says that no forecast of the backtest was made this way. For a shorter context the page has no such sentence. It has none either for an input with the text "no data in the window" in the case that ENTSO-E returned no such column, because the status text is the same as for a column that the config leaves out.
-- No run of the day made all 14 forecasts before the gate closure hour. Run 1 and run 2 started before 12:00 market time. Run 1 gave DE_LU no forecast, and run 2 failed and made none. Run 3 made all 14 forecasts and started at 14:33:58 in market time, after the gate closure hour, because run 2 had failed (10.8). So the complete live forecast of 2026-12-22 does not keep the origin of the forecast protocol.
-- The fill was never evaluated. It ran on real data once, in run 3, for two days of DE_LU and one day of FR (10.8). No number of this project says how a filled price changes the error. The other way that the owner was offered, the gap handed to the model as empty, was not scored either (`docs/DECISIONS.md` entry 155, Limits).
+- No run of 21 Dec 2026 made all 14 forecasts before the gate closure hour. Run 4 of 22 Dec 2026 did (10.8). Run 1 and run 2 started before 12:00 market time. Run 1 gave DE_LU no forecast, and run 2 failed and made none. Run 3 made all 14 forecasts and started at 14:33:58 in market time, after the gate closure hour, because run 2 had failed (10.8). So the complete live forecast of 2026-12-22 does not keep the origin of the forecast protocol.
+- The fill was never evaluated. It ran on real data three times, in runs 3, 4 and 5, for the same two days of DE_LU and the same day of FR (10.8). No number of this project says how a filled price changes the error. The other way that the owner was offered, the gap handed to the model as empty, was not scored either (`docs/DECISIONS.md` entry 155, Limits).
 - One failed request stops the whole job, and the job has no resume. `entsoe-py` tries a request that ends with HTTP 527, HTTP 599 or a connection error 3 times, and waits 60 seconds between two tries (the defaults `retry_count=3` and `retry_delay=60` of its client in the installed `entsoe/entsoe.py`. The job sets neither). When the last try fails, the job stops, and a new run downloads every zone again. So on 2026-12-21 the 1321 seconds of downloads of run 2 gave no forecast (10.8).
 - ENTSO-E answered several requests with HTTP 599 in every run. `entsoe-py` waited 60 seconds each time: 7 times in run 1, 6 times in run 2, one of them after HTTP 527, and 3 times in run 3 (10.8).
 - A run is long for one day of forecasts. The three runs took 1781, 1321 and 1568 seconds, and a full run sends at least 56 requests. Run 2 stopped while it downloaded the fifth zone (10.8), so the count does not hold for it. The times of run 2 and run 3 are no clean timings, because pytest runs overlapped them, and the time of run 1 holds at least 7 minutes of waits (10.8).
