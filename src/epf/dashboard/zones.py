@@ -9,6 +9,7 @@ the code names no zone. No function imports streamlit, reads a data file or
 writes a file.
 """
 
+import math
 from collections import Counter
 from collections.abc import Mapping
 
@@ -26,6 +27,9 @@ GREY = [158, 158, 158]                 # #9E9E9E
 PICKED_RADIUS, OTHER_RADIUS = 7, 4     # pixels
 NAME_SIZE, NAME_OFFSET = 13, 10        # pixels
 MIN_ZOOM, MAX_ZOOM = 3, 4
+WORLD_PIXELS = 512                     # the width of the world at zoom 0 in deck.gl
+CHAR_WIDTH = 0.6                       # a guess of the mean width of a letter, in text sizes
+NAME_HEIGHT = PICKED_RADIUS + NAME_OFFSET + NAME_SIZE   # pixels from a dot to the top of its name
 TOOLTIP = {"text": "{city}\n{label}"}
 
 
@@ -93,32 +97,75 @@ def zone_view(rows: list[dict]) -> pydeck.ViewState:
     return view
 
 
+def screen_place(row: dict, zoom: float) -> tuple[float, float]:
+    """Return the place of a city on the map in pixels, in the Web Mercator projection.
+
+    Input: a row of city_rows, with latitude in degrees north and longitude in
+        degrees east, and the zoom of the map.
+    Output: (x, y) in pixels from the north-west corner of the world: x grows
+        to the east and y to the south.
+    """
+    size = WORLD_PIXELS * 2 ** zoom
+    north = math.radians(row["latitude"])
+    x = (row["longitude"] + 180) / 360 * size
+    y = (1 - math.log(math.tan(math.pi / 4 + north / 2)) / math.pi) / 2 * size
+    return x, y
+
+
+def names_overlap(first: dict, second: dict, zoom: float) -> bool:
+    """Return whether the names of two cities would overlap on the map.
+
+    Input: two rows of city_rows and the zoom of the map.
+    Output: True when the boxes of the two names, each with the dot under it,
+        overlap. A box is NAME_HEIGHT pixels high and as wide as its name,
+        CHAR_WIDTH text sizes per letter.
+    """
+    (x1, y1), (x2, y2) = screen_place(first, zoom), screen_place(second, zoom)
+    width = (len(first["city"]) + len(second["city"])) / 2 * CHAR_WIDTH * NAME_SIZE
+    return abs(x1 - x2) < width and abs(y1 - y2) < NAME_HEIGHT
+
+
+def named_cities(rows: list[dict], zoom: float) -> list[dict]:
+    """Return the cities of a zone whose names the map writes.
+
+    Input: the rows of city_rows of one zone, in the order of the config, and
+        the zoom of the map.
+    Output: every row when no two names overlap by names_overlap, else the
+        first row only. The dots of every city stay on the map.
+    """
+    pairs = [(a, b) for number, a in enumerate(rows) for b in rows[number + 1:]]
+    if any(names_overlap(a, b, zoom) for a, b in pairs):
+        return rows[:1]
+    return rows
+
+
 def zone_map(config: dict, zone_key: str) -> pydeck.Deck:
     """Return the map of the cities of every zone, centred on the picked zone.
 
     Input: the config and the key of the picked zone.
     Output: a pydeck Deck with two layers. CITY_LAYER draws a dot per city of
         every zone, from city_rows, and can be clicked. NAME_LAYER writes the
-        names of the cities of the picked zone and cannot be clicked. The view
+        names of named_cities for the picked zone and cannot be clicked. The view
         is zone_view on the cities of the picked zone. map_style is None, so
         Streamlit picks the tiles of its theme. The tooltip names the city and
         its zone.
     """
     rows = city_rows(config, zone_key)
     picked = [row for row in rows if row["zone"] == zone_key]
+    view = zone_view(picked)
     # pydeck reads a plain string as a JavaScript expression. A constant string is
     # written in inner quotes, which pydeck strips.
     cities = pydeck.Layer("ScatterplotLayer", data=rows, id=CITY_LAYER,
                           get_position=["longitude", "latitude"], get_fill_color="fill",
                           get_radius="radius", radius_units="'pixels'",
                           pickable=True, auto_highlight=True)
-    names = pydeck.Layer("TextLayer", data=picked, id=NAME_LAYER,
+    names = pydeck.Layer("TextLayer", data=named_cities(picked, view.zoom), id=NAME_LAYER,
                          get_position=["longitude", "latitude"], get_text="city",
                          get_color=ACCENT, get_size=NAME_SIZE,
                          get_text_anchor="'middle'", get_alignment_baseline="'bottom'",
                          get_pixel_offset=[0, -NAME_OFFSET], character_set="'auto'",
                          pickable=False)
-    return pydeck.Deck(layers=[cities, names], initial_view_state=zone_view(picked),
+    return pydeck.Deck(layers=[cities, names], initial_view_state=view,
                        map_style=None, tooltip=TOOLTIP)
 
 

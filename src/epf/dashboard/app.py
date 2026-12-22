@@ -28,6 +28,8 @@ Time zones: every frame has a UTC index. Every time on screen is market time,
 market.timezone of the config. The page converts for display only.
 """
 
+from functools import partial
+
 import matplotlib
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -57,6 +59,9 @@ UNIT_FORMAT = "HH:mm z"
 SORT_CAPTION = "Click a column header to sort."
 MAP_CAPTION = "Click a city to pick its zone. Map tiles © CARTO, © OpenStreetMap."
 MAP_HEIGHT = 280   # pixels
+# The toolbar of a chart reaches 44 px above the chart. The space adds 24 px and one more
+# gap of 16 px, so the toolbar ends below the zone picker.
+MAP_GAP = 24       # pixels
 
 
 def main(config: dict | None = None) -> None:
@@ -87,15 +92,20 @@ def sidebar(config: dict) -> tuple[str, str, int]:
     Output: the zone key, the experiment name, H or Q, and the number of
         cheapest hours to pick. The pickers show the name of each zone and
         table, and hold the zone key and the experiment name. The zone map
-        stands under the zone picker. A click on a city runs pick_zone_on_map
-        before the page runs again, so the picker and the map show one zone.
+        stands under the zone picker, MAP_GAP pixels lower. A click on a city
+        runs pick_zone_on_map before the page runs again, so the picker and
+        the map show one zone. The key of the map holds the zone key, so the
+        map is built anew, without a selection, whenever the zone changes.
     """
     settings = config["dashboard"]
     zone_keys = [zone.key for zone in ordered_zones(config)]
     labels = zone_labels(config)
     zone_key = st.sidebar.selectbox("Zone", zone_keys, format_func=labels.get, key="zone")
-    st.sidebar.pydeck_chart(zone_map(config, zone_key), on_select=pick_zone_on_map,
-                            selection_mode="single-object", key="zone_map", height=MAP_HEIGHT)
+    map_key = f"zone_map_{zone_key}"
+    st.sidebar.space(MAP_GAP)
+    st.sidebar.pydeck_chart(zone_map(config, zone_key),
+                            on_select=partial(pick_zone_on_map, map_key),
+                            selection_mode="single-object", key=map_key, height=MAP_HEIGHT)
     st.sidebar.caption(MAP_CAPTION)
     experiment = st.sidebar.radio("Table", list(TABLES), format_func=TABLES.get, key="table")
     hours = st.sidebar.slider("Cheapest hours", 1, settings["max_hours"],
@@ -103,14 +113,15 @@ def sidebar(config: dict) -> tuple[str, str, int]:
     return zone_key, experiment, hours
 
 
-def pick_zone_on_map() -> None:
+def pick_zone_on_map(map_key: str) -> None:
     """Set the zone picker to the zone of the city that was clicked on the zone map.
 
-    Input: none. It reads the selection of the map from st.session_state["zone_map"].
+    Input: the key of the map. It reads the selection of the map from
+        st.session_state[map_key].
     Output: nothing. It sets st.session_state["zone"] to the zone key of the
         clicked city, and leaves it as it is when no city is picked.
     """
-    zone_key = zone_from_selection(st.session_state["zone_map"].selection)
+    zone_key = zone_from_selection(st.session_state[map_key].selection)
     if zone_key is not None:
         st.session_state["zone"] = zone_key
 

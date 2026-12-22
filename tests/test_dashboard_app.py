@@ -317,7 +317,7 @@ def test_the_sidebar_has_one_zone_map_with_its_caption_on_the_picked_zone(tmp_pa
     assert errors(page) == []
     assert len(page.get("deck_gl_json_chart")) == 1
     zone_map = page.sidebar.get("deck_gl_json_chart")[0]
-    assert zone_map.key == "zone_map"
+    assert zone_map.key == f"zone_map_{ZONE}"
     assert [layer["id"] for layer in json.loads(zone_map.proto.json)["layers"]] == [
         "zone-cities", "zone-city-names"]
     assert [caption.value for caption in page.sidebar.caption] == [
@@ -339,6 +339,8 @@ def test_the_zone_map_moves_to_the_zone_that_the_picker_holds(tmp_path, monkeypa
     assert errors(page) == []
     assert len(page.get("deck_gl_json_chart")) == 1
     assert map_view(page) != first
+    # A new key per zone builds a new map, so no selection of the old map stays on it.
+    assert page.sidebar.get("deck_gl_json_chart")[0].key == f"zone_map_{OTHER_ZONE}"
 
 
 def pick_on_map_script(selection: dict) -> None:
@@ -350,8 +352,8 @@ def pick_on_map_script(selection: dict) -> None:
     from epf.dashboard.app import pick_zone_on_map
 
     st.session_state.setdefault("zone", "as before")
-    st.session_state["zone_map"] = SimpleNamespace(selection=selection)
-    pick_zone_on_map()
+    st.session_state["a_map"] = SimpleNamespace(selection=selection)
+    pick_zone_on_map("a_map")
     st.write(st.session_state["zone"])
 
 

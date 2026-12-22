@@ -10,7 +10,8 @@ import pytest
 
 from epf.config import REPO_ROOT, load_config, ordered_zones
 from epf.dashboard.zones import (ACCENT, CITY_LAYER, GREY, MAX_ZOOM, MIN_ZOOM, NAME_LAYER,
-                                 zone_from_selection, zone_labels, zone_map)
+                                 names_overlap, screen_place, zone_from_selection, zone_labels,
+                                 zone_map)
 
 ZONES_PATH = REPO_ROOT / "src" / "epf" / "dashboard" / "zones.py"
 CONFIG = load_config()
@@ -117,11 +118,38 @@ def test_only_the_cities_of_the_picked_zone_have_the_accent_and_the_larger_dot(z
 
 
 @pytest.mark.parametrize("zone_key", ZONE_KEYS)
-def test_the_names_layer_writes_the_cities_of_the_picked_zone_only(zone_key):
-    names = layers(zone_map(CONFIG, zone_key))[NAME_LAYER]
+def test_the_names_layer_writes_every_city_of_the_picked_zone_or_its_first_one(zone_key):
+    deck = zone_map(CONFIG, zone_key)
+    names = layers(deck)[NAME_LAYER].data
     zone = next(zone for zone in ordered_zones(CONFIG) if zone.key == zone_key)
+    cities = [city["name"] for city in zone.cities]
+    picked = [row for row in layers(deck)[CITY_LAYER].data if row["zone"] == zone_key]
+    zoom = deck.initial_view_state.zoom
+    overlaps = [names_overlap(a, b, zoom) for n, a in enumerate(picked) for b in picked[n + 1:]]
 
-    assert [row["city"] for row in names.data] == [city["name"] for city in zone.cities]
+    assert [row["city"] for row in names] == (cities[:1] if any(overlaps) else cities)
+
+
+def test_close_names_leave_the_first_name_and_far_names_stay_all():
+    config = {"zones": [{**zone_entry("A", "Alpha", []),
+                         "cities": places([(50.0, 10.0), (50.1, 10.1), (45.0, 5.0)])},
+                        {**zone_entry("B", "Beta", []),
+                         "cities": places([(50.0, 10.0), (48.0, 12.0), (46.0, 8.0)])}]}
+
+    close = layers(zone_map(config, "A"))[NAME_LAYER].data
+    far = layers(zone_map(config, "B"))[NAME_LAYER].data
+
+    assert [row["city"] for row in close] == ["C0"]
+    assert [row["city"] for row in far] == ["C0", "C1", "C2"]
+    assert len(layers(zone_map(config, "A"))[CITY_LAYER].data) == 6
+
+
+def test_the_screen_place_puts_0_degrees_in_the_middle_of_the_world_and_north_up():
+    middle = screen_place({"latitude": 0.0, "longitude": 0.0}, 0)
+    north_east = screen_place({"latitude": 10.0, "longitude": 10.0}, 1)
+
+    assert middle == pytest.approx((256.0, 256.0))
+    assert north_east[0] > 512 and north_east[1] < 512
 
 
 def test_only_the_city_layer_can_be_clicked_and_the_tooltip_names_city_and_zone():
