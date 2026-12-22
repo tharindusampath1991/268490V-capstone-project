@@ -1,4 +1,4 @@
-"""Tests for the names of the zones on the dashboard page, src/epf/dashboard/zones.py.
+"""Tests for the names and the map of the zones on the dashboard page, src/epf/dashboard/zones.py.
 
 They use small configs built here and the project config. No network and no
 file under data/.
@@ -9,9 +9,12 @@ import re
 import pytest
 
 from epf.config import REPO_ROOT, load_config, ordered_zones
-from epf.dashboard.zones import zone_labels
+from epf.dashboard.zones import (ACCENT, CITY_LAYER, GREY, MAX_ZOOM, MIN_ZOOM, NAME_LAYER,
+                                 zone_from_selection, zone_labels, zone_map)
 
 ZONES_PATH = REPO_ROOT / "src" / "epf" / "dashboard" / "zones.py"
+CONFIG = load_config()
+ZONE_KEYS = [zone.key for zone in ordered_zones(CONFIG)]
 
 
 def zone_entry(key: str, country: str | None, cities: list[str], group: str = "core") -> dict:
@@ -21,6 +24,17 @@ def zone_entry(key: str, country: str | None, cities: list[str], group: str = "c
     if country is not None:
         entry["country"] = country
     return entry
+
+
+def layers(deck) -> dict:
+    """The layers of a pydeck Deck by their id."""
+    return {layer.id: layer for layer in deck.layers}
+
+
+def places(cities: list[tuple[float, float]]) -> list[dict]:
+    """Cities of a zone entry at the given places, (degrees north, degrees east)."""
+    return [{"name": f"C{number}", "latitude": north, "longitude": east}
+            for number, (north, east) in enumerate(cities)]
 
 
 def test_a_zone_alone_in_its_country_gets_the_name_of_the_country():
@@ -75,6 +89,81 @@ def test_the_project_config_gives_every_zone_its_own_name_without_a_zone_code():
     assert len(set(labels.values())) == len(keys)
     for label in labels.values():
         assert [code for code in codes if re.search(rf"\b{re.escape(code)}\b", label)] == []
+
+
+# The map.
+
+def test_the_city_layer_has_one_row_per_city_of_every_zone():
+    rows = layers(zone_map(CONFIG, ZONE_KEYS[0]))[CITY_LAYER].data
+    labels = zone_labels(CONFIG)
+    expected = [(zone.key, labels[zone.key], city["name"], city["latitude"], city["longitude"])
+                for zone in ordered_zones(CONFIG) for city in zone.cities]
+
+    assert len(ZONE_KEYS) == 7
+    assert [(row["zone"], row["label"], row["city"], row["latitude"], row["longitude"])
+            for row in rows] == expected
+
+
+@pytest.mark.parametrize("zone_key", ZONE_KEYS)
+def test_only_the_cities_of_the_picked_zone_have_the_accent_and_the_larger_dot(zone_key):
+    city_layer = layers(zone_map(CONFIG, zone_key))[CITY_LAYER]
+    picked = [row for row in city_layer.data if row["zone"] == zone_key]
+    others = [row for row in city_layer.data if row["zone"] != zone_key]
+
+    assert len(picked) == 3
+    assert [row for row in city_layer.data if row["fill"] == ACCENT] == picked
+    assert {tuple(row["fill"]) for row in others} == {tuple(GREY)}
+    assert min(row["radius"] for row in picked) > max(row["radius"] for row in others)
+
+
+@pytest.mark.parametrize("zone_key", ZONE_KEYS)
+def test_the_names_layer_writes_the_cities_of_the_picked_zone_only(zone_key):
+    names = layers(zone_map(CONFIG, zone_key))[NAME_LAYER]
+    zone = next(zone for zone in ordered_zones(CONFIG) if zone.key == zone_key)
+
+    assert [row["city"] for row in names.data] == [city["name"] for city in zone.cities]
+
+
+def test_only_the_city_layer_can_be_clicked_and_the_tooltip_names_city_and_zone():
+    deck = zone_map(CONFIG, ZONE_KEYS[0])
+    by_id = layers(deck)
+
+    assert list(by_id) == [CITY_LAYER, NAME_LAYER]
+    assert by_id[CITY_LAYER].pickable is True and by_id[CITY_LAYER].auto_highlight is True
+    assert by_id[NAME_LAYER].pickable is False
+    assert deck.map_style is None
+    assert deck._tooltip == {"text": "{city}\n{label}"}
+
+
+@pytest.mark.parametrize("zone_key", ZONE_KEYS)
+def test_the_view_centre_lies_within_the_cities_of_the_picked_zone(zone_key):
+    view = zone_map(CONFIG, zone_key).initial_view_state
+    zone = next(zone for zone in ordered_zones(CONFIG) if zone.key == zone_key)
+    north = [city["latitude"] for city in zone.cities]
+    east = [city["longitude"] for city in zone.cities]
+
+    assert min(north) <= view.latitude <= max(north)
+    assert min(east) <= view.longitude <= max(east)
+    assert MIN_ZOOM <= view.zoom <= MAX_ZOOM
+
+
+def test_the_zoom_stays_in_its_range_for_close_and_for_far_cities():
+    config = {"zones": [{**zone_entry("A", "Alpha", []),
+                         "cities": places([(50.0, 10.0), (50.001, 10.001)])},
+                        {**zone_entry("B", "Beta", []),
+                         "cities": places([(-40.0, -120.0), (60.0, 150.0)])}]}
+
+    assert zone_map(config, "A").initial_view_state.zoom == MAX_ZOOM
+    assert zone_map(config, "B").initial_view_state.zoom == MIN_ZOOM
+
+
+def test_a_clicked_city_gives_its_zone_and_an_empty_selection_gives_none():
+    rows = layers(zone_map(CONFIG, ZONE_KEYS[0]))[CITY_LAYER].data
+    selection = {"indices": {CITY_LAYER: [len(rows) - 1]}, "objects": {CITY_LAYER: [rows[-1]]}}
+
+    assert zone_from_selection(selection) == ZONE_KEYS[-1]
+    assert zone_from_selection({"indices": {}, "objects": {}}) is None
+    assert zone_from_selection({}) is None
 
 
 def test_the_zone_code_names_no_zone_and_does_not_import_streamlit():

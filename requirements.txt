@@ -25,6 +25,8 @@ peft==0.22.0
 psutil==7.2.2
 # Not imported by the code. pandas needs it to read and write Parquet files (DECISIONS entry 3).
 pyarrow==26.0.1
+# Imported by src/epf/dashboard/zones.py for the zone map of the dashboard. streamlit brings it.
+pydeck==0.9.4
 pytest==9.2.0
 PyYAML==6.0.3
 requests==2.34.2

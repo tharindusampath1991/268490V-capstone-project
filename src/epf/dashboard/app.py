@@ -5,7 +5,9 @@ Usage, from the repo root:
 
 The page shows every zone of the config alike, by the name that zones.py
 gives it, and each table by its name in TABLES, or by TABLE_WORDS inside a
-sentence. The tab Next day shows the newest forecast of the daily update job,
+sentence. Under the zone picker a map of zones.py shows the cities of every
+zone and centres on the picked zone. A click on a city picks its zone. The
+tab Next day shows the newest forecast of the daily update job,
 python -m epf.live.update, with the status of its run, and a note when the
 model read prices that the job filled. The tab Saved days shows a saved
 forecast of the backtest beside the actual price. Both tabs show the bands of
@@ -19,7 +21,8 @@ paths.results. The page writes no file, starts no download, runs no model and
 scores nothing. It keeps nothing between two runs, so a new forecast of the
 update job is on screen after the next click. It holds no rule of its own:
 loaders.py reads, charts.py draws, cheapest.py picks the cheapest units and
-zones.py names the zones.
+zones.py names the zones and builds their map. The browser fetches the tiles of
+the map from CARTO, so the map needs the internet.
 
 Time zones: every frame has a UTC index. Every time on screen is market time,
 market.timezone of the config. The page converts for display only.
@@ -34,7 +37,7 @@ from epf.config import load_config, ordered_zones
 from epf.dashboard.charts import forecast_figure, point_forecast, quantile_columns
 from epf.dashboard.cheapest import cheapest_units, units_for_hours
 from epf.dashboard.loaders import COVERAGE, coverage, live_days, read_live, read_saved, split_days
-from epf.dashboard.zones import zone_labels
+from epf.dashboard.zones import zone_from_selection, zone_labels, zone_map
 from epf.eda.price_plots import UNIT
 from epf.evaluation.backtest import ACTUAL
 from epf.evaluation.comparison_plots import model_colours
@@ -52,6 +55,8 @@ TIME_COLUMN = "Time, market time"
 # A momentJS format of st.dataframe. z gives CET or CEST: a day of 25 hours has 02:00 twice.
 UNIT_FORMAT = "HH:mm z"
 SORT_CAPTION = "Click a column header to sort."
+MAP_CAPTION = "Click a city to pick its zone. Map tiles © CARTO, © OpenStreetMap."
+MAP_HEIGHT = 280   # pixels
 
 
 def main(config: dict | None = None) -> None:
@@ -76,21 +81,38 @@ def main(config: dict | None = None) -> None:
 
 
 def sidebar(config: dict) -> tuple[str, str, int]:
-    """Draw the three pickers of the sidebar and return what they hold.
+    """Draw the three pickers of the sidebar, with the zone map, and return what they hold.
 
     Input: the config.
     Output: the zone key, the experiment name, H or Q, and the number of
         cheapest hours to pick. The pickers show the name of each zone and
-        table, and hold the zone key and the experiment name.
+        table, and hold the zone key and the experiment name. The zone map
+        stands under the zone picker. A click on a city runs pick_zone_on_map
+        before the page runs again, so the picker and the map show one zone.
     """
     settings = config["dashboard"]
     zone_keys = [zone.key for zone in ordered_zones(config)]
     labels = zone_labels(config)
     zone_key = st.sidebar.selectbox("Zone", zone_keys, format_func=labels.get, key="zone")
+    st.sidebar.pydeck_chart(zone_map(config, zone_key), on_select=pick_zone_on_map,
+                            selection_mode="single-object", key="zone_map", height=MAP_HEIGHT)
+    st.sidebar.caption(MAP_CAPTION)
     experiment = st.sidebar.radio("Table", list(TABLES), format_func=TABLES.get, key="table")
     hours = st.sidebar.slider("Cheapest hours", 1, settings["max_hours"],
                               settings["default_hours"], key="hours")
     return zone_key, experiment, hours
+
+
+def pick_zone_on_map() -> None:
+    """Set the zone picker to the zone of the city that was clicked on the zone map.
+
+    Input: none. It reads the selection of the map from st.session_state["zone_map"].
+    Output: nothing. It sets st.session_state["zone"] to the zone key of the
+        clicked city, and leaves it as it is when no city is picked.
+    """
+    zone_key = zone_from_selection(st.session_state["zone_map"].selection)
+    if zone_key is not None:
+        st.session_state["zone"] = zone_key
 
 
 def show_next_day(config: dict, zone_key: str, experiment: str, hours: int) -> None:

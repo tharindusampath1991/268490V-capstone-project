@@ -258,8 +258,8 @@ def test_the_caption_says_that_the_page_only_reads_files(tmp_path, monkeypatch):
     page = run_page(monkeypatch, tmp_config(tmp_path))
 
     assert len(page.title) == 1
-    assert len(page.caption) == 1
-    assert "only reads" in page.caption[0].value
+    assert len(page.main.caption) == 1
+    assert "only reads" in page.main.caption[0].value
 
 
 # The sidebar.
@@ -303,6 +303,69 @@ def test_the_hours_slider_runs_from_1_to_max_hours_and_opens_at_default_hours(
     slider = run_page(monkeypatch, tmp_config(tmp_path)).slider(key="hours")
 
     assert (slider.min, slider.max, slider.value) == (1, CONFIG["dashboard"]["max_hours"], HOURS)
+
+
+def map_view(page: AppTest) -> tuple[float, float]:
+    """The centre of the zone map of a run, (degrees north, degrees east)."""
+    view = json.loads(page.sidebar.get("deck_gl_json_chart")[0].proto.json)["initialViewState"]
+    return view["latitude"], view["longitude"]
+
+
+def test_the_sidebar_has_one_zone_map_with_its_caption_on_the_picked_zone(tmp_path, monkeypatch):
+    page = run_page(monkeypatch, tmp_config(tmp_path))
+
+    assert errors(page) == []
+    assert len(page.get("deck_gl_json_chart")) == 1
+    zone_map = page.sidebar.get("deck_gl_json_chart")[0]
+    assert zone_map.key == "zone_map"
+    assert [layer["id"] for layer in json.loads(zone_map.proto.json)["layers"]] == [
+        "zone-cities", "zone-city-names"]
+    assert [caption.value for caption in page.sidebar.caption] == [
+        "Click a city to pick its zone. Map tiles © CARTO, © OpenStreetMap."]
+    zone = next(zone for zone in ordered_zones(CONFIG) if zone.key == ZONE)
+    north, east = map_view(page)
+    assert min(city["latitude"] for city in zone.cities) <= north
+    assert north <= max(city["latitude"] for city in zone.cities)
+    assert min(city["longitude"] for city in zone.cities) <= east
+    assert east <= max(city["longitude"] for city in zone.cities)
+
+
+def test_the_zone_map_moves_to_the_zone_that_the_picker_holds(tmp_path, monkeypatch):
+    page = run_page(monkeypatch, tmp_config(tmp_path))
+    first = map_view(page)
+
+    page = pick(page, zone=OTHER_ZONE)
+
+    assert errors(page) == []
+    assert len(page.get("deck_gl_json_chart")) == 1
+    assert map_view(page) != first
+
+
+def pick_on_map_script(selection: dict) -> None:
+    """A page that runs the callback of the zone map on one selection and writes the zone."""
+    from types import SimpleNamespace
+
+    import streamlit as st
+
+    from epf.dashboard.app import pick_zone_on_map
+
+    st.session_state.setdefault("zone", "as before")
+    st.session_state["zone_map"] = SimpleNamespace(selection=selection)
+    pick_zone_on_map()
+    st.write(st.session_state["zone"])
+
+
+@pytest.mark.parametrize("picked", [True, False])
+def test_a_click_on_a_city_sets_the_zone_picker_and_an_empty_selection_leaves_it(picked):
+    row = {"zone": OTHER_ZONE, "label": name(OTHER_ZONE), "city": "a city"}
+    objects = {"zone-cities": [row]} if picked else {}
+    selection = {"indices": {"zone-cities": [0]} if picked else {}, "objects": objects}
+
+    page = AppTest.from_function(pick_on_map_script, default_timeout=TIMEOUT,
+                                 kwargs={"selection": selection}).run()
+
+    assert errors(page) == []
+    assert page.markdown[0].value == (OTHER_ZONE if picked else "as before")
 
 
 # Every zone on both tables.
