@@ -411,6 +411,10 @@ eda:
 #                            has this group.
 #   weather_point    the one place whose weather forecast stands for the zone
 #                    (docs/DECISIONS.md, entry 27). Degrees north and east.
+#   country          the country of the zone, as the dashboard names it
+#   cities           main cities of the zone, most important first: the name and the
+#                    place in degrees north and east. The dashboard names a zone that
+#                    shares its country by the first two. No city stands in two zones.
 zones:
   - key: DE_LU
     holiday_country: DE
@@ -418,42 +422,77 @@ zones:
     group: core
     energy_charts: DE-LU
     weather_point: {place: Kassel, latitude: 51.32, longitude: 9.50}
+    country: Germany and Luxembourg
+    cities:
+      - {name: Berlin, latitude: 52.52, longitude: 13.41}
+      - {name: Hamburg, latitude: 53.55, longitude: 10.00}
+      - {name: Munich, latitude: 48.14, longitude: 11.58}
   - key: FR
     holiday_country: FR
     holiday_categories: [public]
     group: core
     energy_charts: FR
     weather_point: {place: Paris, latitude: 48.86, longitude: 2.35}
+    country: France
+    cities:
+      - {name: Paris, latitude: 48.86, longitude: 2.35}
+      - {name: Lyon, latitude: 45.77, longitude: 4.84}
+      - {name: Marseille, latitude: 43.30, longitude: 5.37}
   - key: ES
     holiday_country: ES
     holiday_categories: [public]
     group: core
     energy_charts: ES
     weather_point: {place: Madrid, latitude: 40.42, longitude: -3.70}
+    country: Spain
+    cities:
+      - {name: Madrid, latitude: 40.42, longitude: -3.70}
+      - {name: Barcelona, latitude: 41.38, longitude: 2.18}
+      - {name: Seville, latitude: 37.39, longitude: -6.00}
   - key: SE_1
     holiday_country: SE
     holiday_categories: [public, de_facto]
     group: core
     energy_charts: SE1
     weather_point: {place: Luleå, latitude: 65.58, longitude: 22.15}
+    country: Sweden
+    cities:
+      - {name: Luleå, latitude: 65.58, longitude: 22.15}
+      - {name: Kiruna, latitude: 67.85, longitude: 20.30}
+      - {name: Boden, latitude: 65.83, longitude: 21.69}
   - key: SE_2
     holiday_country: SE
     holiday_categories: [public, de_facto]
     group: core
     energy_charts: SE2
     weather_point: {place: Sundsvall, latitude: 62.40, longitude: 17.32}
+    country: Sweden
+    cities:
+      - {name: Sundsvall, latitude: 62.40, longitude: 17.32}
+      - {name: Umeå, latitude: 63.83, longitude: 20.26}
+      - {name: Östersund, latitude: 63.18, longitude: 14.64}
   - key: SE_3
     holiday_country: SE
     holiday_categories: [public, de_facto]
     group: core
     energy_charts: SE3
     weather_point: {place: Stockholm, latitude: 59.33, longitude: 18.07}
+    country: Sweden
+    cities:
+      - {name: Stockholm, latitude: 59.33, longitude: 18.07}
+      - {name: Gothenburg, latitude: 57.71, longitude: 11.97}
+      - {name: Uppsala, latitude: 59.86, longitude: 17.64}
   - key: SE_4
     holiday_country: SE
     holiday_categories: [public, de_facto]
     group: core
     energy_charts: SE4
     weather_point: {place: Malmö, latitude: 55.60, longitude: 13.01}
+    country: Sweden
+    cities:
+      - {name: Malmö, latitude: 55.60, longitude: 13.01}
+      - {name: Helsingborg, latitude: 56.05, longitude: 12.72}
+      - {name: Karlskrona, latitude: 56.16, longitude: 15.59}
 
 # Day-1 coverage gate (PROJECT_CONTEXT section 3.1). Shares are per year.
 coverage_gate:

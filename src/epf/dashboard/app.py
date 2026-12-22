@@ -3,7 +3,8 @@
 Usage, from the repo root:
     .venv\\Scripts\\python -m streamlit run src/epf/dashboard/app.py
 
-The page shows every zone of the config alike. The tab Next day shows the
+The page shows every zone of the config alike, by the name that zones.py
+gives it, and each table by its name in TABLES. The tab Next day shows the
 newest forecast of the daily update job, python -m epf.live.update, with the
 status of its run, and a note when the model read prices that the job filled.
 The tab Saved days shows a saved forecast of the backtest beside the actual
@@ -16,7 +17,8 @@ saved forecasts under paths.forecasts and the quantile results file under
 paths.results. The page writes no file, starts no download, runs no model and
 scores nothing. It keeps nothing between two runs, so a new forecast of the
 update job is on screen after the next click. It holds no rule of its own:
-loaders.py reads, charts.py draws and cheapest.py picks the cheapest units.
+loaders.py reads, charts.py draws, cheapest.py picks the cheapest units and
+zones.py names the zones.
 
 Time zones: every frame has a UTC index. Every time on screen is market time,
 market.timezone of the config. The page converts for display only.
@@ -31,6 +33,7 @@ from epf.config import load_config, ordered_zones
 from epf.dashboard.charts import forecast_figure, point_forecast, quantile_columns
 from epf.dashboard.cheapest import cheapest_units, units_for_hours
 from epf.dashboard.loaders import COVERAGE, coverage, live_days, read_live, read_saved, split_days
+from epf.dashboard.zones import zone_labels
 from epf.eda.price_plots import UNIT
 from epf.evaluation.backtest import ACTUAL
 from epf.evaluation.comparison_plots import model_colours
@@ -40,7 +43,7 @@ from epf.live.tables import FIRST_COLUMNS, LAST_COLUMNS
 TITLE = "Next-day electricity price forecast"
 CAPTION = ("The price forecast of one zone for one delivery day, with its bands and its cheapest "
            "hours. The page only reads saved files: it downloads nothing and runs no model.")
-TABLES = {"H": "Hourly", "Q": "15 minutes"}   # experiment name to its label in the sidebar
+TABLES = {"H": "Hourly", "Q": "15 minutes"}   # experiment name to its name on the page
 RUN_FORMAT = "%Y-%m-%d %H:%M"
 TIME_COLUMN = "Time, market time"
 # A momentJS format of st.dataframe. z gives CET or CEST: a day of 25 hours has 02:00 twice.
@@ -74,11 +77,13 @@ def sidebar(config: dict) -> tuple[str, str, int]:
 
     Input: the config.
     Output: the zone key, the experiment name, H or Q, and the number of
-        cheapest hours to pick.
+        cheapest hours to pick. The pickers show the name of each zone and
+        table, and hold the zone key and the experiment name.
     """
     settings = config["dashboard"]
     zone_keys = [zone.key for zone in ordered_zones(config)]
-    zone_key = st.sidebar.selectbox("Zone", zone_keys, key="zone")
+    labels = zone_labels(config)
+    zone_key = st.sidebar.selectbox("Zone", zone_keys, format_func=labels.get, key="zone")
     experiment = st.sidebar.radio("Table", list(TABLES), format_func=TABLES.get, key="table")
     hours = st.sidebar.slider("Cheapest hours", 1, settings["max_hours"],
                               settings["default_hours"], key="hours")
@@ -89,7 +94,8 @@ def show_next_day(config: dict, zone_key: str, experiment: str, hours: int) -> N
     """Show the newest forecast of the update job for one zone and table, with its status.
 
     Input: the config, the zone key, the experiment name and the hours to pick.
-    Output: nothing. One line stands in place of the chart when no run was
+    Output: nothing. The text names the zone and the table by their names on
+        the page. One line stands in place of the chart when no run was
         made yet, when the run has no row of the zone, or the zone no forecast.
         A zone that the status marks as not made gets the reason of its row.
         A zone that it marks as made, without a forecast file, gets the line
@@ -97,15 +103,16 @@ def show_next_day(config: dict, zone_key: str, experiment: str, hours: int) -> N
         When the coverage line is written, the note of show_empty_inputs
         follows it. Without a coverage line there is no such note.
     """
+    zone, table = zone_labels(config)[zone_key], TABLES[experiment]
     days = live_days(config, experiment)
     if not days:
-        st.info(f"No live forecast exists yet for table {experiment}. "
+        st.info(f"No live forecast exists yet for the table {table}. "
                 "`python -m epf.live.update` makes one.")
         return
     day, model = days[-1], config["live"]["model"]
     frame, row = read_live(config, experiment, day, zone_key)
     if row is None:
-        st.info(f"No live forecast exists for {zone_key} on table {experiment} "
+        st.info(f"No live forecast exists for {zone} on the table {table} "
                 f"for delivery day {day}.")
         return
     run_time = pd.Timestamp(row["run_utc"]).tz_convert(config["market"]["timezone"])
@@ -113,11 +120,11 @@ def show_next_day(config: dict, zone_key: str, experiment: str, hours: int) -> N
                 f"Run at {run_time.strftime(RUN_FORMAT)} market time.")
     if frame is None:
         why = "Its forecast file is missing." if row["made"] else row["reason"]
-        st.warning(f"{zone_key} has no forecast for this day. {why}")
+        st.warning(f"{zone} has no forecast for this day. {why}")
         return
     show_status(config, row)
     show_fill(config, row)
-    show_forecast(config, frame, hours, f"{zone_key}, table {experiment}, {day}, {model}", model)
+    show_forecast(config, frame, hours, f"{zone}, table {table}, {day}, {model}", model)
     if show_coverage(config, model, experiment, zone_key):
         show_empty_inputs(row)
 
@@ -206,10 +213,12 @@ def show_saved_days(config: dict, zone_key: str, experiment: str, hours: int) ->
     """Show a saved forecast of the backtest beside the actual price.
 
     Input: the config, the zone key, the experiment name and the hours to pick.
-    Output: nothing. The split, the delivery day and the model are picked in
+    Output: nothing. The text names the zone and the table by their names on
+        the page. The split, the delivery day and the model are picked in
         the tab. One line stands in place of the chart when no forecast is
         saved for the choice.
     """
+    zone, table = zone_labels(config)[zone_key], TABLES[experiment]
     intervals = config["dashboard"]["intervals"]
     left, middle, right = st.columns(3)
     split = left.selectbox("Split", config["dashboard"]["history_splits"], key="split")
@@ -217,10 +226,10 @@ def show_saved_days(config: dict, zone_key: str, experiment: str, hours: int) ->
     model = right.selectbox("Model", config["backtest"]["test_models"], key="model")
     frame = read_saved(config, model, experiment, split, zone_key, day)
     if frame is None:
-        st.info(f"No saved forecast exists for `{model}`, {zone_key}, table {experiment}, "
+        st.info(f"No saved forecast exists for `{model}` in {zone} on the table {table}, "
                 f"{split} day {day}.")
         return
-    show_forecast(config, frame, hours, f"{zone_key}, table {experiment}, {day}, {model}", model)
+    show_forecast(config, frame, hours, f"{zone}, table {table}, {day}, {model}", model)
     if quantile_columns(frame):
         st.markdown(f"The bands are the saved quantile forecasts `{intervals[model]}`.")
     else:
@@ -275,7 +284,8 @@ def show_coverage(config: dict, model: str, experiment: str, zone_key: str) -> b
     Input: the config, the model, the experiment name and the zone key.
     Output: True when the line was written, else False. One line with the
         share of the test-day prices of the zone that fell inside each
-        band, read from the saved results rows. No line for a model without
+        band, read from the saved results rows. It names the zone and the
+        table by their names on the page. No line for a model without
         a line under dashboard.intervals, and none when no such row is
         saved.
     """
@@ -287,7 +297,8 @@ def show_coverage(config: dict, model: str, experiment: str, zone_key: str) -> b
         return False
     inside = ", ".join(f"{share:.1%} for the {name.removeprefix(COVERAGE)}% band"
                        for name, share in shares.items())
-    st.markdown(f"Measured on the test days for {zone_key} on table {experiment} "
+    st.markdown(f"Measured on the test days for {zone_labels(config)[zone_key]} on the table "
+                f"{TABLES[experiment]} "
                 f"(`{quantile_name}`), the share of the actual prices that fell inside each "
                 f"band: {inside}.")
     return True

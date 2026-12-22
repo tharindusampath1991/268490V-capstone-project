@@ -21,6 +21,8 @@ class Zone:
     energy_charts: str | None = None
     weather_point: dict | None = None
     holiday_categories: Sequence[str] = ("public",)
+    country: str | None = None
+    cities: Sequence[dict] = ()
 
 
 def load_config(path: Path = DEFAULT_CONFIG_PATH) -> dict:

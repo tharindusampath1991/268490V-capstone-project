@@ -67,6 +67,23 @@ def test_project_config_gives_every_zone_a_weather_point_on_the_globe():
         assert -180 <= point["longitude"] <= 180
 
 
+def test_project_config_gives_every_zone_a_country_and_cities_on_the_globe():
+    for zone in ordered_zones(load_config()):
+        assert zone.country, zone.key
+        assert len(zone.cities) >= 1, zone.key
+        for city in zone.cities:
+            assert set(city) == {"name", "latitude", "longitude"}, zone.key
+            assert city["name"], zone.key
+            assert -90 <= city["latitude"] <= 90, city["name"]
+            assert -180 <= city["longitude"] <= 180, city["name"]
+
+
+def test_project_config_names_no_city_in_two_zones():
+    names = [city["name"] for zone in ordered_zones(load_config()) for city in zone.cities]
+
+    assert len(names) == len(set(names))
+
+
 def test_project_config_split_dates_follow_from_the_last_delivery_day():
     config = load_config()
     last_day, splits = config["data"]["end"], config["splits"]

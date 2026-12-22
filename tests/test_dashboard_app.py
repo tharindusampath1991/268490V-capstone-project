@@ -33,7 +33,10 @@ import streamlit
 from streamlit.testing.v1 import AppTest
 
 from epf.config import REPO_ROOT, load_config, ordered_zones
+from epf.dashboard import charts
+from epf.dashboard.app import TABLES
 from epf.dashboard.loaders import read_live, split_days
+from epf.dashboard.zones import zone_labels
 from epf.data.market_time import hourly_index, quarter_hour_index
 from epf.data.splits import TEST, VALIDATION
 from epf.evaluation.backtest import ACTUAL, EXPERIMENTS, FORECAST
@@ -50,6 +53,8 @@ CONFIG = load_config()
 MARKET_TZ = CONFIG["market"]["timezone"]
 ZONES = [zone.key for zone in ordered_zones(CONFIG)]
 ZONE, OTHER_ZONE, THIRD_ZONE = ZONES[:3]
+LABELS = zone_labels(CONFIG)                               # zone key to its name on the page
+CODES = [str(zone[key]) for zone in CONFIG["zones"] for key in ("key", "energy_charts")]
 LIVE_MODEL = CONFIG["live"]["model"]
 INTERVALS = CONFIG["dashboard"]["intervals"]
 MODELS = CONFIG["backtest"]["test_models"]
@@ -107,6 +112,17 @@ def lines(block) -> list[str]:
     """Every line of text of the page or of one tab: plain lines, notes and warnings."""
     return [element.value for kind in (block.markdown, block.info, block.warning)
             for element in kind]
+
+
+def name(zone: str) -> str:
+    """The name of a zone on the page."""
+    return LABELS[zone]
+
+
+def codes_in(text: str) -> list[str]:
+    """The zone codes and the table letters H and Q that stand as words in a text."""
+    found = [code for code in CODES if re.search(rf"\b{re.escape(code)}\b", text)]
+    return found + re.findall(r"\b[HQ]\b", text)
 
 
 def lines_with(block, *parts: str) -> list[str]:
@@ -231,7 +247,7 @@ def test_with_empty_folders_the_page_says_that_no_live_forecast_exists_yet(tmp_p
     assert errors(page) == []
     assert [tab.label for tab in page.tabs] == ["Next day", "Saved days"]
     next_day, saved_days = page.tabs[NEXT_DAY], page.tabs[SAVED_DAYS]
-    assert len(lines_with(next_day, "No live forecast exists yet",
+    assert len(lines_with(next_day, "No live forecast exists yet", TABLES["H"],
                           "python -m epf.live.update")) == 1
     assert len(lines_with(saved_days, "No saved forecast exists")) == 1
     assert len(page.image) == 0 and len(page.dataframe) == 0
@@ -248,7 +264,7 @@ def test_the_caption_says_that_the_page_only_reads_files(tmp_path, monkeypatch):
 
 # The sidebar.
 
-def test_the_zone_picker_has_one_option_per_zone_in_the_order_of_ordered_zones(
+def test_the_zone_picker_names_one_zone_per_option_in_the_order_of_ordered_zones(
         tmp_path, monkeypatch):
     config = tmp_config(tmp_path)
     # The first zone of the file moves to the group extra, so ordered_zones puts it last.
@@ -259,7 +275,10 @@ def test_the_zone_picker_has_one_option_per_zone_in_the_order_of_ordered_zones(
 
     assert errors(page) == []
     assert in_order == [*ZONES[1:], ZONES[0]] and len(in_order) == 7
-    assert page.sidebar.selectbox(key="zone").options == in_order
+    options = page.sidebar.selectbox(key="zone").options
+    assert options == [name(zone) for zone in in_order]
+    assert [option for option in options if codes_in(option)] == []
+    # The picker shows the name and holds the zone key.
     assert page.selectbox(key="zone").value == in_order[0]
 
 
@@ -306,8 +325,35 @@ def test_every_zone_shows_its_own_forecast_on_both_tabs(tmp_path, monkeypatch, e
             # The files rise by 1 per unit from the level of the zone, so the first units
             # of the day are the cheapest ones.
             assert list(cheapest[PREDICTED]) == [zone_level(zone) + n for n in range(units)]
-        assert len(lines_with(page.tabs[NEXT_DAY], zone, "test days")) == 1, zone
+        assert len(lines_with(page.tabs[NEXT_DAY], name(zone), TABLES[experiment],
+                              "test days")) == 1, zone
     assert plt.get_fignums() == []
+
+
+@pytest.mark.parametrize("experiment", list(EXPERIMENTS))
+def test_the_page_shows_the_names_of_zone_and_table_and_no_zone_code_or_table_letter(
+        tmp_path, monkeypatch, experiment):
+    config = tmp_config(tmp_path)
+    fill(config)
+    draw, titles = charts.forecast_figure, []
+
+    def noting(frame, picked, title, *args, **options):
+        """Stand in for forecast_figure: note the title, then draw the figure."""
+        titles.append(title)
+        return draw(frame, picked, title, *args, **options)
+
+    monkeypatch.setattr("epf.dashboard.charts.forecast_figure", noting)
+    page = run_page(monkeypatch, config)
+
+    for zone in ZONES:
+        titles.clear()
+        page = pick(page, zone=zone, table=experiment)
+
+        assert errors(page) == [], zone
+        assert len(titles) == 2, zone                       # one chart on each tab
+        assert all(title.startswith(f"{name(zone)}, table {TABLES[experiment]}, ")
+                   for title in titles), zone
+        assert [text for text in [*lines(page), *titles] if codes_in(text)] == [], zone
 
 
 # The tab Next day.
@@ -338,6 +384,7 @@ def test_next_day_shows_the_status_the_chart_the_cheapest_units_and_the_coverage
     assert [caption.value for caption in tab.caption] == ["Click a column header to sort."]
     coverage = lines_with(tab, "test days", INTERVALS[LIVE_MODEL])
     assert len(coverage) == 1
+    assert f"for {name(ZONE)} on the table {TABLES['H']} " in coverage[0]
     assert "45.9%" in coverage[0] and "87.1%" in coverage[0]
     assert "50% band" in coverage[0] and "90% band" in coverage[0]
 
@@ -652,7 +699,7 @@ def test_a_zone_that_the_status_marks_as_not_made_shows_its_reason_and_no_chart(
 
     tab = page.tabs[NEXT_DAY]
     assert errors(page) == []
-    assert len(lines_with(tab, OTHER_ZONE, REASON)) == 1
+    assert len(lines_with(tab, name(OTHER_ZONE), REASON)) == 1
     assert len(tab.image) == 0 and len(tab.dataframe) == 0
 
 
@@ -668,14 +715,14 @@ def test_the_line_of_a_zone_without_a_forecast_follows_made_and_not_an_empty_rea
 
     tab = page.tabs[NEXT_DAY]
     assert errors(page) == []
-    assert len(lines_with(tab, ZONE, "has no forecast for this day")) == 1
+    assert len(lines_with(tab, name(ZONE), "has no forecast for this day")) == 1
     assert lines_with(tab, "file is missing") == []
 
     page = pick(page, zone=OTHER_ZONE)
 
     tab = page.tabs[NEXT_DAY]
     assert errors(page) == []
-    assert len(lines_with(tab, OTHER_ZONE, "has no forecast for this day",
+    assert len(lines_with(tab, name(OTHER_ZONE), "has no forecast for this day",
                           "file is missing")) == 1
     assert lines_with(tab, "a text") == []
 
@@ -703,7 +750,7 @@ def test_a_status_file_with_empty_cells_and_text_values_raises_nothing(tmp_path,
 
     tab = page.tabs[NEXT_DAY]
     assert errors(page) == []
-    assert len(lines_with(tab, OTHER_ZONE, reason)) == 1
+    assert len(lines_with(tab, name(OTHER_ZONE), reason)) == 1
     assert lines_with(tab, "first_group") == []
     assert len(tab.image) == 0
 
@@ -718,20 +765,21 @@ def test_a_zone_without_a_status_row_and_a_made_zone_without_a_file_get_one_line
 
     tab = page.tabs[NEXT_DAY]
     assert errors(page) == []
-    assert len(lines_with(tab, "No live forecast exists", THIRD_ZONE, str(LIVE_DAY))) == 1
+    assert len(lines_with(tab, "No live forecast exists", name(THIRD_ZONE), TABLES["H"],
+                          str(LIVE_DAY))) == 1
     assert len(tab.image) == 0
 
     page = pick(page, zone=OTHER_ZONE)                                 # made, and no file
 
     tab = page.tabs[NEXT_DAY]
     assert errors(page) == []
-    assert len(lines_with(tab, OTHER_ZONE, "file is missing")) == 1
+    assert len(lines_with(tab, name(OTHER_ZONE), "file is missing")) == 1
     assert len(tab.image) == 0
 
     page = pick(page, zone=ZONE, table="Q")                            # no live day on this table
 
     assert errors(page) == []
-    assert len(lines_with(page.tabs[NEXT_DAY], "No live forecast exists yet")) == 1
+    assert len(lines_with(page.tabs[NEXT_DAY], "No live forecast exists yet", TABLES["Q"])) == 1
 
 
 def test_the_two_hours_at_two_of_the_day_of_25_hours_stand_apart_in_the_table(
@@ -872,7 +920,7 @@ def test_saved_days_says_whether_bands_are_shown_and_gives_the_coverage_of_a_ban
     assert errors(page) == []
     assert lines_with(tab, "No bands") == []
     assert len(lines_with(tab, "bands", INTERVALS[BANDED])) >= 1
-    coverage = lines_with(tab, "test days", INTERVALS[BANDED], ZONE)
+    coverage = lines_with(tab, "test days", INTERVALS[BANDED], name(ZONE), TABLES["H"])
     assert len(coverage) == 1
     assert "45.9%" in coverage[0] and "87.1%" in coverage[0]
     assert len(tab.image) == 1
@@ -904,7 +952,7 @@ def test_a_choice_without_a_saved_forecast_gets_one_line_and_no_chart(tmp_path, 
     assert errors(page) == []
     # The day picker left the validation day and opens with the first day of the new split.
     assert tab.selectbox(key="day").value == first_test_day
-    assert len(lines_with(tab, "No saved forecast exists", FIRST_MODEL, ZONE,
+    assert len(lines_with(tab, "No saved forecast exists", FIRST_MODEL, name(ZONE), TABLES["H"],
                           str(first_test_day))) == 1
     assert len(tab.image) == 0 and len(tab.dataframe) == 0
 
@@ -1046,6 +1094,8 @@ def test_the_page_code_names_no_zone_and_keeps_no_cache():
     # tests/test_dashboard_loaders.py, on src/epf/dashboard/app.py.
     names = [str(zone[key]) for zone in CONFIG["zones"] for key in ("key", "energy_charts")]
     names += [zone["weather_point"]["place"] for zone in CONFIG["zones"]]
+    names += [zone["country"] for zone in CONFIG["zones"]]
+    names += [city["name"] for zone in CONFIG["zones"] for city in zone["cities"]]
 
     text = APP_PATH.read_text(encoding="utf-8")
 
