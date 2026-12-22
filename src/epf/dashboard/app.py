@@ -40,7 +40,7 @@ from epf.live.tables import FIRST_COLUMNS, LAST_COLUMNS
 TITLE = "Next-day electricity price forecast"
 CAPTION = ("The price forecast of one zone for one delivery day, with its bands and its cheapest "
            "hours. The page only reads saved files: it downloads nothing and runs no model.")
-TABLES = {"H": "H, hourly", "Q": "Q, 15-minute"}   # experiment name to its label in the sidebar
+TABLES = {"H": "Hourly", "Q": "15 minutes"}   # experiment name to its label in the sidebar
 RUN_FORMAT = "%Y-%m-%d %H:%M"
 UNIT_FORMAT = "%H:%M %Z"   # with CET or CEST: a day of 25 hours has the hour 02:00 twice
 

@@ -265,9 +265,8 @@ def test_the_table_picker_has_the_experiments_of_the_backtest(tmp_path, monkeypa
 
     table = page.sidebar.radio(key="table")
     assert table.value == "H"
-    assert len(table.options) == len(EXPERIMENTS) == 2
-    assert [label[0] for label in table.options] == list(EXPERIMENTS)
-    assert "hourly" in table.options[0] and "15-minute" in table.options[1]
+    assert table.options == ["Hourly", "15 minutes"]
+    assert len(table.options) == len(EXPERIMENTS)
 
 
 def test_the_hours_slider_runs_from_1_to_max_hours_and_opens_at_default_hours(
