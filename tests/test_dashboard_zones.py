@@ -75,7 +75,14 @@ def test_a_zone_without_a_country_is_refused():
 def test_a_zone_that_shares_its_country_without_a_city_is_refused():
     config = {"zones": [zone_entry("A", "Beta", ["A1"]), zone_entry("B", "Beta", [])]}
 
-    with pytest.raises(ValueError, match="B shares its country"):
+    with pytest.raises(ValueError, match="B has no city"):
+        zone_labels(config)
+
+
+def test_a_zone_alone_in_its_country_without_a_city_is_refused():
+    config = {"zones": [zone_entry("A", "Alpha", ["A1"]), zone_entry("B", "Beta", [])]}
+
+    with pytest.raises(ValueError, match="B has no city"):
         zone_labels(config)
 
 

@@ -41,21 +41,21 @@ def zone_labels(config: dict) -> dict[str, str]:
         that is the only zone of its country gets the name of the country. A
         zone that shares its country gets the country and its first two
         cities, such as "Country – First city, Second city".
-    Raises ValueError when a zone has no country, and when a zone that
-        shares its country has no city.
+    Raises ValueError, naming the zone key, when a zone has no country or no
+        city. A zone without a city would leave the map with no place to show.
     """
     zones = ordered_zones(config)
     for zone in zones:
         if not zone.country:
             raise ValueError(f"Zone {zone.key} has no country in the config.")
+        if not zone.cities:
+            raise ValueError(f"Zone {zone.key} has no city in the config.")
     zones_per_country = Counter(zone.country for zone in zones)
     labels = {}
     for zone in zones:
         if zones_per_country[zone.country] == 1:
             labels[zone.key] = zone.country
             continue
-        if not zone.cities:
-            raise ValueError(f"Zone {zone.key} shares its country and has no city in the config.")
         cities = ", ".join(city["name"] for city in zone.cities[:CITIES_IN_NAME])
         labels[zone.key] = f"{zone.country}{SEPARATOR}{cities}"
     return labels
