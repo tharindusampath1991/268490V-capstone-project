@@ -72,7 +72,7 @@ REASON = ("13 whole days of prices stand after the newest empty price that could
 FILLED_DAYS = "2026-11-20 2026-12-19"                      # as status.csv names two days
 LAG_DAYS = CONFIG["models"]["naive"]["lag_days"]           # the lag of the fill of a price
 NEXT_DAY, SAVED_DAYS = 0, 1                                # the places of the two tabs
-RANK, TIME = "Rank", "Time, market time"                   # columns of the cheapest table
+RANK, ORDER, TIME = "Rank", "Order", "Time, market time"   # columns of the cheapest table
 PREDICTED, REAL = "Forecast, EUR/MWh", "Actual price, EUR/MWh"
 WIDGETS = {"zone": "selectbox", "table": "radio", "hours": "slider",   # key to kind of widget
            "split": "selectbox", "day": "selectbox", "model": "selectbox"}
@@ -439,9 +439,10 @@ def test_next_day_shows_the_status_the_chart_the_cheapest_units_and_the_coverage
     assert lines_with(tab, "gate closure") == []
     assert len(tab.image) == 1
     cheapest = table_of(tab)
-    assert list(cheapest.columns) == [RANK, TIME, PREDICTED]
+    assert list(cheapest.columns) == [RANK, ORDER, TIME, PREDICTED]
     # The file rises by 1 per unit, so the rank order is the order of the day.
     assert list(cheapest[RANK]) == list(range(1, HOURS + 1))
+    assert list(cheapest[ORDER]) == list(range(1, HOURS + 1))
     assert list(cheapest[TIME]) == list(day_index("H", LIVE_DAY, LIVE_DAY)[:HOURS])
     assert str(cheapest[TIME].dt.tz) == MARKET_TZ
     assert cheapest[TIME].iloc[0].tzname() == "CET"
@@ -862,11 +863,12 @@ def test_the_two_hours_at_two_of_the_day_of_25_hours_stand_apart_in_the_table(
     assert errors(page) == []
     cheapest = table_of(page.tabs[NEXT_DAY])
     assert list(cheapest[RANK]) == [1, 2]
+    assert list(cheapest[ORDER]) == [3, 4]
     assert [time.strftime("%H:%M %Z") for time in cheapest[TIME]] == ["02:00 CEST", "02:00 CET"]
     assert list(cheapest[PREDICTED]) == [3.0, 4.0]                   # the median of each row
 
 
-def test_on_the_day_of_25_hours_the_ranks_run_from_1_and_a_sort_by_time_follows_utc(
+def test_on_the_day_of_25_hours_the_ranks_run_from_1_and_a_sort_by_order_follows_utc(
         tmp_path, monkeypatch):
     config = tmp_config(tmp_path)
     frame = live_frame("H", LONG_DAY, level=500.0)
@@ -885,11 +887,17 @@ def test_on_the_day_of_25_hours_the_ranks_run_from_1_and_a_sort_by_time_follows_
     # The tie at 02:00: the earlier unit, in summer time, ranks first.
     assert [time.strftime("%H:%M %Z") for time in cheapest[TIME][:2]] == ["02:00 CEST",
                                                                           "02:00 CET"]
-    # The dearest unit is the first one of the day, so the other 24 are picked.
-    assert list(cheapest[TIME].sort_values()) == list(frame.index[1:])
-    time_format = json.loads(page.tabs[NEXT_DAY].dataframe[0].proto.columns)[TIME]
-    assert time_format["type_config"]["format"] == "HH:mm z"
-    assert time_format["type_config"]["timezone"] == MARKET_TZ
+    assert list(cheapest[ORDER][:2]) == [3, 4]
+    # The dearest unit is the first one of the day, so the other 24 are picked. Order counts
+    # every unit of the day, the one that is not picked too.
+    by_order = cheapest.sort_values(ORDER)
+    assert list(by_order[ORDER]) == list(range(2, len(frame) + 1))
+    assert list(by_order[TIME]) == list(frame.index[1:])
+    columns = json.loads(page.tabs[NEXT_DAY].dataframe[0].proto.columns)
+    assert columns[TIME]["type_config"]["format"] == "HH:mm z"
+    assert columns[TIME]["type_config"]["timezone"] == MARKET_TZ
+    assert columns[ORDER]["type_config"]["type"] == "number"
+    assert columns[ORDER]["help"] == "Place of the unit in the day, in time order"
 
 
 # The cheapest hours.
@@ -958,8 +966,9 @@ def test_saved_days_shows_the_actual_price_beside_the_forecast(tmp_path, monkeyp
 
     assert len(tab.image) == 1
     cheapest = table_of(tab)
-    assert list(cheapest.columns) == [RANK, TIME, PREDICTED, REAL]
+    assert list(cheapest.columns) == [RANK, ORDER, TIME, PREDICTED, REAL]
     assert list(cheapest[RANK]) == list(range(1, HOURS + 1))
+    assert list(cheapest[ORDER]) == list(range(1, HOURS + 1))
     assert list(cheapest[TIME]) == list(day_index("H", SAVED_DAY, SAVED_DAY)[:HOURS])
     # The first validation day is in summer time.
     assert cheapest[TIME].iloc[0].tzname() == "CEST"

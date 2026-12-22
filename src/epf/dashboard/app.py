@@ -53,6 +53,8 @@ TABLES = {"H": "Hourly", "Q": "15 minutes"}   # experiment name to its name on t
 TABLE_WORDS = {"H": "hourly", "Q": "15-minute"}   # experiment name to its word in a sentence
 TITLE_SEPARATOR = " · "
 RUN_FORMAT = "%Y-%m-%d %H:%M"
+ORDER_COLUMN = "Order"
+ORDER_HELP = "Place of the unit in the day, in time order"
 TIME_COLUMN = "Time, market time"
 # A momentJS format of st.dataframe. z gives CET or CEST: a day of 25 hours has 02:00 twice.
 UNIT_FORMAT = "HH:mm z"
@@ -285,11 +287,14 @@ def show_forecast(config: dict, frame: pd.DataFrame, hours: int, title: str, mod
     Output: nothing. The figure is closed after it is shown. The table has
         one row per picked unit and opens in rank order: Rank 1 is the
         cheapest unit, and of two units with the same forecast the earlier
-        one ranks first. Its time column holds the time of the unit in market
-        time, shown as HH:mm with CET or CEST, so a sort by time is in the
-        order of the day. Its price columns hold numbers. A frame of fewer
-        than two rows has no step between two units, so nothing is picked
-        from it.
+        one ranks first. Order is the place of the unit among all the units
+        of the frame, from 1 for the first unit of the day in UTC, so a sort
+        by Order is in the order of the day. The time column holds the time
+        of the unit in market time, shown as HH:mm with CET or CEST. The
+        grid of st.dataframe sorts it by the wall-clock text, so on a day of
+        25 hours a sort by time puts 02:00 CET before 02:00 CEST. The price
+        columns hold numbers. A frame of fewer than two rows has no step
+        between two units, so nothing is picked from it.
     """
     market_tz = config["market"]["timezone"]
     forecast = point_forecast(frame)
@@ -306,6 +311,7 @@ def show_forecast(config: dict, frame: pd.DataFrame, hours: int, title: str, mod
         return
     ranked = forecast[picked].sort_values(kind="stable")
     table = pd.DataFrame({"Rank": range(1, len(ranked) + 1),
+                          ORDER_COLUMN: frame.index.get_indexer(ranked.index) + 1,
                           TIME_COLUMN: ranked.index.tz_convert(market_tz),
                           f"Forecast, {UNIT}": ranked.round(2).to_numpy()})
     if ACTUAL in frame:
@@ -313,7 +319,9 @@ def show_forecast(config: dict, frame: pd.DataFrame, hours: int, title: str, mod
     st.markdown(f"Cheapest hours: the {len(picked)} market time units with the lowest forecast.")
     st.caption(SORT_CAPTION)
     time_column = st.column_config.DatetimeColumn(format=UNIT_FORMAT, timezone=market_tz)
-    st.dataframe(table, hide_index=True, column_config={TIME_COLUMN: time_column})
+    order_column = st.column_config.NumberColumn(help=ORDER_HELP)
+    st.dataframe(table, hide_index=True,
+                 column_config={ORDER_COLUMN: order_column, TIME_COLUMN: time_column})
 
 
 def show_coverage(config: dict, model: str, experiment: str, zone_key: str) -> bool:
