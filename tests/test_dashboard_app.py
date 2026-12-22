@@ -34,7 +34,7 @@ from streamlit.testing.v1 import AppTest
 
 from epf.config import REPO_ROOT, load_config, ordered_zones
 from epf.dashboard import charts
-from epf.dashboard.app import TABLES
+from epf.dashboard.app import TABLE_WORDS, TABLES
 from epf.dashboard.loaders import read_live, split_days
 from epf.dashboard.zones import zone_labels
 from epf.data.market_time import hourly_index, quarter_hour_index
@@ -247,7 +247,7 @@ def test_with_empty_folders_the_page_says_that_no_live_forecast_exists_yet(tmp_p
     assert errors(page) == []
     assert [tab.label for tab in page.tabs] == ["Next day", "Saved days"]
     next_day, saved_days = page.tabs[NEXT_DAY], page.tabs[SAVED_DAYS]
-    assert len(lines_with(next_day, "No live forecast exists yet", TABLES["H"],
+    assert len(lines_with(next_day, "No live forecast exists yet", f"{TABLE_WORDS['H']} table",
                           "python -m epf.live.update")) == 1
     assert len(lines_with(saved_days, "No saved forecast exists")) == 1
     assert len(page.image) == 0 and len(page.dataframe) == 0
@@ -325,7 +325,7 @@ def test_every_zone_shows_its_own_forecast_on_both_tabs(tmp_path, monkeypatch, e
             # The files rise by 1 per unit from the level of the zone, so the first units
             # of the day are the cheapest ones.
             assert list(cheapest[PREDICTED]) == [zone_level(zone) + n for n in range(units)]
-        assert len(lines_with(page.tabs[NEXT_DAY], name(zone), TABLES[experiment],
+        assert len(lines_with(page.tabs[NEXT_DAY], name(zone), f"{TABLE_WORDS[experiment]} table",
                               "test days")) == 1, zone
     assert plt.get_fignums() == []
 
@@ -351,7 +351,7 @@ def test_the_page_shows_the_names_of_zone_and_table_and_no_zone_code_or_table_le
 
         assert errors(page) == [], zone
         assert len(titles) == 2, zone                       # one chart on each tab
-        assert all(title.startswith(f"{name(zone)}, table {TABLES[experiment]}, ")
+        assert all(title.startswith(f"{name(zone)} · {TABLES[experiment]} · ")
                    for title in titles), zone
         assert [text for text in [*lines(page), *titles] if codes_in(text)] == [], zone
 
@@ -384,7 +384,7 @@ def test_next_day_shows_the_status_the_chart_the_cheapest_units_and_the_coverage
     assert [caption.value for caption in tab.caption] == ["Click a column header to sort."]
     coverage = lines_with(tab, "test days", INTERVALS[LIVE_MODEL])
     assert len(coverage) == 1
-    assert f"for {name(ZONE)} on the table {TABLES['H']} " in coverage[0]
+    assert f"for {name(ZONE)} on the hourly table " in coverage[0]
     assert "45.9%" in coverage[0] and "87.1%" in coverage[0]
     assert "50% band" in coverage[0] and "90% band" in coverage[0]
 
@@ -765,7 +765,7 @@ def test_a_zone_without_a_status_row_and_a_made_zone_without_a_file_get_one_line
 
     tab = page.tabs[NEXT_DAY]
     assert errors(page) == []
-    assert len(lines_with(tab, "No live forecast exists", name(THIRD_ZONE), TABLES["H"],
+    assert len(lines_with(tab, "No live forecast exists", name(THIRD_ZONE), "on the hourly table",
                           str(LIVE_DAY))) == 1
     assert len(tab.image) == 0
 
@@ -779,7 +779,8 @@ def test_a_zone_without_a_status_row_and_a_made_zone_without_a_file_get_one_line
     page = pick(page, zone=ZONE, table="Q")                            # no live day on this table
 
     assert errors(page) == []
-    assert len(lines_with(page.tabs[NEXT_DAY], "No live forecast exists yet", TABLES["Q"])) == 1
+    assert len(lines_with(page.tabs[NEXT_DAY], "No live forecast exists yet",
+                          "for the 15-minute table")) == 1
 
 
 def test_the_two_hours_at_two_of_the_day_of_25_hours_stand_apart_in_the_table(
@@ -920,7 +921,7 @@ def test_saved_days_says_whether_bands_are_shown_and_gives_the_coverage_of_a_ban
     assert errors(page) == []
     assert lines_with(tab, "No bands") == []
     assert len(lines_with(tab, "bands", INTERVALS[BANDED])) >= 1
-    coverage = lines_with(tab, "test days", INTERVALS[BANDED], name(ZONE), TABLES["H"])
+    coverage = lines_with(tab, "test days", INTERVALS[BANDED], name(ZONE), "on the hourly table")
     assert len(coverage) == 1
     assert "45.9%" in coverage[0] and "87.1%" in coverage[0]
     assert len(tab.image) == 1
@@ -952,7 +953,8 @@ def test_a_choice_without_a_saved_forecast_gets_one_line_and_no_chart(tmp_path, 
     assert errors(page) == []
     # The day picker left the validation day and opens with the first day of the new split.
     assert tab.selectbox(key="day").value == first_test_day
-    assert len(lines_with(tab, "No saved forecast exists", FIRST_MODEL, name(ZONE), TABLES["H"],
+    assert len(lines_with(tab, "No saved forecast exists", FIRST_MODEL, name(ZONE),
+                          "on the hourly table",
                           str(first_test_day))) == 1
     assert len(tab.image) == 0 and len(tab.dataframe) == 0
 
