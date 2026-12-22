@@ -14,6 +14,7 @@ The layout of the page has no test.
 """
 
 import ast
+import json
 import re
 import sys
 import tomllib
@@ -66,6 +67,8 @@ REASON = ("13 whole days of prices stand after the newest empty price that could
 FILLED_DAYS = "2026-11-20 2026-12-19"                      # as status.csv names two days
 LAG_DAYS = CONFIG["models"]["naive"]["lag_days"]           # the lag of the fill of a price
 NEXT_DAY, SAVED_DAYS = 0, 1                                # the places of the two tabs
+RANK, TIME = "Rank", "Time, market time"                   # columns of the cheapest table
+PREDICTED, REAL = "Forecast, EUR/MWh", "Actual price, EUR/MWh"
 WIDGETS = {"zone": "selectbox", "table": "radio", "hours": "slider",   # key to kind of widget
            "split": "selectbox", "day": "selectbox", "model": "selectbox"}
 
@@ -302,7 +305,7 @@ def test_every_zone_shows_its_own_forecast_on_both_tabs(tmp_path, monkeypatch, e
             assert len(cheapest) == units, zone
             # The files rise by 1 per unit from the level of the zone, so the first units
             # of the day are the cheapest ones.
-            assert list(cheapest.iloc[:, 1]) == [zone_level(zone) + n for n in range(units)]
+            assert list(cheapest[PREDICTED]) == [zone_level(zone) + n for n in range(units)]
         assert len(lines_with(page.tabs[NEXT_DAY], zone, "test days")) == 1, zone
     assert plt.get_fignums() == []
 
@@ -325,9 +328,14 @@ def test_next_day_shows_the_status_the_chart_the_cheapest_units_and_the_coverage
     assert lines_with(tab, "gate closure") == []
     assert len(tab.image) == 1
     cheapest = table_of(tab)
-    assert list(cheapest.columns) == ["Time, market time", "Forecast, EUR/MWh"]
-    assert list(cheapest.iloc[:, 0]) == ["00:00 CET", "01:00 CET", "02:00 CET", "03:00 CET"]
-    assert list(cheapest.iloc[:, 1]) == [100.0, 101.0, 102.0, 103.0]
+    assert list(cheapest.columns) == [RANK, TIME, PREDICTED]
+    # The file rises by 1 per unit, so the rank order is the order of the day.
+    assert list(cheapest[RANK]) == list(range(1, HOURS + 1))
+    assert list(cheapest[TIME]) == list(day_index("H", LIVE_DAY, LIVE_DAY)[:HOURS])
+    assert str(cheapest[TIME].dt.tz) == MARKET_TZ
+    assert cheapest[TIME].iloc[0].tzname() == "CET"
+    assert list(cheapest[PREDICTED]) == [100.0 + n for n in range(HOURS)]
+    assert [caption.value for caption in tab.caption] == ["Click a column header to sort."]
     coverage = lines_with(tab, "test days", INTERVALS[LIVE_MODEL])
     assert len(coverage) == 1
     assert "45.9%" in coverage[0] and "87.1%" in coverage[0]
@@ -344,7 +352,7 @@ def test_next_day_shows_the_newest_live_day_and_reads_the_files_again_on_every_r
     page = run_page(monkeypatch, config)
 
     assert len(lines_with(page.tabs[NEXT_DAY], f"Delivery day **{LIVE_DAY}**")) == 1
-    assert table_of(page.tabs[NEXT_DAY]).iloc[0, 1] == 300.0
+    assert table_of(page.tabs[NEXT_DAY])[PREDICTED].iloc[0] == 300.0
 
     # The update job ran again, for the next day. The page keeps nothing from its last run.
     save_live(config, "H", newer, [status_row(ZONE)], {ZONE: live_frame("H", newer, 400.0)})
@@ -352,7 +360,7 @@ def test_next_day_shows_the_newest_live_day_and_reads_the_files_again_on_every_r
 
     assert errors(page) == []
     assert len(lines_with(page.tabs[NEXT_DAY], f"Delivery day **{newer}**")) == 1
-    assert table_of(page.tabs[NEXT_DAY]).iloc[0, 1] == 400.0
+    assert table_of(page.tabs[NEXT_DAY])[PREDICTED].iloc[0] == 400.0
 
 
 def test_a_run_after_the_gate_closure_is_named(tmp_path, monkeypatch):
@@ -739,8 +747,35 @@ def test_the_two_hours_at_two_of_the_day_of_25_hours_stand_apart_in_the_table(
 
     assert errors(page) == []
     cheapest = table_of(page.tabs[NEXT_DAY])
-    assert list(cheapest.iloc[:, 0]) == ["02:00 CEST", "02:00 CET"]
-    assert list(cheapest.iloc[:, 1]) == [3.0, 4.0]                    # the median of each row
+    assert list(cheapest[RANK]) == [1, 2]
+    assert [time.strftime("%H:%M %Z") for time in cheapest[TIME]] == ["02:00 CEST", "02:00 CET"]
+    assert list(cheapest[PREDICTED]) == [3.0, 4.0]                   # the median of each row
+
+
+def test_on_the_day_of_25_hours_the_ranks_run_from_1_and_a_sort_by_time_follows_utc(
+        tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    frame = live_frame("H", LONG_DAY, level=500.0)
+    frame.iloc[:] = frame.to_numpy()[::-1]          # the forecast falls through the day
+    frame.iloc[2] = [1.0, 2.0, 3.0, 4.0, 5.0]       # 02:00 summer time
+    frame.iloc[3] = [1.0, 2.0, 3.0, 4.0, 5.0]       # 02:00 winter time, the same price
+    save_live(config, "H", LONG_DAY, [status_row(ZONE)], {ZONE: frame})
+
+    page = run_page(monkeypatch, config)
+
+    assert errors(page) == []
+    cheapest = table_of(page.tabs[NEXT_DAY])
+    assert len(frame) == 25 and len(cheapest) == HOURS == 24
+    assert list(cheapest[RANK]) == list(range(1, HOURS + 1))
+    assert cheapest[PREDICTED].is_monotonic_increasing
+    # The tie at 02:00: the earlier unit, in summer time, ranks first.
+    assert [time.strftime("%H:%M %Z") for time in cheapest[TIME][:2]] == ["02:00 CEST",
+                                                                          "02:00 CET"]
+    # The dearest unit is the first one of the day, so the other 24 are picked.
+    assert list(cheapest[TIME].sort_values()) == list(frame.index[1:])
+    time_format = json.loads(page.tabs[NEXT_DAY].dataframe[0].proto.columns)[TIME]
+    assert time_format["type_config"]["format"] == "HH:mm z"
+    assert time_format["type_config"]["timezone"] == MARKET_TZ
 
 
 # The cheapest hours.
@@ -757,7 +792,7 @@ def test_the_slider_sets_the_hours_and_an_hour_is_four_units_on_the_15_minute_ta
     for tab in (page.tabs[NEXT_DAY], page.tabs[SAVED_DAYS]):
         assert len(table_of(tab)) == 2 * UNITS_PER_HOUR[experiment]
     last = {"H": "01:00 CET", "Q": "01:45 CET"}[experiment]
-    assert table_of(page.tabs[NEXT_DAY]).iloc[-1, 0] == last
+    assert table_of(page.tabs[NEXT_DAY])[TIME].iloc[-1].strftime("%H:%M %Z") == last
 
 
 @pytest.mark.parametrize("kind", ["no value", "one row"])
@@ -809,12 +844,13 @@ def test_saved_days_shows_the_actual_price_beside_the_forecast(tmp_path, monkeyp
 
     assert len(tab.image) == 1
     cheapest = table_of(tab)
-    assert list(cheapest.columns) == ["Time, market time", "Forecast, EUR/MWh",
-                                      "Actual price, EUR/MWh"]
+    assert list(cheapest.columns) == [RANK, TIME, PREDICTED, REAL]
+    assert list(cheapest[RANK]) == list(range(1, HOURS + 1))
+    assert list(cheapest[TIME]) == list(day_index("H", SAVED_DAY, SAVED_DAY)[:HOURS])
     # The first validation day is in summer time.
-    assert list(cheapest.iloc[:, 0]) == ["00:00 CEST", "01:00 CEST", "02:00 CEST", "03:00 CEST"]
-    assert list(cheapest.iloc[:, 1]) == [100.0, 101.0, 102.0, 103.0]
-    assert list(cheapest.iloc[:, 2]) == [103.0, 104.0, 105.0, 106.0]
+    assert cheapest[TIME].iloc[0].tzname() == "CEST"
+    assert list(cheapest[PREDICTED]) == [100.0 + n for n in range(HOURS)]
+    assert list(cheapest[REAL]) == [103.0 + n for n in range(HOURS)]
 
 
 def test_saved_days_says_whether_bands_are_shown_and_gives_the_coverage_of_a_banded_model(

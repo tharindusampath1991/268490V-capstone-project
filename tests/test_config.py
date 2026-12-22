@@ -526,7 +526,7 @@ def test_project_config_gives_the_dashboard_intervals_that_have_saved_quantile_r
 def test_project_config_holds_the_hours_and_the_splits_of_the_dashboard():
     dashboard = load_config()["dashboard"]
 
-    assert 1 <= dashboard["default_hours"] <= dashboard["max_hours"] <= 23
+    assert 1 <= dashboard["default_hours"] <= dashboard["max_hours"] <= 24
     assert dashboard["history_splits"] == ["validation", "test"]
 
 

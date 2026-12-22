@@ -42,7 +42,10 @@ CAPTION = ("The price forecast of one zone for one delivery day, with its bands 
            "hours. The page only reads saved files: it downloads nothing and runs no model.")
 TABLES = {"H": "Hourly", "Q": "15 minutes"}   # experiment name to its label in the sidebar
 RUN_FORMAT = "%Y-%m-%d %H:%M"
-UNIT_FORMAT = "%H:%M %Z"   # with CET or CEST: a day of 25 hours has the hour 02:00 twice
+TIME_COLUMN = "Time, market time"
+# A momentJS format of st.dataframe. z gives CET or CEST: a day of 25 hours has 02:00 twice.
+UNIT_FORMAT = "HH:mm z"
+SORT_CAPTION = "Click a column header to sort."
 
 
 def main(config: dict | None = None) -> None:
@@ -233,9 +236,13 @@ def show_forecast(config: dict, frame: pd.DataFrame, hours: int, title: str, mod
         EUR/MWh, the hours to pick, the title of the chart and the model,
         which gets its colour of the report figures.
     Output: nothing. The figure is closed after it is shown. The table has
-        one row per picked unit, with its time in market time. A frame of
-        fewer than two rows has no step between two units, so nothing is
-        picked from it.
+        one row per picked unit and opens in rank order: Rank 1 is the
+        cheapest unit, and of two units with the same forecast the earlier
+        one ranks first. Its time column holds the time of the unit in market
+        time, shown as HH:mm with CET or CEST, so a sort by time is in the
+        order of the day. Its price columns hold numbers. A frame of fewer
+        than two rows has no step between two units, so nothing is picked
+        from it.
     """
     market_tz = config["market"]["timezone"]
     forecast = point_forecast(frame)
@@ -250,12 +257,16 @@ def show_forecast(config: dict, frame: pd.DataFrame, hours: int, title: str, mod
         st.info("No cheapest hours are marked: the forecast of this day holds fewer than two "
                 "values.")
         return
-    table = pd.DataFrame({"Time, market time": picked.tz_convert(market_tz).strftime(UNIT_FORMAT),
-                          f"Forecast, {UNIT}": forecast[picked].round(2).to_numpy()})
+    ranked = forecast[picked].sort_values(kind="stable")
+    table = pd.DataFrame({"Rank": range(1, len(ranked) + 1),
+                          TIME_COLUMN: ranked.index.tz_convert(market_tz),
+                          f"Forecast, {UNIT}": ranked.round(2).to_numpy()})
     if ACTUAL in frame:
-        table[f"Actual price, {UNIT}"] = frame.loc[picked, ACTUAL].round(2).to_numpy()
+        table[f"Actual price, {UNIT}"] = frame.loc[ranked.index, ACTUAL].round(2).to_numpy()
     st.markdown(f"Cheapest hours: the {len(picked)} market time units with the lowest forecast.")
-    st.dataframe(table, hide_index=True)
+    st.caption(SORT_CAPTION)
+    time_column = st.column_config.DatetimeColumn(format=UNIT_FORMAT, timezone=market_tz)
+    st.dataframe(table, hide_index=True, column_config={TIME_COLUMN: time_column})
 
 
 def show_coverage(config: dict, model: str, experiment: str, zone_key: str) -> bool:

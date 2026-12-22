@@ -219,8 +219,9 @@ live:
 # The dashboard page, src/epf/dashboard/app.py, reads this section.
 dashboard:
   # The slider of the cheapest hours runs from 1 to max_hours and opens at default_hours.
-  default_hours: 4
-  max_hours: 12
+  # At 24 the table ranks the whole day by price. A day of 25 hours leaves out its dearest hour.
+  default_hours: 24
+  max_hours: 24
   # The splits whose saved forecasts the page shows beside the actual price.
   history_splits: [validation, test]
   # Model: the results name of its saved quantile forecasts. A model without a line here is
