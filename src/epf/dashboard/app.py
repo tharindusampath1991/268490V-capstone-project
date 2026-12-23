@@ -10,10 +10,12 @@ zone and centres on the picked zone. A click on a city picks its zone. The
 tab Next day shows the newest forecast of the daily update job,
 python -m epf.live.update, with the status of its run, and a note when the
 model read prices that the job filled. The tab Saved days shows a saved
-forecast of the backtest beside the actual price. Both tabs show the bands of
-the saved quantiles, the cheapest hours of the forecast and the measured
-coverage of the bands. Under that coverage the tab Next day adds one sentence
-when an input of the delivery day was empty.
+forecast of the backtest beside the actual price. Above the chart both tabs
+show a headline and three tiles: the cheapest and the most expensive unit of
+the forecast and the average of the day. Both tabs show the bands of the saved
+quantiles, the cheapest hours of the forecast and the measured coverage of the
+bands. Under that coverage the tab Next day adds one sentence when an input of
+the delivery day was empty.
 
 Reads, through epf.dashboard.loaders: the live files under paths.live, the
 saved forecasts under paths.forecasts and the quantile results file under
@@ -21,24 +23,28 @@ paths.results. The page writes no file, starts no download, runs no model and
 scores nothing. It keeps nothing between two runs, so a new forecast of the
 update job is on screen after the next click. It holds no rule of its own:
 loaders.py reads, charts.py draws, cheapest.py picks the cheapest units and
-zones.py names the zones and builds their map. The browser fetches the tiles of
-the map from CARTO, so the map needs the internet.
+sums up the day, words.py writes out the day and zones.py names the zones and
+builds their map. The browser fetches the tiles of the map from CARTO, so the
+map needs the internet.
 
 Time zones: every frame has a UTC index. Every time on screen is market time,
 market.timezone of the config. The page converts for display only.
 """
 
+from datetime import date
 from functools import partial
 
 import matplotlib
 import matplotlib.pyplot as plt
 import pandas as pd
 import streamlit as st
+from streamlit.delta_generator import DeltaGenerator
 
 from epf.config import load_config, ordered_zones
 from epf.dashboard.charts import forecast_figure, point_forecast, quantile_columns
-from epf.dashboard.cheapest import cheapest_units, units_for_hours
+from epf.dashboard.cheapest import cheapest_units, day_summary, units_for_hours
 from epf.dashboard.loaders import COVERAGE, coverage, live_days, read_live, read_saved, split_days
+from epf.dashboard.words import long_day
 from epf.dashboard.zones import zone_from_selection, zone_labels, zone_map
 from epf.eda.price_plots import UNIT
 from epf.evaluation.backtest import ACTUAL
@@ -51,8 +57,11 @@ CAPTION = ("The price forecast of one zone for one delivery day, with its bands 
            "hours. The page only reads saved files: it downloads nothing and runs no model.")
 TABLES = {"H": "Hourly", "Q": "15 minutes"}   # experiment name to its name on the page
 TABLE_WORDS = {"H": "hourly", "Q": "15-minute"}   # experiment name to its word in a sentence
+UNIT_WORDS = {"H": "hour", "Q": "quarter-hour"}   # experiment name to one market time unit
 TITLE_SEPARATOR = " · "
 RUN_FORMAT = "%Y-%m-%d %H:%M"
+TILE_TIME_FORMAT = "%H:%M %Z"   # %Z gives CET or CEST: a day of 25 hours has 02:00 twice
+NO_VALUE = "The forecast of this day holds no value."
 TIME_COLUMN = "Time, market time"
 # A momentJS format of st.dataframe. z gives CET or CEST: a day of 25 hours has 02:00 twice.
 UNIT_FORMAT = "HH:mm z"
@@ -160,8 +169,7 @@ def show_next_day(config: dict, zone_key: str, experiment: str, hours: int) -> N
         return
     show_status(config, row)
     show_fill(config, row)
-    title = TITLE_SEPARATOR.join([zone, TABLES[experiment], str(day), model])
-    show_forecast(config, frame, hours, title, model)
+    show_forecast(config, frame, hours, zone_key, experiment, day, model)
     if show_coverage(config, model, experiment, zone_key):
         show_empty_inputs(row)
 
@@ -266,8 +274,7 @@ def show_saved_days(config: dict, zone_key: str, experiment: str, hours: int) ->
         st.info(f"No saved forecast exists for `{model}` in {zone} on the {table} table, "
                 f"{split} day {day}.")
         return
-    title = TITLE_SEPARATOR.join([zone, TABLES[experiment], str(day), model])
-    show_forecast(config, frame, hours, title, model)
+    show_forecast(config, frame, hours, zone_key, experiment, day, model)
     if quantile_columns(frame):
         st.markdown(f"The bands are the saved quantile forecasts `{intervals[model]}`.")
     else:
@@ -276,28 +283,71 @@ def show_saved_days(config: dict, zone_key: str, experiment: str, hours: int) ->
     show_coverage(config, model, experiment, zone_key)
 
 
-def show_forecast(config: dict, frame: pd.DataFrame, hours: int, title: str, model: str) -> None:
-    """Draw the chart of one delivery day and list its cheapest market time units.
+def show_summary(config: dict, forecast: pd.Series, experiment: str) -> None:
+    """Show the three tiles of a day: the cheapest unit, the most expensive unit and the average.
+
+    Input: the config, the point forecast of the day in EUR/MWh on a UTC
+        index, and the experiment name, which gives the word for one unit.
+    Output: nothing. A tile of a unit holds its start in market time with CET
+        or CEST, and its price in small type. Of two units with the same
+        price the earlier one is shown. One line stands in place of the tiles
+        when the forecast holds no value.
+    """
+    summary = day_summary(forecast)
+    if summary is None:
+        st.markdown(NO_VALUE)
+        return
+    unit, market_tz = UNIT_WORDS[experiment], config["market"]["timezone"]
+    cheapest, most_expensive = (
+        time.tz_convert(market_tz).strftime(TILE_TIME_FORMAT)
+        for time in (summary.cheapest_time, summary.most_expensive_time))
+    left, middle, right = st.columns(3)
+    show_tile(left, f"Cheapest {unit}", cheapest, f"{summary.cheapest_price:.2f} {UNIT}")
+    show_tile(middle, f"Most expensive {unit}", most_expensive,
+              f"{summary.most_expensive_price:.2f} {UNIT}")
+    show_tile(right, "Average of the day", f"{summary.mean:.2f}", UNIT)
+
+
+def show_tile(column: DeltaGenerator, label: str, value: str, note: str) -> None:
+    """Show one tile with a label, a large text and a small grey text under it.
+
+    Input: the column of the page that gets the tile, and its three texts.
+    Output: nothing. st.metric calls the small text a delta. It is no change
+        of a value here, so it has no arrow and no colour.
+    """
+    column.metric(label, value, delta=note, delta_color="off", delta_arrow="off")
+
+
+def show_forecast(config: dict, frame: pd.DataFrame, hours: int, zone_key: str, experiment: str,
+                  day: date, model: str) -> None:
+    """Show one delivery day: the headline, the tiles, the chart and the cheapest units.
 
     Input: the config, a frame of a loader with a UTC index and prices in
-        EUR/MWh, the hours to pick, the title of the chart and the model,
-        which gets its colour of the report figures.
-    Output: nothing. The figure is closed after it is shown. The table has
+        EUR/MWh, the hours to pick, the zone key, the experiment name, the
+        delivery day in market time and the model, which gets its colour of
+        the report figures.
+    Output: nothing. The headline and the tiles of show_summary stand above
+        the chart. The figure is closed after it is shown. The table has
         one row per picked unit and opens in rank order: Rank 1 is the
         cheapest unit, and of two units with the same forecast the earlier
-        one ranks first. The time column holds the time
-        of the unit in market time, shown as HH:mm with CET or CEST. The
-        grid of st.dataframe sorts it by the wall-clock text, so on a day of
-        25 hours a sort by time puts 02:00 CET before 02:00 CEST. The price
+        one ranks first. The time column holds the time of the unit in
+        market time, shown as HH:mm with CET or CEST. The grid of
+        st.dataframe sorts it by the wall-clock text, so on a day of 25
+        hours a sort by time puts 02:00 CET before 02:00 CEST. The price
         columns hold numbers. A frame of fewer than two rows has no step
-        between two units, so nothing is picked from it.
+        between two units, so nothing is picked from it. The tiles do not
+        need that step: the experiment name gives the word for a unit.
     """
     market_tz = config["market"]["timezone"]
+    zone, step = zone_labels(config)[zone_key], TABLES[experiment]
     forecast = point_forecast(frame)
+    st.subheader(TITLE_SEPARATOR.join([zone, long_day(day), step]))
+    show_summary(config, forecast, experiment)
     picked = frame.index[:0]
     if len(frame) >= 2:
         picked = cheapest_units(forecast, units_for_hours(frame.index, hours))
     colour = model_colours(config["backtest"]["test_models"], REFERENCE)[model]
+    title = TITLE_SEPARATOR.join([zone, step, str(day), model])
     figure = forecast_figure(frame, picked, title, market_tz, colour)
     st.pyplot(figure)
     plt.close(figure)

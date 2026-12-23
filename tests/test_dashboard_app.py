@@ -130,6 +130,16 @@ def lines_with(block, *parts: str) -> list[str]:
     return [line for line in lines(block) if all(part in line for part in parts)]
 
 
+def headlines(block) -> list[str]:
+    """The headlines of the page or of one tab."""
+    return [headline.value for headline in block.subheader]
+
+
+def tiles(block) -> list[tuple[str, str, str]]:
+    """The tiles of the page or of one tab: the label, the large text and the small text."""
+    return [(tile.label, tile.value, tile.delta) for tile in block.metric]
+
+
 def pick(page: AppTest, **values) -> AppTest:
     """Set widgets by their key, as a visitor would, and run the page again."""
     for key, value in values.items():
@@ -418,7 +428,88 @@ def test_the_page_shows_the_names_of_zone_and_table_and_no_zone_code_or_table_le
         assert len(titles) == 2, zone                       # one chart on each tab
         assert all(title.startswith(f"{name(zone)} · {TABLES[experiment]} · ")
                    for title in titles), zone
-        assert [text for text in [*lines(page), *titles] if codes_in(text)] == [], zone
+        assert len(headlines(page)) == 2 and len(tiles(page)) == 6, zone
+        shown = [*lines(page), *titles, *headlines(page), *(" ".join(tile) for tile in tiles(page))]
+        assert [text for text in shown if codes_in(text)] == [], zone
+
+
+# The headline and the three tiles above the chart.
+
+@pytest.mark.parametrize("experiment, step, unit, last", [
+    ("H", "Hourly", "hour", "23:00"), ("Q", "15 minutes", "quarter-hour", "23:45")])
+def test_both_tabs_answer_first_with_a_headline_and_three_tiles_for_every_zone(
+        tmp_path, monkeypatch, experiment, step, unit, last):
+    config = tmp_config(tmp_path)
+    fill(config)
+    page = run_page(monkeypatch, config)
+    steps = 24 * UNITS_PER_HOUR[experiment] - 1            # the files rise by 1 per unit
+
+    for zone in ZONES:
+        page = pick(page, zone=zone, table=experiment)
+
+        assert errors(page) == [], zone
+        low = zone_level(zone)
+        # The live day is in winter time and the saved day in summer time.
+        for tab, day, clock in ((page.tabs[NEXT_DAY], "Tuesday 22 December 2026", "CET"),
+                                (page.tabs[SAVED_DAYS], "Tuesday 23 June 2026", "CEST")):
+            assert headlines(tab) == [f"{name(zone)} · {day} · {step}"], zone
+            assert tiles(tab) == [
+                (f"Cheapest {unit}", f"00:00 {clock}", f"{low:.2f} EUR/MWh"),
+                (f"Most expensive {unit}", f"{last} {clock}", f"{low + steps:.2f} EUR/MWh"),
+                ("Average of the day", f"{low + steps / 2:.2f}", "EUR/MWh")], zone
+
+
+def test_the_headline_and_the_tiles_stand_above_the_chart_on_both_tabs(tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    fill(config)
+
+    page = run_page(monkeypatch, config)
+
+    assert errors(page) == []
+    for tab in (page.tabs[NEXT_DAY], page.tabs[SAVED_DAYS]):
+        answer = [node.type for node in tab if node.type in ("subheader", "metric", "image")]
+        assert answer == ["subheader", "metric", "metric", "metric", "image"]
+
+
+def test_the_tiles_of_the_day_of_25_hours_keep_the_two_hours_at_two_apart(tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    live = live_frame("H", LONG_DAY)
+    live.iloc[2] = -80.0                                   # 02:00 summer time
+    live.iloc[3] = 900.0                                   # 02:00 winter time, one hour later
+    save_live(config, "H", LONG_DAY, [status_row(ZONE)], {ZONE: live})
+    saved = point_frame(day_index("H", LONG_DAY, LONG_DAY))
+    saved.iloc[2] = 900.0
+    saved.iloc[3] = -80.0
+    save(config, FIRST_MODEL, "H", TEST, ZONE, saved)
+    assert len(live) == len(saved) == 25
+    # The other 23 units rise by 1 per unit from 50, without the units 2 and 3.
+    mean = (sum(50 + n for n in range(25) if n not in (2, 3)) + 900 - 80) / 25
+
+    page = pick(pick(run_page(monkeypatch, config), split=TEST), day=LONG_DAY)
+
+    assert errors(page) == []
+    for tab, cheapest, most_expensive in ((page.tabs[NEXT_DAY], "02:00 CEST", "02:00 CET"),
+                                          (page.tabs[SAVED_DAYS], "02:00 CET", "02:00 CEST")):
+        assert headlines(tab) == [f"{name(ZONE)} · Sunday 25 October 2026 · Hourly"]
+        assert tiles(tab) == [("Cheapest hour", cheapest, "-80.00 EUR/MWh"),
+                              ("Most expensive hour", most_expensive, "900.00 EUR/MWh"),
+                              ("Average of the day", f"{mean:.2f}", "EUR/MWh")]
+
+
+def test_the_tiles_of_saved_days_show_the_forecast_and_not_the_actual_price(
+        tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    saved = point_frame(day_index("H", SAVED_DAY, SAVED_DAY))
+    saved[ACTUAL] = saved[ACTUAL].to_numpy()[::-1] * 10    # other hours and other prices
+    save(config, FIRST_MODEL, "H", VALIDATION, ZONE, saved)
+
+    page = run_page(monkeypatch, config)
+
+    assert errors(page) == []
+    assert tiles(page.tabs[SAVED_DAYS]) == [
+        ("Cheapest hour", "00:00 CEST", "50.00 EUR/MWh"),
+        ("Most expensive hour", "23:00 CEST", "73.00 EUR/MWh"),
+        ("Average of the day", "61.50", "EUR/MWh")]
 
 
 # The tab Next day.
@@ -930,6 +1021,14 @@ def test_a_forecast_without_a_value_and_a_frame_of_one_row_get_a_chart_without_m
         assert len(tab.image) == 1
         assert len(tab.dataframe) == 0
         assert len(lines_with(tab, "No cheapest hours are marked")) == 1
+        assert len(headlines(tab)) == 1
+        no_value = lines_with(tab, "The forecast of this day holds no value.")
+        if kind == "no value":
+            assert tiles(tab) == [] and len(no_value) == 1
+        else:
+            assert [tile[0] for tile in tiles(tab)] == ["Cheapest hour", "Most expensive hour",
+                                                        "Average of the day"]
+            assert no_value == []
     assert plt.get_fignums() == []
 
 
