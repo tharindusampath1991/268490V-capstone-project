@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 
 from epf.config import REPO_ROOT, load_config
-from epf.dashboard.cheapest import cheapest_units, units_for_hours
+from epf.dashboard.cheapest import DaySummary, cheapest_units, day_summary, units_for_hours
 
 MARKET_TZ = "Europe/Berlin"
 
@@ -144,6 +144,77 @@ def test_an_index_that_is_not_utc_is_refused(time_zone):
 
     with pytest.raises(ValueError, match="UTC"):
         cheapest_units(pd.Series([50.0, 20.0, 40.0], index=index), 2)
+
+
+def test_the_summary_of_a_plain_day():
+    forecast = series([50, 20, 40, 10, 60, 30])
+
+    summary = day_summary(forecast)
+
+    assert summary == DaySummary(cheapest_time=forecast.index[3], cheapest_price=10.0,
+                                 most_expensive_time=forecast.index[4],
+                                 most_expensive_price=60.0, mean=35.0)
+    assert str(summary.cheapest_time.tz) == "UTC"
+    assert str(summary.most_expensive_time.tz) == "UTC"
+
+
+def test_the_summary_takes_the_earlier_unit_of_a_tie():
+    forecast = series([30, 10, 50, 10, 50])
+
+    summary = day_summary(forecast)
+
+    assert summary.cheapest_time == forecast.index[1]
+    assert summary.most_expensive_time == forecast.index[2]
+
+
+def test_the_summary_leaves_out_an_empty_value():
+    forecast = series([np.nan, 10, np.nan, 40, 25])
+
+    summary = day_summary(forecast)
+
+    assert (summary.cheapest_time, summary.cheapest_price) == (forecast.index[1], 10.0)
+    assert (summary.most_expensive_time, summary.most_expensive_price) == (forecast.index[3], 40.0)
+    # 75 over the three units with a value, not over all five.
+    assert summary.mean == 25.0
+
+
+def test_the_summary_of_a_day_of_25_hours_tells_the_two_hours_at_two_apart():
+    # On 2026-10-25, 00:00 UTC and 01:00 UTC are both 02:00 in Berlin.
+    forecast = series([50.0] * 25, start="2026-10-24 22:00")
+    first_two = pd.Timestamp("2026-10-25 00:00", tz="UTC")
+    second_two = pd.Timestamp("2026-10-25 01:00", tz="UTC")
+    forecast[first_two] = 90.0
+    forecast[second_two] = 35.0
+
+    summary = day_summary(forecast)
+
+    assert summary.cheapest_time == second_two
+    assert summary.most_expensive_time == first_two
+    # 23 hours at 50, one at 90 and one at 35 make 1275 over 25 hours.
+    assert summary.mean == 51.0
+
+
+def test_the_summary_keeps_the_sign_of_negative_prices():
+    forecast = series([-5, -20, -2, -13])
+
+    summary = day_summary(forecast)
+
+    assert (summary.cheapest_time, summary.cheapest_price) == (forecast.index[1], -20.0)
+    assert (summary.most_expensive_time, summary.most_expensive_price) == (forecast.index[2], -2.0)
+    assert summary.mean == -10.0
+
+
+@pytest.mark.parametrize("units", [0, 24])
+def test_a_forecast_without_any_value_has_no_summary(units):
+    assert day_summary(series([np.nan] * units)) is None
+
+
+@pytest.mark.parametrize("time_zone", [None, MARKET_TZ])
+def test_the_summary_refuses_an_index_that_is_not_utc(time_zone):
+    index = pd.date_range("2026-07-01", periods=3, freq="1h", tz=time_zone)
+
+    with pytest.raises(ValueError, match="UTC"):
+        day_summary(pd.Series([50.0, 20.0, 40.0], index=index))
 
 
 def test_the_cheapest_code_names_no_zone():
