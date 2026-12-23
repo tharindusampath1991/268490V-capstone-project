@@ -1,0 +1,19 @@
+
+===== core zones, validation days, model arima_small_28 =====
+DE_LU  H  days 60  mtus 1440  empty 0  MAE 27.69  RMSE 43.50  relative MAE 0.7917  149.43 s  peak 222 MB
+DE_LU  H  pass: 60 scored days | pass: 1440 market time units | pass: no empty forecast | pass: every forecast is finite
+FR     H  days 60  mtus 1440  empty 0  MAE 25.07  RMSE 35.37  relative MAE 0.7353  168.18 s  peak 235 MB
+FR     H  pass: 60 scored days | pass: 1440 market time units | pass: no empty forecast | pass: every forecast is finite
+ES     H  days 60  mtus 1440  empty 0  MAE 21.38  RMSE 29.53  relative MAE 0.8808  176.99 s  peak 239 MB
+ES     H  pass: 60 scored days | pass: 1440 market time units | pass: no empty forecast | pass: every forecast is finite
+SE_1   H  days 60  mtus 1440  empty 0  MAE 12.03  RMSE 20.39  relative MAE 0.6527  55.09 s  peak 240 MB
+SE_1   H  pass: 60 scored days | pass: 1440 market time units | pass: no empty forecast | pass: every forecast is finite
+SE_2   H  days 60  mtus 1440  empty 0  MAE 13.01  RMSE 20.65  relative MAE 0.6511  75.00 s  peak 241 MB
+SE_2   H  pass: 60 scored days | pass: 1440 market time units | pass: no empty forecast | pass: every forecast is finite
+SE_3   H  days 60  mtus 1440  empty 0  MAE 20.39  RMSE 28.47  relative MAE 0.6806  149.67 s  peak 246 MB
+SE_3   H  pass: 60 scored days | pass: 1440 market time units | pass: no empty forecast | pass: every forecast is finite
+SE_4   H  days 60  mtus 1440  empty 0  MAE 30.92  RMSE 45.96  relative MAE 0.6763  149.04 s  peak 248 MB
+SE_4   H  pass: 60 scored days | pass: 1440 market time units | pass: no empty forecast | pass: every forecast is finite
+
+Wrote 7 rows to C:\Repo\268490V-capstone-project\reports\results\backtest_core.csv
+Wrote 420 rows to C:\Repo\268490V-capstone-project\reports\results\daily_core.csv

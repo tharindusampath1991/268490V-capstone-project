@@ -1,0 +1,31 @@
+=== ets_56 start 12:08:35
+=== ets_56 exit 0 end 12:08:49
+=== ets_91 start 12:08:49
+=== ets_91 exit 0 end 12:09:10
+=== ets_182 start 12:09:10
+=== ets_182 exit 0 end 12:09:47
+=== ets_364 start 12:09:47
+=== ets_364 exit 0 end 12:12:51
+=== ets_auto_56 start 12:12:51
+=== ets_auto_56 exit 0 end 12:13:14
+=== mstl_28 start 12:13:14
+=== mstl_28 exit 0 end 12:15:03
+=== mstl_56 start 12:15:03
+=== mstl_56 exit 0 end 12:18:33
+=== mstl_91 start 12:18:33
+=== mstl_91 exit 0 end 12:23:19
+=== mstl_182 start 12:23:19
+=== mstl_182 exit 0 end 12:32:49
+=== mstl_364 start 12:32:49
+=== mstl_364 exit 0 end 12:54:48
+=== arima_small_28 start 12:54:48
+=== arima_small_28 exit 0 end 13:10:16
+=== arima_small_56 start 13:10:16
+=== arima_small_56 exit 0 end 13:35:50
+=== arima_small_91 start 13:35:50
+=== arima_small_91 exit 0 end 14:28:19
+=== arima_28 start 14:28:19
+=== arima_28 exit 0 end 15:55:56
+all done
+=== mstl_182 Q start 16:06:29
+=== mstl_182 Q exit 0 end 19:03:16

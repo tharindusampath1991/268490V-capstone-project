@@ -1,0 +1,8 @@
+zone,made,reason,context_start,context_days,filled_units,filled_days,load_forecast,wind_forecast,solar_forecast,run_utc,after_gate_closure
+DE_LU,True,,2026-09-29T00:00:00+02:00,84,192,2026-11-20 2026-12-19,0,96,96,2026-12-21T13:34:00.448145+00:00,True
+FR,True,,2026-09-29T00:00:00+02:00,84,96,2026-11-20,0,96,96,2026-12-21T13:34:00.448145+00:00,True
+ES,True,,2026-09-29T00:00:00+02:00,84,0,,0,96,96,2026-12-21T13:34:00.448145+00:00,True
+SE_1,True,,2026-09-29T00:00:00+02:00,84,0,,0,96,no data in the window,2026-12-21T13:34:00.448145+00:00,True
+SE_2,True,,2026-09-29T00:00:00+02:00,84,0,,0,96,no data in the window,2026-12-21T13:34:00.448145+00:00,True
+SE_3,True,,2026-09-29T00:00:00+02:00,84,0,,0,96,no data in the window,2026-12-21T13:34:00.448145+00:00,True
+SE_4,True,,2026-09-29T00:00:00+02:00,84,0,,0,96,no data in the window,2026-12-21T13:34:00.448145+00:00,True

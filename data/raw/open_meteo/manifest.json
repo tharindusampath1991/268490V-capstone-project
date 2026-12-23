@@ -1,0 +1,149 @@
+{
+  "weather_forecast/DE_LU_2024.parquet": {
+    "downloaded_at": "2026-11-22T10:09:14.422649+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2024-12-31T23:00:00+00:00",
+    "query_start": "2024-03-14T23:00:00+00:00",
+    "rows": 7008
+  },
+  "weather_forecast/DE_LU_2025.parquet": {
+    "downloaded_at": "2026-11-22T10:24:21.603305+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2025-12-31T23:00:00+00:00",
+    "query_start": "2024-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "weather_forecast/DE_LU_2026.parquet": {
+    "downloaded_at": "2026-11-24T04:28:57.393488+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2026-11-19T23:00:00+00:00",
+    "query_start": "2025-12-31T23:00:00+00:00",
+    "rows": 7752
+  },
+  "weather_forecast/ES_2024.parquet": {
+    "downloaded_at": "2026-11-22T11:24:24.283604+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2024-12-31T23:00:00+00:00",
+    "query_start": "2024-03-14T23:00:00+00:00",
+    "rows": 7008
+  },
+  "weather_forecast/ES_2025.parquet": {
+    "downloaded_at": "2026-11-22T11:37:21.360641+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2025-12-31T23:00:00+00:00",
+    "query_start": "2024-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "weather_forecast/ES_2026.parquet": {
+    "downloaded_at": "2026-11-24T04:52:38.739281+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2026-11-19T23:00:00+00:00",
+    "query_start": "2025-12-31T23:00:00+00:00",
+    "rows": 7752
+  },
+  "weather_forecast/FR_2024.parquet": {
+    "downloaded_at": "2026-11-22T10:46:29.636534+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2024-12-31T23:00:00+00:00",
+    "query_start": "2024-03-14T23:00:00+00:00",
+    "rows": 7008
+  },
+  "weather_forecast/FR_2025.parquet": {
+    "downloaded_at": "2026-11-22T11:01:27.546748+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2025-12-31T23:00:00+00:00",
+    "query_start": "2024-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "weather_forecast/FR_2026.parquet": {
+    "downloaded_at": "2026-11-24T04:41:07.493741+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2026-11-19T23:00:00+00:00",
+    "query_start": "2025-12-31T23:00:00+00:00",
+    "rows": 7752
+  },
+  "weather_forecast/SE_1_2024.parquet": {
+    "downloaded_at": "2026-11-22T12:00:14.538837+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2024-12-31T23:00:00+00:00",
+    "query_start": "2024-03-14T23:00:00+00:00",
+    "rows": 7008
+  },
+  "weather_forecast/SE_1_2025.parquet": {
+    "downloaded_at": "2026-11-22T12:17:04.312424+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2025-12-31T23:00:00+00:00",
+    "query_start": "2024-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "weather_forecast/SE_1_2026.parquet": {
+    "downloaded_at": "2026-11-24T05:06:15.933800+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2026-11-19T23:00:00+00:00",
+    "query_start": "2025-12-31T23:00:00+00:00",
+    "rows": 7752
+  },
+  "weather_forecast/SE_2_2024.parquet": {
+    "downloaded_at": "2026-11-22T12:45:04.762790+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2024-12-31T23:00:00+00:00",
+    "query_start": "2024-03-14T23:00:00+00:00",
+    "rows": 7008
+  },
+  "weather_forecast/SE_2_2025.parquet": {
+    "downloaded_at": "2026-11-22T12:58:26.103947+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2025-12-31T23:00:00+00:00",
+    "query_start": "2024-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "weather_forecast/SE_2_2026.parquet": {
+    "downloaded_at": "2026-11-24T05:19:05.281483+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2026-11-19T23:00:00+00:00",
+    "query_start": "2025-12-31T23:00:00+00:00",
+    "rows": 7752
+  },
+  "weather_forecast/SE_3_2024.parquet": {
+    "downloaded_at": "2026-11-22T13:22:39.594604+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2024-12-31T23:00:00+00:00",
+    "query_start": "2024-03-14T23:00:00+00:00",
+    "rows": 7008
+  },
+  "weather_forecast/SE_3_2025.parquet": {
+    "downloaded_at": "2026-11-22T13:37:53.034659+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2025-12-31T23:00:00+00:00",
+    "query_start": "2024-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "weather_forecast/SE_3_2026.parquet": {
+    "downloaded_at": "2026-11-24T05:30:35.389226+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2026-11-19T23:00:00+00:00",
+    "query_start": "2025-12-31T23:00:00+00:00",
+    "rows": 7752
+  },
+  "weather_forecast/SE_4_2024.parquet": {
+    "downloaded_at": "2026-11-22T14:01:42.565938+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2024-12-31T23:00:00+00:00",
+    "query_start": "2024-03-14T23:00:00+00:00",
+    "rows": 7008
+  },
+  "weather_forecast/SE_4_2025.parquet": {
+    "downloaded_at": "2026-11-22T14:17:06.585188+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2025-12-31T23:00:00+00:00",
+    "query_start": "2024-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "weather_forecast/SE_4_2026.parquet": {
+    "downloaded_at": "2026-11-24T05:42:18.780782+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2026-11-19T23:00:00+00:00",
+    "query_start": "2025-12-31T23:00:00+00:00",
+    "rows": 7752
+  }
+}

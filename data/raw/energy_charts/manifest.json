@@ -1,0 +1,394 @@
+{
+  "prices/DE_LU_2019.parquet": {
+    "downloaded_at": "2026-11-20T12:01:49.611579+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2019-12-31T23:00:00+00:00",
+    "query_start": "2018-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/DE_LU_2020.parquet": {
+    "downloaded_at": "2026-11-20T12:02:23.635880+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2020-12-31T23:00:00+00:00",
+    "query_start": "2019-12-31T23:00:00+00:00",
+    "rows": 8784
+  },
+  "prices/DE_LU_2021.parquet": {
+    "downloaded_at": "2026-11-20T12:02:56.854571+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2021-12-31T23:00:00+00:00",
+    "query_start": "2020-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/DE_LU_2022.parquet": {
+    "downloaded_at": "2026-11-20T12:03:33.905199+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2022-12-31T23:00:00+00:00",
+    "query_start": "2021-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/DE_LU_2023.parquet": {
+    "downloaded_at": "2026-11-20T12:04:07.948717+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2023-12-31T23:00:00+00:00",
+    "query_start": "2022-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/DE_LU_2024.parquet": {
+    "downloaded_at": "2026-11-20T12:04:41.436848+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2024-12-31T23:00:00+00:00",
+    "query_start": "2023-12-31T23:00:00+00:00",
+    "rows": 8784
+  },
+  "prices/DE_LU_2025.parquet": {
+    "downloaded_at": "2026-11-20T12:05:16.591992+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2025-12-31T23:00:00+00:00",
+    "query_start": "2024-12-31T23:00:00+00:00",
+    "rows": 15387
+  },
+  "prices/DE_LU_2026.parquet": {
+    "downloaded_at": "2026-11-20T12:05:51.297148+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2026-11-19T23:00:00+00:00",
+    "query_start": "2025-12-31T23:00:00+00:00",
+    "rows": 31008
+  },
+  "prices/ES_2019.parquet": {
+    "downloaded_at": "2026-11-20T12:10:56.121115+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2019-12-31T23:00:00+00:00",
+    "query_start": "2018-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/ES_2020.parquet": {
+    "downloaded_at": "2026-11-20T12:11:30.055707+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2020-12-31T23:00:00+00:00",
+    "query_start": "2019-12-31T23:00:00+00:00",
+    "rows": 8784
+  },
+  "prices/ES_2021.parquet": {
+    "downloaded_at": "2026-11-20T12:12:03.815612+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2021-12-31T23:00:00+00:00",
+    "query_start": "2020-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/ES_2022.parquet": {
+    "downloaded_at": "2026-11-20T12:12:37.625318+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2022-12-31T23:00:00+00:00",
+    "query_start": "2021-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/ES_2023.parquet": {
+    "downloaded_at": "2026-11-20T12:13:10.969246+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2023-12-31T23:00:00+00:00",
+    "query_start": "2022-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/ES_2024.parquet": {
+    "downloaded_at": "2026-11-20T12:13:43.744040+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2024-12-31T23:00:00+00:00",
+    "query_start": "2023-12-31T23:00:00+00:00",
+    "rows": 8784
+  },
+  "prices/ES_2025.parquet": {
+    "downloaded_at": "2026-11-20T12:14:18.034425+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2025-12-31T23:00:00+00:00",
+    "query_start": "2024-12-31T23:00:00+00:00",
+    "rows": 15387
+  },
+  "prices/ES_2026.parquet": {
+    "downloaded_at": "2026-11-20T12:14:57.462067+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2026-11-19T23:00:00+00:00",
+    "query_start": "2025-12-31T23:00:00+00:00",
+    "rows": 31008
+  },
+  "prices/FR_2019.parquet": {
+    "downloaded_at": "2026-11-20T12:06:25.245245+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2019-12-31T23:00:00+00:00",
+    "query_start": "2018-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/FR_2020.parquet": {
+    "downloaded_at": "2026-11-20T12:06:58.724872+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2020-12-31T23:00:00+00:00",
+    "query_start": "2019-12-31T23:00:00+00:00",
+    "rows": 8784
+  },
+  "prices/FR_2021.parquet": {
+    "downloaded_at": "2026-11-20T12:07:32.453864+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2021-12-31T23:00:00+00:00",
+    "query_start": "2020-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/FR_2022.parquet": {
+    "downloaded_at": "2026-11-20T12:08:06.676567+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2022-12-31T23:00:00+00:00",
+    "query_start": "2021-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/FR_2023.parquet": {
+    "downloaded_at": "2026-11-20T12:08:40.248570+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2023-12-31T23:00:00+00:00",
+    "query_start": "2022-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/FR_2024.parquet": {
+    "downloaded_at": "2026-11-20T12:09:13.023534+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2024-12-31T23:00:00+00:00",
+    "query_start": "2023-12-31T23:00:00+00:00",
+    "rows": 8784
+  },
+  "prices/FR_2025.parquet": {
+    "downloaded_at": "2026-11-20T12:09:46.938737+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2025-12-31T23:00:00+00:00",
+    "query_start": "2024-12-31T23:00:00+00:00",
+    "rows": 15387
+  },
+  "prices/FR_2026.parquet": {
+    "downloaded_at": "2026-11-20T12:10:21.669655+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2026-11-19T23:00:00+00:00",
+    "query_start": "2025-12-31T23:00:00+00:00",
+    "rows": 31008
+  },
+  "prices/SE_1_2019.parquet": {
+    "downloaded_at": "2026-11-20T12:15:30.812607+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2019-12-31T23:00:00+00:00",
+    "query_start": "2018-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/SE_1_2020.parquet": {
+    "downloaded_at": "2026-11-20T12:16:04.793273+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2020-12-31T23:00:00+00:00",
+    "query_start": "2019-12-31T23:00:00+00:00",
+    "rows": 8784
+  },
+  "prices/SE_1_2021.parquet": {
+    "downloaded_at": "2026-11-20T12:16:37.922168+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2021-12-31T23:00:00+00:00",
+    "query_start": "2020-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/SE_1_2022.parquet": {
+    "downloaded_at": "2026-11-20T12:17:11.927403+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2022-12-31T23:00:00+00:00",
+    "query_start": "2021-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/SE_1_2023.parquet": {
+    "downloaded_at": "2026-11-20T12:17:48.277661+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2023-12-31T23:00:00+00:00",
+    "query_start": "2022-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/SE_1_2024.parquet": {
+    "downloaded_at": "2026-11-20T12:18:22.438082+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2024-12-31T23:00:00+00:00",
+    "query_start": "2023-12-31T23:00:00+00:00",
+    "rows": 8784
+  },
+  "prices/SE_1_2025.parquet": {
+    "downloaded_at": "2026-11-20T12:18:57.223592+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2025-12-31T23:00:00+00:00",
+    "query_start": "2024-12-31T23:00:00+00:00",
+    "rows": 15387
+  },
+  "prices/SE_1_2026.parquet": {
+    "downloaded_at": "2026-11-20T12:19:31.316842+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2026-11-19T23:00:00+00:00",
+    "query_start": "2025-12-31T23:00:00+00:00",
+    "rows": 31008
+  },
+  "prices/SE_2_2019.parquet": {
+    "downloaded_at": "2026-11-20T12:20:04.627210+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2019-12-31T23:00:00+00:00",
+    "query_start": "2018-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/SE_2_2020.parquet": {
+    "downloaded_at": "2026-11-20T12:20:39.146186+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2020-12-31T23:00:00+00:00",
+    "query_start": "2019-12-31T23:00:00+00:00",
+    "rows": 8784
+  },
+  "prices/SE_2_2021.parquet": {
+    "downloaded_at": "2026-11-20T12:21:12.566134+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2021-12-31T23:00:00+00:00",
+    "query_start": "2020-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/SE_2_2022.parquet": {
+    "downloaded_at": "2026-11-20T12:21:46.280451+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2022-12-31T23:00:00+00:00",
+    "query_start": "2021-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/SE_2_2023.parquet": {
+    "downloaded_at": "2026-11-20T12:55:33.696039+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2023-12-31T23:00:00+00:00",
+    "query_start": "2022-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/SE_2_2024.parquet": {
+    "downloaded_at": "2026-11-20T12:56:07.451462+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2024-12-31T23:00:00+00:00",
+    "query_start": "2023-12-31T23:00:00+00:00",
+    "rows": 8784
+  },
+  "prices/SE_2_2025.parquet": {
+    "downloaded_at": "2026-11-20T12:56:40.750464+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2025-12-31T23:00:00+00:00",
+    "query_start": "2024-12-31T23:00:00+00:00",
+    "rows": 15387
+  },
+  "prices/SE_2_2026.parquet": {
+    "downloaded_at": "2026-11-20T12:57:20.613401+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2026-11-19T23:00:00+00:00",
+    "query_start": "2025-12-31T23:00:00+00:00",
+    "rows": 31008
+  },
+  "prices/SE_3_2019.parquet": {
+    "downloaded_at": "2026-11-20T12:57:54.478205+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2019-12-31T23:00:00+00:00",
+    "query_start": "2018-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/SE_3_2020.parquet": {
+    "downloaded_at": "2026-11-20T12:58:28.358350+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2020-12-31T23:00:00+00:00",
+    "query_start": "2019-12-31T23:00:00+00:00",
+    "rows": 8784
+  },
+  "prices/SE_3_2021.parquet": {
+    "downloaded_at": "2026-11-20T12:59:01.770187+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2021-12-31T23:00:00+00:00",
+    "query_start": "2020-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/SE_3_2022.parquet": {
+    "downloaded_at": "2026-11-20T12:59:35.499531+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2022-12-31T23:00:00+00:00",
+    "query_start": "2021-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/SE_3_2023.parquet": {
+    "downloaded_at": "2026-11-20T13:00:08.598506+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2023-12-31T23:00:00+00:00",
+    "query_start": "2022-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/SE_3_2024.parquet": {
+    "downloaded_at": "2026-11-20T13:00:45.269747+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2024-12-31T23:00:00+00:00",
+    "query_start": "2023-12-31T23:00:00+00:00",
+    "rows": 8784
+  },
+  "prices/SE_3_2025.parquet": {
+    "downloaded_at": "2026-11-20T13:01:23.196091+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2025-12-31T23:00:00+00:00",
+    "query_start": "2024-12-31T23:00:00+00:00",
+    "rows": 15387
+  },
+  "prices/SE_3_2026.parquet": {
+    "downloaded_at": "2026-11-20T13:01:58.700238+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2026-11-19T23:00:00+00:00",
+    "query_start": "2025-12-31T23:00:00+00:00",
+    "rows": 31008
+  },
+  "prices/SE_4_2019.parquet": {
+    "downloaded_at": "2026-11-20T13:02:34.447427+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2019-12-31T23:00:00+00:00",
+    "query_start": "2018-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/SE_4_2020.parquet": {
+    "downloaded_at": "2026-11-20T13:03:08.604733+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2020-12-31T23:00:00+00:00",
+    "query_start": "2019-12-31T23:00:00+00:00",
+    "rows": 8784
+  },
+  "prices/SE_4_2021.parquet": {
+    "downloaded_at": "2026-11-20T13:03:42.882337+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2021-12-31T23:00:00+00:00",
+    "query_start": "2020-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/SE_4_2022.parquet": {
+    "downloaded_at": "2026-11-20T13:04:16.340861+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2022-12-31T23:00:00+00:00",
+    "query_start": "2021-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/SE_4_2023.parquet": {
+    "downloaded_at": "2026-11-20T13:04:50.194007+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2023-12-31T23:00:00+00:00",
+    "query_start": "2022-12-31T23:00:00+00:00",
+    "rows": 8760
+  },
+  "prices/SE_4_2024.parquet": {
+    "downloaded_at": "2026-11-20T13:05:24.195959+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2024-12-31T23:00:00+00:00",
+    "query_start": "2023-12-31T23:00:00+00:00",
+    "rows": 8784
+  },
+  "prices/SE_4_2025.parquet": {
+    "downloaded_at": "2026-11-20T13:05:57.887599+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2025-12-31T23:00:00+00:00",
+    "query_start": "2024-12-31T23:00:00+00:00",
+    "rows": 15387
+  },
+  "prices/SE_4_2026.parquet": {
+    "downloaded_at": "2026-11-20T13:06:32.609906+00:00",
+    "entsoe_py_version": "1.0.0",
+    "query_end": "2026-11-19T23:00:00+00:00",
+    "query_start": "2025-12-31T23:00:00+00:00",
+    "rows": 31008
+  }
+}

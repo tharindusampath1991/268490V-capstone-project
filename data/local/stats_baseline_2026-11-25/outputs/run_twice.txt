@@ -1,0 +1,4 @@
+model            zone              MAE run 1            MAE run 2            MAE saved  largest forecast difference  run 1 = saved
+mstl_182         DE_LU    24.855428051361589   24.855428051361589   24.855428051361589                    0.000e+00           True
+ets_56           DE_LU    32.369763008777653   32.369763008777653   32.369763008777653                    0.000e+00           True
+arima_small_28   DE_LU    27.690873353919272   27.690873353919272   27.690873353919272                    0.000e+00           True

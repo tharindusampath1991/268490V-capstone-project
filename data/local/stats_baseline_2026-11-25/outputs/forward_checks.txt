@@ -1,0 +1,10 @@
+1. forward on the fit window against predict, and forward on later windows (largest absolute difference)
+model         fwd=predict  refit=fit   +24 h vs +25 h, shifted back  +24 h same start
+ets AZA          0.00e+00   0.00e+00                         0.2912            0.2449
+mstl             0.00e+00   0.00e+00                         1.7109            2.2978
+arima small      0.00e+00   0.00e+00                         0.0000            0.0000
+
+2. ETS with a season of 96 on the 15-minute prices, 28 train days
+ANA: ETS(A,N,A), forecast min 22.88 max 215.16, distinct values 96
+AZA: ETS(A,Ad,A), forecast min 42.91 max 236.96, distinct values 96
+AZZ: ETS(A,Ad,N), forecast min 126.44 max 144.45, distinct values 81

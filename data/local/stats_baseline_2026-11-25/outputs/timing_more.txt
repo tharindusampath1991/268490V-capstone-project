@@ -1,0 +1,522 @@
+setting                      zone   days    fit s    fwd s   fc min   fc max nan  form
+ets ANN                      DE_LU    28     0.00     0.00   156.01   156.01   0  ETS(A,N,N) aicc 8762
+ets ANN                      DE_LU    56     0.00     0.00   156.01   156.01   0  ETS(A,N,N) aicc 18517
+ets ANN                      DE_LU    91     0.00     0.00   156.01   156.01   0  ETS(A,N,N) aicc 31057
+ets ANN                      DE_LU   182     0.00     0.00   156.01   156.01   0  ETS(A,N,N) aicc 63374
+ets ANN                      DE_LU   364     0.01     0.00   156.01   156.01   0  ETS(A,N,N) aicc 133374
+ets ANA                      DE_LU    28     0.03     0.00    56.57   221.06   0  ETS(A,N,A) aicc 9091
+ets ANA                      DE_LU    56     0.05     0.00    53.92   221.93   0  ETS(A,N,A) aicc 19324
+ets ANA                      DE_LU    91     0.08     0.00    57.64   239.10   0  ETS(A,N,A) aicc 32230
+ets ANA                      DE_LU   182     0.17     0.00    32.35   246.94   0  ETS(A,N,A) aicc 65798
+ets ANA                      DE_LU   364     0.67     0.00    24.49   244.82   0  ETS(A,N,A) aicc 136269
+ets AZA                      DE_LU    28     0.08     0.00    56.57   221.06   0  ETS(A,N,A) aicc 9091
+ets AZA                      DE_LU    56     0.16     0.00    53.92   221.93   0  ETS(A,N,A) aicc 19324
+ets AZA                      DE_LU    91     0.25     0.00    57.64   239.10   0  ETS(A,N,A) aicc 32230
+ets AZA                      DE_LU   182     0.53     0.00    32.35   246.94   0  ETS(A,N,A) aicc 65798
+ets AZA                      DE_LU   364     2.05     0.00    24.49   244.82   0  ETS(A,N,A) aicc 136269
+ets AZZ                      DE_LU    28     0.09     0.00   156.01   156.01   0  ETS(A,N,N) aicc 8762
+ets AZZ                      DE_LU    56     0.17     0.00   156.01   156.01   0  ETS(A,N,N) aicc 18517
+ets AZZ                      DE_LU    91     0.28     0.00   156.01   156.01   0  ETS(A,N,N) aicc 31057
+ets AZZ                      DE_LU   182     0.56     0.00   156.01   156.01   0  ETS(A,N,N) aicc 63374
+ets AZZ                      DE_LU   364     2.12     0.00   156.01   156.01   0  ETS(A,N,N) aicc 133374
+ets AZZ                      FR       56     0.18     0.00   143.56   143.56   0  ETS(A,N,N) aicc 17927
+ets AZA                      FR       56     0.16     0.00    47.57   171.63   0  ETS(A,N,A) aicc 18642
+ets AZZ                      SE_1     56     0.18     0.00     5.54     5.54   0  ETS(A,N,N) aicc 15740
+ets AZA                      SE_1     56     0.17     0.00    -4.02    15.17   0  ETS(A,N,A) aicc 16798
+arima default                FR       28    34.39     0.02    16.74   150.12   0  ARIMA(1,0,1)(0,1,2)[24]
+arima default                SE_1     28    26.80     0.01     4.69     6.92   0  ARIMA(1,1,1)(2,0,0)[24]
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+arima approximation          DE_LU    28     2.00     0.01    21.65   203.44   0  ARIMA(5,0,2)(1,1,1)[24]
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+arima approximation          DE_LU    56    29.47     0.04    18.22   211.05   0  ARIMA(4,0,1)(2,1,0)[24]
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+arima approximation          DE_LU    91    71.53     0.06    24.06   217.42   0  ARIMA(4,0,2)(2,1,0)[24]
+arima small                  DE_LU    28     7.16     0.01    18.60   209.67   0  ARIMA(2,0,2)(0,1,1)[24]
+arima small                  DE_LU    56    21.14     0.01    18.89   220.11   0  ARIMA(2,0,2)(1,1,0)[24]
+arima small                  DE_LU    91    33.88     0.02    20.13   222.14   0  ARIMA(2,0,2)(1,1,0)[24]
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+arima small approximation    DE_LU    28     0.75     0.01    15.86   199.76   0  ARIMA(2,0,2)(1,1,1)[24]
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+arima small approximation    DE_LU    56     1.00     0.01    18.83   220.21   0  ARIMA(1,0,2)(1,1,0)[24]
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+C:\Repo\268490V-capstone-project\.venv\Lib\site-packages\statsforecast\arima.py:672: UserWarning: possible convergence problem: minimize gave code 2]
+  warnings.warn(
+arima small approximation    DE_LU    91     1.85     0.02    20.13   222.14   0  ARIMA(2,0,2)(1,1,0)[24]

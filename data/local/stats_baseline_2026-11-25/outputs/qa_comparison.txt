@@ -1,0 +1,59 @@
+1. Recompute from the forecast files, without the harness metrics
+   105 model and zone pairs. Largest relative difference of MAE and relative MAE to the saved rows: 0.0e+00
+   forecasts outside the validation days or not 1440 per zone: 0. Actual prices that differ from the processed table: 0
+   mean of the 60 daily MAE values against the pooled MAE, largest relative difference: 2.7e-16. Days per model and zone: [60]
+
+2. Are mstl_182 and mstl_364 really different runs?
+   DE_LU  largest forecast difference 182 vs 364:    0.0605   182 vs 91:    4.0931
+   FR     largest forecast difference 182 vs 364:    0.0268   182 vs 91:    4.6421
+   ES     largest forecast difference 182 vs 364:    0.0270   182 vs 91:    2.2135
+   SE_1   largest forecast difference 182 vs 364:   16.0993   182 vs 91:    4.1303
+   SE_2   largest forecast difference 182 vs 364:    4.9758   182 vs 91:   12.0279
+   SE_3   largest forecast difference 182 vs 364:    0.0357   182 vs 91:    2.8175
+   SE_4   largest forecast difference 182 vs 364:    0.0562   182 vs 91:    3.2752
+
+3. Mean relative MAE over the seven zones, by half of the validation days
+                first 30 days  last 30 days  all 60 days
+mstl_182               0.7135        0.6694       0.6887
+mstl_364               0.7142        0.6715       0.6901
+mstl_91                0.7171        0.6690       0.6902
+mstl_56                0.7335        0.6877       0.7071
+arima_28               0.7534        0.6891       0.7182
+arima_small_28         0.7659        0.6910       0.7241
+arima_small_56         0.7694        0.6925       0.7269
+arima_small_91         0.7748        0.6975       0.7305
+mstl_28                0.7898        0.7113       0.7460
+ets_56                 0.7797        0.7265       0.7513
+ets_28                 0.7880        0.7351       0.7587
+ets_91                 0.7991        0.7222       0.7596
+ets_182                0.8097        0.7420       0.7737
+ets_364                0.8170        0.7484       0.7812
+ets_auto_56            1.0766        1.1421       1.0917
+
+4. How often is each setting the best of the 15 in a zone, and its rank by the median over zones
+                zones won  median over zones    mean
+mstl_182              2.0             0.6837  0.6887
+mstl_364              1.0             0.6838  0.6901
+mstl_91               1.0             0.6839  0.6902
+mstl_56               0.0             0.6931  0.7071
+arima_28              0.0             0.6925  0.7182
+arima_small_28        2.0             0.6806  0.7241
+arima_small_56        1.0             0.6961  0.7269
+arima_small_91        0.0             0.6804  0.7305
+mstl_28               0.0             0.7378  0.7460
+ets_56                0.0             0.6952  0.7513
+ets_28                0.0             0.6934  0.7587
+ets_91                0.0             0.6960  0.7596
+ets_182               0.0             0.7547  0.7737
+ets_364               0.0             0.7520  0.7812
+ets_auto_56           0.0             0.9348  1.0917
+   best setting per zone: {'DE_LU': 'mstl_182', 'FR': 'mstl_364', 'ES': 'mstl_91', 'SE_1': 'arima_small_28', 'SE_2': 'arima_small_56', 'SE_3': 'mstl_182', 'SE_4': 'arima_small_28'}
+
+5. Bootstrap over the 60 validation days (2000 resamples of whole days, seed 42):
+   difference in mean relative MAE over the seven zones, other setting minus mstl_182
+   mstl_364        mean +0.0015   95% interval -0.0032 to +0.0073   share of resamples where mstl_182 is better: 69.0%
+   mstl_91         mean +0.0014   95% interval -0.0029 to +0.0056   share of resamples where mstl_182 is better: 74.3%
+   mstl_56         mean +0.0185   95% interval +0.0047 to +0.0334   share of resamples where mstl_182 is better: 99.7%
+   arima_28        mean +0.0286   95% interval -0.0218 to +0.0797   share of resamples where mstl_182 is better: 87.2%
+   arima_small_28  mean +0.0350   95% interval -0.0148 to +0.0877   share of resamples where mstl_182 is better: 91.4%
+   ets_56          mean +0.0638   95% interval +0.0043 to +0.1306   share of resamples where mstl_182 is better: 98.7%

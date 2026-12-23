@@ -1,0 +1,29 @@
+first call of the session (ets, 28 days): 0.12 s
+
+===== DE_LU experiment H, 65519 train values, season 24 =====
+family days values    fit s forward s   fc min   fc max nan  form
+ets      28    672     0.08      0.00   156.01   156.01   0  ETS(A,N,N)
+ets      56   1344     0.17      0.00   156.01   156.01   0  ETS(A,N,N)
+ets      91   2184     0.27      0.00   156.01   156.01   0  ETS(A,N,N)
+ets     182   4368     0.56      0.00   156.01   156.01   0  ETS(A,N,N)
+ets     364   8736     2.12      0.00   156.01   156.01   0  ETS(A,N,N)
+mstl     28    672     0.14      0.13    45.19   213.74   0  trend ETS(A,N,N)
+mstl     56   1344     0.27      0.26    58.82   215.75   0  trend ETS(A,N,N)
+mstl     91   2184     0.44      0.43    63.46   220.04   0  trend ETS(A,N,N)
+mstl    182   4368     0.89      0.86    63.48   221.41   0  trend ETS(A,N,N)
+mstl    364   8736     1.78      1.74    63.49   221.41   0  trend ETS(A,N,N)
+arima    28    672    39.34      0.01    21.88   211.86   0  ARIMA(3,0,1)(0,1,1)[24] coef ['ar1', 'ar2', 'ar3', 'ma1', 'sma1']
+arima    56   1344   277.39      0.07    20.13   212.37   0  ARIMA(1,0,4)(2,1,0)[24] coef ['ar1', 'ma1', 'ma2', 'ma3', 'ma4', 'sar1', 'sar2']
+arima    91   2184   313.25      0.06    21.89   215.27   0  ARIMA(1,0,4)(2,1,0)[24] coef ['ar1', 'ma1', 'ma2', 'ma3', 'ma4', 'sar1', 'sar2']
+arima: a fit took more than 300 s, longer histories are not timed
+
+===== DE_LU experiment Q, 25440 train values, season 96 =====
+family days values    fit s forward s   fc min   fc max nan  form
+mstl     28   2688     2.12      2.25    42.84   231.03   0  trend ETS(A,N,N)
+mstl     56   5376     4.27      4.20    58.00   237.74   0  trend ETS(A,Ad,N)
+mstl     91   8736     6.91      6.79    63.36   243.04   0  trend ETS(A,Ad,N)
+mstl    182  17472    13.68     13.36    63.36   244.27   0  trend ETS(A,Ad,N)
+ets      28   2688     1.62      0.00   126.59   144.47   0  ETS(A,Ad,N)
+ets      56   5376     3.15      0.00   126.30   144.42   0  ETS(A,Ad,N)
+arima    28   2688  1034.24      0.99    18.78   251.54   0  ARIMA(0,0,0)(1,1,0)[96] coef ['sar1']
+arima: a fit took more than 300 s, longer histories are not timed
