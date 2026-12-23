@@ -69,12 +69,12 @@ def day_summary(forecast: pd.Series) -> DaySummary | None:
                       mean=float(values.mean()))
 
 
-def units_for_hours(index: pd.DatetimeIndex, hours: int) -> int:
+def units_for_hours(step: timedelta, hours: int) -> int:
     """Return a number of hours in market time units.
 
-    Input: the market time units of a delivery day in UTC, and a number of
-        hours. The step between the first two units gives the units per hour.
-    Output: hours times 1 on an hourly index, hours times 4 on a 15-minute one.
+    Input: the length of one market time unit, as _unit_step of
+        epf.dashboard.charts finds it for the chart, and a number of hours.
+    Output: hours times 1 for a step of one hour, hours times 4 for one of 15
+        minutes.
     """
-    step = index[1] - index[0]
     return hours * round(timedelta(hours=1).total_seconds() / step.total_seconds())

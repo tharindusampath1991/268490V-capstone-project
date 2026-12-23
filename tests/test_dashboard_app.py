@@ -35,7 +35,7 @@ from streamlit.testing.v1 import AppTest
 
 from epf.config import REPO_ROOT, load_config, ordered_zones
 from epf.dashboard import charts
-from epf.dashboard.app import CAPTION, STEP_WORDS, TIME_STEPS, market_today, price_text
+from epf.dashboard.app import CAPTION, STEP_WORDS, market_today
 from epf.dashboard.loaders import read_live, split_days
 from epf.dashboard.words import long_day, model_about, model_name
 from epf.dashboard.zones import zone_labels
@@ -47,6 +47,7 @@ from epf.evaluation.results import append_rows, results_path, write_forecasts
 from epf.live.tables import FORECASTS_FOLDER, STATUS_FILE
 
 APP_PATH = REPO_ROOT / "src" / "epf" / "dashboard" / "app.py"
+STATUS_PATH = REPO_ROOT / "src" / "epf" / "dashboard" / "status.py"
 STREAMLIT_CONFIG = REPO_ROOT / ".streamlit" / "config.toml"
 GUARD = 'if __name__ == "__main__":\n    main()\n'
 TIMEOUT = 120           # seconds for one run of the page. The first run imports its modules.
@@ -648,13 +649,6 @@ def test_the_tiles_of_the_day_of_25_hours_keep_the_two_hours_at_two_apart(tmp_pa
             assert tile.proto.direction == MetricProto.MetricDirection.NONE
 
 
-@pytest.mark.parametrize("value, text", [
-    (-0.004, "0.00"), (-0.0, "0.00"), (-0.006, "-0.01"), (0.0, "0.00"), (71.494, "71.49"),
-    (-80.0, "-80.00")])
-def test_a_price_just_below_0_is_never_shown_as_minus_0(value, text):
-    assert price_text(value) == text
-
-
 def test_the_table_holds_prices_of_two_decimals_and_no_minus_0(tmp_path, monkeypatch):
     config = tmp_config(tmp_path)
     saved = point_frame(day_index("H", SAVED_DAY, SAVED_DAY))
@@ -724,7 +718,7 @@ def test_next_day_shows_the_status_the_chart_the_cheapest_units_and_the_coverage
         "The model read the prices of the 84 days before the delivery day, from "
         "Tuesday 29 September 2026.",
         "First group: complete",
-        "Second group: not used for this zone"]
+        "Second group: no data received"]
     assert lines_with(tab, "gate closure") == [] and lines_with(tab, "deadline") == []
     assert len(tab.image) == 1
     cheapest = table_of(tab)
@@ -803,6 +797,34 @@ def test_a_forecast_that_is_not_for_tomorrow_says_how_old_it_is(
     tab = page.tabs[NEXT_DAY]
     assert len(tab.image) == 1
     assert [text for text in in_view(tab) if "No newer one" in text] == ([line] if line else [])
+
+
+@pytest.mark.parametrize("days_later, line", [
+    (-1, None), (0, "The newest run was for today."),
+    (1, "The newest run is old: its day was 1 day ago.")])
+def test_a_zone_without_a_forecast_in_a_run_that_is_not_for_tomorrow_says_how_old_the_run_is(
+        tmp_path, monkeypatch, days_later, line):
+    config = tmp_config(tmp_path)
+    # The first zone is not made, the second one has no forecast file and the third one no row.
+    save_live(config, "H", LIVE_DAY,
+              [status_row(ZONE, made=False, reason=REASON), status_row(OTHER_ZONE)], {})
+    age = [line] if line else []
+
+    page = run_page_on(monkeypatch, config, today=LIVE_DAY + timedelta(days=days_later))
+
+    # The age stands where it stands above a forecast, under the line of the model.
+    for zone, why in ((ZONE, REASON), (OTHER_ZONE, "Its forecast file is missing.")):
+        page = pick(page, zone=zone)
+        assert errors(page) == []
+        assert in_view(page.tabs[NEXT_DAY])[2:] == [
+            *age, f"{name(zone)} has no forecast for this day. {why}"]
+
+    page = pick(page, zone=THIRD_ZONE)
+
+    assert errors(page) == []
+    assert lines(page.tabs[NEXT_DAY]) == [
+        f"No forecast exists for {name(THIRD_ZONE)} on Tuesday 22 December 2026, on the hourly "
+        "time step.", *age]
 
 
 @pytest.mark.parametrize("now, day", [
@@ -1088,19 +1110,28 @@ def test_next_day_has_no_note_under_the_coverage_line_when_every_input_has_the_c
 def test_an_input_that_the_live_table_does_not_have_gets_no_note_under_the_coverage_line(
         tmp_path, monkeypatch):
     config = tmp_config(tmp_path)
+    # One input of two columns. The first zone drops both, the second zone only one of them.
+    config["features"] = {**CONFIG["features"], "forecasts": {
+        "second_group": ["wind_onshore_forecast", "wind_offshore_forecast"]}}
+    config["coverage_gate"] = {"drop_columns": [{"zone": ZONE, "column": "Wind Onshore"},
+                                                {"zone": ZONE, "column": "Wind Offshore"},
+                                                {"zone": OTHER_ZONE, "column": "Wind Offshore"}]}
     save_live(config, "H", LIVE_DAY,
-              [status_row(ZONE, first_group=0, second_group=NO_DATA)],
-              {ZONE: live_frame("H", LIVE_DAY)})
+              [status_row(zone, first_group=0, second_group=NO_DATA)
+               for zone in (ZONE, OTHER_ZONE)],
+              {zone: live_frame("H", LIVE_DAY) for zone in (ZONE, OTHER_ZONE)})
     save_coverage(config)
-
     page = run_page(monkeypatch, config)
 
-    tab = page.tabs[NEXT_DAY]
-    assert errors(page) == []
-    assert folded(tab)[-1] == "Second group: not used for this zone"
-    assert lines_with(tab, NO_DATA) == []
-    assert in_view(tab)[-1] == coverage_text(ZONE, "hours")
-    assert coverage_notes(tab) == [] and len(tab.info) == 0
+    for zone, line in ((ZONE, "not used for this zone"), (OTHER_ZONE, "no data received")):
+        page = pick(page, zone=zone)
+
+        tab = page.tabs[NEXT_DAY]
+        assert errors(page) == []
+        assert folded(tab)[-1] == f"Second group: {line}"
+        assert lines_with(tab, NO_DATA) == []
+        assert in_view(tab)[-1] == coverage_text(zone, "hours")
+        assert coverage_notes(tab) == [] and len(tab.info) == 0
 
 
 @pytest.mark.parametrize("missing", ["the coverage rows", "the interval name of the model"])
@@ -1131,7 +1162,8 @@ def test_a_zone_that_the_status_marks_as_not_made_shows_its_reason_and_no_chart(
               [status_row(ZONE), status_row(OTHER_ZONE, made=False, reason=REASON)],
               {ZONE: live_frame("H", LIVE_DAY), OTHER_ZONE: live_frame("H", LIVE_DAY)})
 
-    page = pick(run_page(monkeypatch, config), zone=OTHER_ZONE)
+    page = pick(run_page_on(monkeypatch, config, today=LIVE_DAY - timedelta(days=1)),
+                zone=OTHER_ZONE)
 
     tab = page.tabs[NEXT_DAY]
     assert errors(page) == []
@@ -1204,7 +1236,8 @@ def test_a_zone_without_a_status_row_and_a_made_zone_without_a_file_get_one_line
     save_live(config, "H", LIVE_DAY, [status_row(ZONE), status_row(OTHER_ZONE)],
               {ZONE: live_frame("H", LIVE_DAY)})
 
-    page = pick(run_page(monkeypatch, config), zone=THIRD_ZONE)       # no row in the status file
+    page = pick(run_page_on(monkeypatch, config, today=LIVE_DAY - timedelta(days=1)),
+                zone=THIRD_ZONE)                                       # no row in the status file
 
     tab = page.tabs[NEXT_DAY]
     assert errors(page) == []
@@ -1285,6 +1318,26 @@ def test_the_slider_sets_the_hours_and_an_hour_is_four_units_on_the_15_minute_ti
         assert len(table_of(tab)) == 2 * UNITS_PER_HOUR[experiment]
     last = {"H": "01:00 CET", "Q": "01:45 CET"}[experiment]
     assert table_of(page.tabs[NEXT_DAY])[TIME].iloc[-1].strftime("%H:%M %Z") == last
+
+
+@pytest.mark.parametrize("experiment", list(EXPERIMENTS))
+def test_a_forecast_without_its_second_row_still_lists_and_shades_the_picked_hours(
+        tmp_path, monkeypatch, experiment):
+    config = tmp_config(tmp_path)
+    frame = live_frame(experiment, LIVE_DAY)
+    save_live(config, experiment, LIVE_DAY, [status_row(ZONE)],
+              {ZONE: frame.drop(frame.index[1])})
+    charts_drawn = note_charts(monkeypatch)
+    page = pick(run_page(monkeypatch, config), table=experiment)
+    charts_drawn.clear()
+
+    page = pick(page, hours=4)
+
+    assert errors(page) == []
+    listed = list(table_of(page.tabs[NEXT_DAY])[TIME])
+    assert len(listed) == 4 * UNITS_PER_HOUR[experiment]
+    assert [list(shaded) for _, shaded in charts_drawn] == [listed]
+    assert lines_with(page.tabs[NEXT_DAY], "No cheapest hours") == []
 
 
 @pytest.mark.parametrize("day", [LIVE_DAY, LONG_DAY, SHORT_DAY])
@@ -1449,9 +1502,11 @@ def test_a_forecast_without_a_value_and_a_frame_of_one_row_get_a_chart_without_m
     for tab in (page.tabs[NEXT_DAY], page.tabs[SAVED_DAYS]):
         assert len(tab.image) == 1
         assert len(tab.dataframe) == 0
-        no_marks = lines_with(tab, "No cheapest hours are marked")
+        no_marks = [text for text in lines(tab) if text == (
+            "No cheapest hours are listed: the forecast of this day holds fewer than two values.")]
         assert len(headlines(tab)) == 1
         no_value = lines_with(tab, "The forecast of this day holds no value.")
+        assert lines_with(tab, "No cheapest hours") == no_marks
         if kind == "no value":
             assert tiles(tab) == [] and len(no_value) == 1 and no_marks == []
         else:
@@ -1714,16 +1769,24 @@ def test_the_page_file_ends_with_the_guard_that_streamlit_runs():
     assert text.count('if __name__ == "__main__":') == 1
 
 
-def test_the_page_takes_the_status_columns_from_the_live_tables_and_not_from_the_update_job():
-    tree = ast.parse(APP_PATH.read_text(encoding="utf-8"))
+def imports_of(path: Path) -> tuple[dict[str, str], list[str]]:
+    """The names that a file imports from a module, with that module, and its plain imports."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
     sources = {alias.name: node.module for node in ast.walk(tree)
                if isinstance(node, ast.ImportFrom) for alias in node.names}
     plain = [alias.name for node in ast.walk(tree)
              if isinstance(node, ast.Import) for alias in node.names]
+    return sources, plain
 
-    assert sources["FIRST_COLUMNS"] == sources["LAST_COLUMNS"] == "epf.live.tables"
-    assert "epf.live.update" not in [*sources.values(), *plain]
-    assert sources.get("update") != "epf.live"                 # from epf.live import update
+
+def test_the_page_takes_the_status_columns_from_the_live_tables_and_not_from_the_update_job():
+    columns, _ = imports_of(STATUS_PATH)
+    assert columns["FIRST_COLUMNS"] == columns["LAST_COLUMNS"] == "epf.live.tables"
+
+    for path in (APP_PATH, STATUS_PATH):
+        sources, plain = imports_of(path)
+        assert "epf.live.update" not in [*sources.values(), *plain]
+        assert sources.get("update") != "epf.live"             # from epf.live import update
 
 
 def test_the_streamlit_config_serves_localhost_sends_no_data_and_hides_the_developer_options():

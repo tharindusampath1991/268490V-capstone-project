@@ -24,11 +24,13 @@ Reads, through epf.dashboard.loaders: the live files under paths.live, the
 saved forecasts under paths.forecasts and the quantile results file under
 paths.results. The page writes no file, starts no download, runs no model and
 scores nothing. It keeps nothing between two runs, so a new forecast of the
-update job is on screen after the next click. It holds no rule of its own:
-loaders.py reads, charts.py draws, cheapest.py picks the cheapest units and
-sums up the day, words.py names the models and the inputs and writes out the
-day, and zones.py names the zones and builds their map. The browser fetches the
-tiles of the map from CARTO, so the map needs the internet.
+update job is on screen after the next click. It holds the layout and no rule of
+its own: loaders.py reads, charts.py draws, cheapest.py picks the cheapest units
+and sums up the day, status.py reads the status row and gives the lines on the
+age of a run, on its inputs and on an unusual day, words.py names the models and
+the inputs and writes out days, periods, counts and prices, and zones.py names
+the zones and builds their map. The browser fetches the tiles of the map from
+CARTO, so the map needs the internet.
 
 Time zones: every frame has a UTC index. Every time on screen is market time,
 market.timezone of the config. The page converts for display only.
@@ -44,25 +46,44 @@ import streamlit as st
 from streamlit.delta_generator import DeltaGenerator
 
 from epf.config import load_config, ordered_zones
-from epf.dashboard.charts import forecast_figure, point_forecast, quantile_columns
+from epf.dashboard.charts import _unit_step, forecast_figure, point_forecast, quantile_columns
 from epf.dashboard.cheapest import cheapest_units, day_summary, units_for_hours
 from epf.dashboard.loaders import COVERAGE, coverage, live_days, read_live, read_saved, split_days
-from epf.dashboard.words import MONTHS, input_name, long_day, model_about, model_name
+from epf.dashboard.status import (
+    age_line,
+    clock_change_line,
+    empty_groups,
+    filled_prices,
+    input_status,
+    is_late,
+    negative_line,
+    status_groups,
+    status_lines,
+)
+from epf.dashboard.words import (
+    MONTHS,
+    UNIT_WORDS,
+    counted,
+    input_name,
+    long_day,
+    model_about,
+    model_name,
+    period_name,
+    price_text,
+    shown_prices,
+)
 from epf.dashboard.zones import zone_from_selection, zone_labels, zone_map
 from epf.data.splits import TEST
 from epf.eda.price_plots import UNIT
 from epf.evaluation.backtest import ACTUAL
 from epf.evaluation.comparison_plots import model_colours
 from epf.evaluation.firmness import REFERENCE
-from epf.live.tables import FIRST_COLUMNS, LAST_COLUMNS
-from epf.live.window import day_bounds
 
 TITLE = "Next-day electricity price forecast"
 CAPTION = ("The price forecast of one zone for one delivery day, with its bands and its cheapest "
            "hours. The page only reads saved files: it downloads nothing and runs no model.")
 TIME_STEPS = {"H": "Hourly", "Q": "15 minutes"}   # experiment name to its name on the page
 STEP_WORDS = {"H": "hourly", "Q": "15-minute"}   # experiment name to its word in a sentence
-UNIT_WORDS = {"H": "hour", "Q": "quarter-hour"}   # experiment name to one market time unit
 TITLE_SEPARATOR = " · "
 TIME_FORMAT = "%H:%M %Z"   # %Z gives CET or CEST: a day of 25 hours has 02:00 twice
 NO_VALUE = "The forecast of this day holds no value."
@@ -85,11 +106,6 @@ HOURS_HELP = ("How many of the cheapest hours of the day the table lists. The ch
               "15 minutes, one hour counts as four quarter-hours.")
 PERIOD_HELP = ("Where a model had several settings, one was chosen on the days of the first "
                "period. The days of the second period were kept aside to check the models.")
-NEGATIVE_PRICE = "A negative price means that the seller pays the buyer to take the electricity."
-CLOCKS_FORWARD = ("The clocks go forward on this day, so it has 23 hours: there is no hour at "
-                  "02:00.")
-CLOCKS_BACK = ("The clocks go back on this day, so it has 25 hours: the hour at 02:00 comes twice, "
-               "first in CEST and then in CET.")
 MAP_CAPTION = "Click a city to pick its zone. Map tiles © CARTO, © OpenStreetMap."
 MAP_HEIGHT = 280   # pixels
 # The toolbar of a chart reaches 44 px above the chart. The space adds 24 px and one more
@@ -175,10 +191,11 @@ def show_next_day(config: dict, zone_key: str, experiment: str, hours: int) -> N
         the zone. A zone without a forecast gets the headline, the model and
         one line that says why. A zone that the status marks as not made
         gets the reason of its row. A zone that it marks as made, without a
-        forecast file, gets the line that the file is missing. read_live
-        reads made as True or False. When the coverage is written, the note
-        of show_empty_inputs follows it. Without the coverage there is no
-        such note.
+        forecast file, gets the line that the file is missing. Every zone
+        without a forecast also gets the line of age_line when the day of
+        the run is today or earlier. read_live reads made as True or False.
+        When the coverage is written, the note of show_empty_inputs follows
+        it. Without the coverage there is no such note.
     """
     zone, step = zone_labels(config)[zone_key], STEP_WORDS[experiment]
     days = live_days(config, experiment)
@@ -188,18 +205,24 @@ def show_next_day(config: dict, zone_key: str, experiment: str, hours: int) -> N
         return
     day, model = days[-1], config["live"]["model"]
     frame, row = read_live(config, experiment, day, zone_key)
+    today = market_today(config["market"]["timezone"])
+    age_without_forecast = age_line(day, today, has_forecast=False)
     if row is None:
         st.info(f"No forecast exists for {zone} on {long_day(day)}, on the {step} time step.")
+        if age_without_forecast:
+            st.markdown(age_without_forecast)
         return
     show_headline(config, zone_key, experiment, day)
     if frame is None:
         show_model(config, model, row)
+        if age_without_forecast:
+            st.markdown(age_without_forecast)
         why = "Its forecast file is missing." if row["made"] else row["reason"]
         st.warning(f"{zone} has no forecast for this day. {why}")
         return
     show_summary(config, point_forecast(frame), experiment)
     show_model(config, model, row)
-    for line in status_lines(config, day, row):
+    for line in status_lines(day, today, row):
         st.markdown(line)
     show_forecast(config, frame, hours, zone_key, experiment, day, model)
     if show_coverage(config, model, experiment, zone_key):
@@ -233,71 +256,6 @@ def show_model(config: dict, model: str, row: dict) -> None:
                 f"{MONTHS[run.month - 1][:3]} at {run.strftime(TIME_FORMAT)}{late}.")
 
 
-def status_lines(config: dict, day: date, row: dict) -> list[str]:
-    """Return the limits of a live forecast, one short plain line each.
-
-    Input: the config, the delivery day in market time and the status row of
-        read_live for a forecast that was made.
-    Output: at most two lines: how old the forecast is, when its day is not
-        tomorrow, and how many prices were filled. Empty when neither holds.
-        show_status gives the second in full. A late run stands in the line
-        of show_model.
-    """
-    lines = []
-    age = (market_today(config["market"]["timezone"]) - day).days
-    if age == 0:
-        lines.append("This forecast is for today. No newer one exists.")
-    elif age > 0:
-        lines.append(f"This forecast is old: its day was {counted(age, 'day')} ago. "
-                     "No newer one exists.")
-    units, days = filled_prices(row)
-    if units != "0":
-        verb = "was" if units == "1" else "were"
-        lines.append(f"{counted(units, 'missing past price')} {verb} filled, on "
-                     f"{counted(len(days), 'day')}.")
-    return lines
-
-
-def counted(count: int | str, noun: str) -> str:
-    """Return a count, a number or a text, with its noun, such as "1 day" or "2 days"."""
-    return f"{count} {noun}" if str(count) == "1" else f"{count} {noun}s"
-
-
-def is_late(row: dict) -> bool:
-    """Say whether a run was made after the gate closure.
-
-    Input: the status row of read_live. Its value can be True or False, or a text.
-    """
-    return str(row["after_gate_closure"]) == "True"
-
-
-def filled_prices(row: dict) -> tuple[str, list[str]]:
-    """Return how many filled prices the model read, and on which days.
-
-    Input: the status row of read_live for a forecast that was made.
-        filled_units is a number or a text. filled_days names the delivery
-        days in market time, as ISO dates with a space between them.
-    Output: the count as text and the days as ISO dates. "0" and no day when
-        the count is 0, when its cell is empty, and when the row has no
-        filled_units: a status file without the two columns comes from a job
-        that filled nothing.
-    """
-    units = str(row.get("filled_units", ""))
-    if units in ("", "0"):
-        return "0", []
-    return units, str(row["filled_days"]).split()
-
-
-def status_groups(row: dict) -> list[str]:
-    """Return the forecast groups of a status row, in the order of the file.
-
-    Input: the status row of read_live.
-    Output: every key outside FIRST_COLUMNS and LAST_COLUMNS. Each is a
-        forecast group of the model.
-    """
-    return [name for name in row if name not in [*FIRST_COLUMNS, *LAST_COLUMNS]]
-
-
 def show_status(config: dict, row: dict, units: str) -> None:
     """Write the full status of a forecast that was made: its limits, its prices and its inputs.
 
@@ -318,20 +276,7 @@ def show_status(config: dict, row: dict, units: str) -> None:
     st.markdown(f"The model read the prices of the {row['context_days']} days before the delivery "
                 f"day, from {long_day(start)}.")
     for group in status_groups(row):
-        st.markdown(f"{input_name(group)}: {input_status(str(row[group]), units)}")
-
-
-def input_status(value: str, units: str) -> str:
-    """Return in words whether an input of the delivery day was complete.
-
-    Input: the value of a forecast group in the status row, as text, and the
-        units of the delivery day in words. The value is the count of the
-        units without a value, or a text of the update job for a group that
-        has no column in the live table.
-    """
-    if not value.isdigit():
-        return "not used for this zone"
-    return "complete" if int(value) == 0 else f"missing for {value} of {units}"
+        st.markdown(f"{input_name(group)}: {input_status(config, row, group, units)}")
 
 
 def show_fill(config: dict, row: dict) -> None:
@@ -363,13 +308,10 @@ def show_empty_inputs(row: dict) -> None:
         column in the live table.
     Output: nothing. One note that names every group with a count above 0.
         No note when no group has one. A group without a count is not
-        named. The live table has no column of it, because the config drops
-        the column, as it does for the frozen tables, or because ENTSO-E
-        returned none in the window. The status row does not tell the two
-        apart, so the second case gets no note either.
+        named, also when ENTSO-E returned no data of it. Its line in
+        show_status says which of the two cases of input_status it is.
     """
-    empty = [group for group in status_groups(row)
-             if str(row[group]).isdigit() and int(row[group]) > 0]
+    empty = empty_groups(row)
     if not empty:
         return
     *others, last = [f"the {input_name(group).lower()}" for group in empty]
@@ -437,16 +379,6 @@ def saved_day_pickers(config: dict) -> tuple[str, date, str]:
     return split, day, model
 
 
-def period_name(config: dict, split: str) -> str:
-    """Return the first and the last delivery day of a split, such as "1 May 2026 to 9 June 2026".
-
-    Input: the config and the split name. The days are calendar dates in market time.
-    """
-    days = split_days(config, split)
-    return " to ".join(f"{day.day} {MONTHS[day.month - 1]} {day.year}"
-                       for day in (days[0], days[-1]))
-
-
 def show_headline(config: dict, zone_key: str, experiment: str, day: date) -> None:
     """Show the headline of a delivery day in two lines: the zone, then the day and the time step.
 
@@ -482,11 +414,6 @@ def show_summary(config: dict, forecast: pd.Series, experiment: str) -> None:
     show_tile(right, "Average of the day", price_text(summary.mean), UNIT)
 
 
-def price_text(price: float) -> str:
-    """Return a price with two decimals. A price that rounds to 0 has no minus sign."""
-    return f"{price:z.2f}"
-
-
 def show_tile(column: DeltaGenerator, label: str, value: str, note: str) -> None:
     """Show one tile with a label, a large text and a small grey text under it.
 
@@ -517,7 +444,7 @@ def show_forecast(config: dict, frame: pd.DataFrame, hours: int, zone_key: str, 
     forecast = point_forecast(frame)
     picked = frame.index[:0]
     if len(frame) >= 2:
-        picked = cheapest_units(forecast, units_for_hours(frame.index, hours))
+        picked = cheapest_units(forecast, units_for_hours(_unit_step(frame.index), hours))
     shaded = picked if hours < config["dashboard"]["max_hours"] else picked[:0]
     colour = model_colours(config["backtest"]["test_models"], REFERENCE)[model]
     title = TITLE_SEPARATOR.join([zone_labels(config)[zone_key], long_day(day)])
@@ -530,52 +457,8 @@ def show_forecast(config: dict, frame: pd.DataFrame, hours: int, zone_key: str, 
     if len(picked) > 0:
         show_cheapest(frame, picked, experiment, market_tz)
     elif forecast.notna().any():
-        st.info("No cheapest hours are marked: the forecast of this day holds fewer than two "
+        st.info("No cheapest hours are listed: the forecast of this day holds fewer than two "
                 "values.")
-
-
-def clock_change_line(frame: pd.DataFrame, picked: pd.DatetimeIndex, experiment: str,
-                      market_tz: str) -> str | None:
-    """Return the line on a delivery day of 23 or 25 hours, or None for any other day.
-
-    Input: the frame of the day on a UTC index, the picked units in UTC, the
-        experiment name and the market time zone.
-    Output: the line. The hours are those of the market day of the first
-        row, so a day of 24 hours with a missing row gets no line. On a day
-        of 25 hours the line also names the units that the table leaves out,
-        when these are at most one hour: the slider ends at 24.
-    """
-    start, end = day_bounds(frame.index[0].tz_convert(market_tz).date(), market_tz)
-    hours = (end - start).total_seconds() / 3600
-    if hours == 23:
-        return CLOCKS_FORWARD
-    if hours != 25:
-        return None
-    left_out = point_forecast(frame).count() - len(picked)
-    if len(picked) == 0 or not 0 < left_out <= units_for_hours(frame.index, 1):
-        return CLOCKS_BACK
-    most = "most expensive one is" if left_out == 1 else f"{left_out} most expensive ones are"
-    return (f"{CLOCKS_BACK} The table holds {len(picked)} of the {len(frame)} "
-            f"{UNIT_WORDS[experiment]}s: the {most} not in it.")
-
-
-def negative_line(frame: pd.DataFrame) -> str | None:
-    """Return the line on a delivery day with a price below 0, or None when no price is.
-
-    Input: the frame of the day, with prices in EUR/MWh.
-    Output: the line. It names the forecast, the actual price or both, and
-        says what a negative price means. The bands do not count, and neither
-        does a price just below 0 that the page shows as 0.00.
-    """
-    prices = {"forecast": point_forecast(frame)}
-    if ACTUAL in frame:
-        prices["actual price"] = frame[ACTUAL]
-    below = [name for name, values in prices.items()
-             if any(price < 0 for price in shown_prices(values))]
-    if not below:
-        return None
-    verb = "falls" if len(below) == 1 else "fall"
-    return f"The {' and the '.join(below)} {verb} below 0 on this day. {NEGATIVE_PRICE}"
 
 
 def show_cheapest(frame: pd.DataFrame, picked: pd.DatetimeIndex, experiment: str,
@@ -611,11 +494,6 @@ def show_cheapest(frame: pd.DataFrame, picked: pd.DatetimeIndex, experiment: str
                for name in table.columns[2:]}
     columns[TIME_COLUMN] = st.column_config.DatetimeColumn(format=UNIT_FORMAT, timezone=market_tz)
     st.dataframe(table, hide_index=True, column_config=columns, height=height)
-
-
-def shown_prices(prices: pd.Series) -> list[float]:
-    """Return prices as the numbers that price_text shows. An empty price stays empty."""
-    return [float(price_text(price)) for price in prices]
 
 
 def show_coverage(config: dict, model: str, experiment: str, zone_key: str) -> bool:

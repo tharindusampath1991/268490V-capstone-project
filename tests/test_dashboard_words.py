@@ -8,10 +8,21 @@ import locale
 import re
 from datetime import date
 
+import numpy as np
+import pandas as pd
 import pytest
 
 from epf.config import REPO_ROOT, load_config
-from epf.dashboard.words import input_name, long_day, model_about, model_name
+from epf.dashboard.words import (
+    counted,
+    input_name,
+    long_day,
+    model_about,
+    model_name,
+    period_name,
+    price_text,
+    shown_prices,
+)
 
 WORDS_PATH = REPO_ROOT / "src" / "epf" / "dashboard" / "words.py"
 GERMAN = ("de_DE.UTF-8", "de_DE", "de-DE")   # the name of the locale differs by system
@@ -80,6 +91,37 @@ def test_the_names_of_a_day_do_not_follow_the_locale_of_the_computer(german_loca
 
     assert day.strftime("%A") == "Mittwoch"
     assert long_day(day) == "Wednesday 23 December 2026"
+
+
+def test_a_period_is_named_by_its_first_and_its_last_day_without_the_weekday():
+    # Three test days end on the last day of the data, and two validation days stand before them.
+    config = {"market": {"timezone": "Europe/Berlin"},
+              "data": {"start": "2026-01-01", "end": "2026-03-01"},
+              "splits": {"validation_start": "2026-02-25", "test_start": "2026-02-27"}}
+
+    assert period_name(config, "validation") == "25 February 2026 to 26 February 2026"
+    assert period_name(config, "test") == "27 February 2026 to 1 March 2026"
+
+
+@pytest.mark.parametrize("count, text", [
+    (0, "0 days"), (1, "1 day"), ("1", "1 day"), (2, "2 days"), ("96", "96 days")])
+def test_a_count_gets_the_noun_for_one_only_when_it_is_1(count, text):
+    assert counted(count, "day") == text
+
+
+@pytest.mark.parametrize("value, text", [
+    (-0.004, "0.00"), (-0.0, "0.00"), (-0.006, "-0.01"), (0.0, "0.00"), (71.494, "71.49"),
+    (-80.0, "-80.00")])
+def test_a_price_just_below_0_is_never_shown_as_minus_0(value, text):
+    assert price_text(value) == text
+
+
+def test_the_shown_prices_are_the_numbers_of_the_texts_and_an_empty_price_stays_empty():
+    shown = shown_prices(pd.Series([71.494, -0.004, np.nan, -80.0]))
+
+    assert shown[:2] == [71.49, 0.0] and shown[3] == -80.0
+    assert not np.signbit(shown[1])
+    assert np.isnan(shown[2])
 
 
 def test_the_words_code_names_no_model_and_no_zone_and_does_not_import_streamlit():
