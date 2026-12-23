@@ -1,11 +1,11 @@
-"""The words of the dashboard page: names, days, periods, counts and prices as text.
+"""The words of the dashboard page: names, days, periods, counts, lists and prices as text.
 
 Input: the config, with a name and one sentence per model under
 dashboard.model_names, the name of an input column, a date in market time, a
-count or a price in EUR/MWh. Output: the text that the page shows, or for
-shown_prices the numbers that it shows. The names of the models come from the
-config only, so the code names no model. No function imports streamlit, reads a
-data file or writes a file.
+count, a list of texts or a price in EUR/MWh. Output: the text that the page
+shows, or for shown_prices the numbers that it shows. The names of the models
+come from the config only, so the code names no model. No function imports
+streamlit, reads a data file or writes a file.
 """
 
 from datetime import date
@@ -87,6 +87,16 @@ def counted(count: int | str, noun: str) -> str:
     Output: the count and the noun, with an s unless the count is 1.
     """
     return f"{count} {noun}" if str(count) == "1" else f"{count} {noun}s"
+
+
+def joined(parts: list[str]) -> str:
+    """Return a list as one text, such as "a, b and c".
+
+    Input: at least one text.
+    Output: the texts with commas between them, and with "and" before the last.
+    """
+    *others, last = parts
+    return f"{', '.join(others)} and {last}" if others else last
 
 
 def price_text(price: float) -> str:

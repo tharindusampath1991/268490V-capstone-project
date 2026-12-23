@@ -12,7 +12,7 @@ import pandas as pd
 import pytest
 
 from epf.config import REPO_ROOT, load_config
-from epf.dashboard.charts import _unit_step
+from epf.dashboard.charts import unit_step
 from epf.dashboard.cheapest import DaySummary, cheapest_units, day_summary, units_for_hours
 
 MARKET_TZ = "Europe/Berlin"
@@ -108,8 +108,8 @@ def test_a_day_of_25_hours_tells_the_two_hours_at_two_apart():
 
 
 def test_an_hour_is_four_units_on_the_15_minute_table_and_one_on_the_hourly():
-    quarter_hours = _unit_step(series([float(value) for value in range(96)], freq="15min").index)
-    hours = _unit_step(series([float(value) for value in range(24)]).index)
+    quarter_hours = unit_step(series([float(value) for value in range(96)], freq="15min").index)
+    hours = unit_step(series([float(value) for value in range(24)]).index)
 
     assert units_for_hours(quarter_hours, 1) == 4
     assert units_for_hours(quarter_hours, 3) == 12
@@ -123,14 +123,14 @@ def test_a_missing_second_row_does_not_change_the_units_of_an_hour(periods, freq
     index = series([50.0] * periods, freq=freq).index.delete(1)
 
     # The gap between the first two rows is two units, and the smallest gap is one.
-    assert units_for_hours(_unit_step(index), 4) == units
+    assert units_for_hours(unit_step(index), 4) == units
 
 
 def test_one_hour_of_the_15_minute_table_is_four_quarter_hours():
     # The price falls through the day, so the last four quarter-hours are the lowest.
     forecast = series([float(96 - place) for place in range(96)], freq="15min")
 
-    picked = cheapest_units(forecast, units_for_hours(_unit_step(forecast.index), 1))
+    picked = cheapest_units(forecast, units_for_hours(unit_step(forecast.index), 1))
 
     assert picked.tolist() == forecast.index[-4:].tolist()
 

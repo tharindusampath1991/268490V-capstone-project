@@ -25,6 +25,7 @@ from epf.dashboard.status import (
     input_status,
     is_late,
     negative_line,
+    ranges_line,
     status_groups,
     status_lines,
 )
@@ -32,6 +33,7 @@ from epf.data.market_time import hourly_index, quarter_hour_index
 from epf.evaluation.backtest import ACTUAL, FORECAST
 
 STATUS_PATH = REPO_ROOT / "src" / "epf" / "dashboard" / "status.py"
+COVERAGE_REPORT = REPO_ROOT / "docs" / "coverage_gate.md"
 MARKET_TZ = "Europe/Berlin"
 MAKE_INDEX = {"H": hourly_index, "Q": quarter_hour_index}
 DAY = date(2026, 12, 22)            # 24 hours
@@ -39,6 +41,9 @@ LONG_DAY = date(2026, 10, 25)       # 25 hours
 SHORT_DAY = date(2026, 3, 29)       # 23 hours
 FILLED_DAYS = "2026-11-20 2026-12-19"
 NO_DATA = "no data in the window"   # as status.csv holds it for a group without a column
+NOT_USED = ("not used for this zone, because some of the past years measured had too few values "
+            "of it")
+LEVELS = [0.05, 0.25, 0.5, 0.75, 0.95]
 # One input of two columns and one of one column. The first zone drops both columns of the
 # first input, the second zone one of them, and the third zone none.
 CONFIG = {
@@ -46,7 +51,10 @@ CONFIG = {
                                "sun": ["solar_forecast"]}},
     "coverage_gate": {"drop_columns": [{"zone": "A", "column": "Wind Onshore"},
                                        {"zone": "A", "column": "Wind Offshore"},
-                                       {"zone": "B", "column": "Wind Offshore"}]}}
+                                       {"zone": "B", "column": "Wind Offshore"}]},
+    "dashboard": {"model_names": {"a_1": {"name": "Model A"}, "b_2": {"name": "Model B, long"},
+                                  "c_3": {"name": "Model C"}},
+                  "intervals": {"a_1": "a_1_quantiles", "b_2": "b_2_quantiles"}}}
 
 
 def status_row(**values) -> dict:
@@ -61,6 +69,12 @@ def day_frame(experiment: str, day: date) -> pd.DataFrame:
     start, end = (pd.Timestamp(each, tz=MARKET_TZ) for each in (day, day + timedelta(days=1)))
     index = MAKE_INDEX[experiment](start, end)
     return pd.DataFrame({FORECAST: np.full(len(index), 50.0)}, index=index)
+
+
+def range_frame() -> pd.DataFrame:
+    """A saved day whose forecast is the median of its five levels, which stand 10 apart."""
+    ranges = {f"quantile_{level:g}": 30.0 + 10.0 * place for place, level in enumerate(LEVELS)}
+    return day_frame("H", DAY).assign(**ranges)
 
 
 # The run.
@@ -90,11 +104,12 @@ def test_a_row_without_the_fill_columns_counts_no_filled_price():
 @pytest.mark.parametrize("today, made, none", [
     (DAY - timedelta(days=2), None, None),
     (DAY - timedelta(days=1), None, None),
-    (DAY, "This forecast is for today. No newer one exists.", "The newest run was for today."),
+    (DAY, "This forecast is for today. No newer one exists.",
+     "The newest saved run was for today."),
     (DAY + timedelta(days=1), "This forecast is old: its day was 1 day ago. No newer one exists.",
-     "The newest run is old: its day was 1 day ago."),
+     "The newest saved run is old: its day was 1 day ago."),
     (date(2027, 1, 1), "This forecast is old: its day was 10 days ago. No newer one exists.",
-     "The newest run is old: its day was 10 days ago.")])
+     "The newest saved run is old: its day was 10 days ago.")])
 def test_the_age_line_speaks_of_the_forecast_or_without_one_of_the_run(today, made, none):
     assert age_line(DAY, today, has_forecast=True) == made
     assert age_line(DAY, today, has_forecast=False) == none
@@ -105,7 +120,7 @@ def test_the_age_counts_calendar_days_over_a_clock_change():
 
     line = age_line(before, after, has_forecast=False)
 
-    assert line == "The newest run is old: its day was 2 days ago."
+    assert line == "The newest saved run is old: its day was 2 days ago."
 
 
 @pytest.mark.parametrize("units, days, line", [
@@ -138,7 +153,7 @@ def test_an_input_with_a_count_is_complete_or_missing_for_that_many_units(value,
 
 
 @pytest.mark.parametrize("zone, group, text", [
-    ("A", "wind", "not used for this zone"),        # the config drops every column of the input
+    ("A", "wind", NOT_USED),                        # the config drops every column of the input
     ("B", "wind", "no data received"),              # it drops one of two
     ("C", "wind", "no data received"),              # it drops none
     ("A", "sun", "no data received"),               # it drops columns of another input only
@@ -163,7 +178,7 @@ def test_the_project_config_explains_a_missing_solar_forecast_only_where_it_drop
              if mark["column"] == "Solar"]
     explained = [(zone, group) for zone in zones for group in config["features"]["forecasts"]
                  if input_status(config, {"zone": zone, group: NO_DATA}, group, "24 hours")
-                 == "not used for this zone"]
+                 == NOT_USED]
 
     # One zone drops its offshore wind only. It still has a wind forecast.
     assert "Wind Offshore" in [mark["column"] for mark in config["coverage_gate"]["drop_columns"]]
@@ -171,10 +186,68 @@ def test_the_project_config_explains_a_missing_solar_forecast_only_where_it_drop
     assert explained == [(zone, "solar_forecast") for zone in zones if zone in solar]
 
 
-@pytest.mark.parametrize("wind, sun, groups", [
-    (0, "0", []), (2, "24", ["wind", "sun"]), ("", 1, ["sun"]), (NO_DATA, NO_DATA, [])])
-def test_the_empty_groups_are_those_with_a_count_above_0(wind, sun, groups):
-    assert empty_groups(status_row(wind=wind, sun=sun)) == groups
+def test_the_reason_of_an_unused_input_is_true_of_every_column_that_the_config_drops():
+    gate = load_config()["coverage_gate"]
+    report = COVERAGE_REPORT.read_text(encoding="utf-8")
+    by_year = report.split("### Share of expected time steps present, by year")[1].split("###")[0]
+    shares = {}
+    for line in by_year.splitlines():
+        cells = [cell.strip() for cell in line.strip("|").split("|")]
+        if cells[-1].endswith("%"):
+            zone, _, column, *years = cells
+            shares[zone, column] = [0.0 if year == "-" else float(year.rstrip("%")) / 100
+                                    for year in years]
+
+    for mark in gate["drop_columns"]:
+        few = [share for share in shares[mark["zone"], mark["column"]]
+               if share < gate["forecast_min_share"]]
+        assert len(few) >= 2, mark                              # "some of the past years"
+
+
+@pytest.mark.parametrize("zone, wind, sun, groups", [
+    ("A", 0, "0", []), ("A", 2, "24", ["wind", "sun"]), ("A", "", 1, ["sun"]),
+    ("A", NO_DATA, NO_DATA, ["sun"]),               # the config drops the wind of this zone
+    ("B", NO_DATA, 0, ["wind"]),                    # it drops one of two wind columns
+    ("C", NO_DATA, NO_DATA, ["wind", "sun"])])      # it drops none
+def test_the_empty_groups_have_a_count_above_0_or_no_data_although_the_config_keeps_them(
+        zone, wind, sun, groups):
+    assert empty_groups(CONFIG, status_row(zone=zone, wind=wind, sun=sun)) == groups
+
+
+# The ranges of a saved day.
+
+RANGES = "The ranges on the chart come from the saved forecasts of the model Model A."
+SEPARATE = ("The line and the ranges come from separate fits, so the line can lie outside the 50% "
+            "range.")
+
+
+def test_the_line_on_the_ranges_names_the_model_of_the_ranges_or_the_models_that_have_some():
+    assert ranges_line(CONFIG, range_frame(), "a_1") == RANGES
+    assert ranges_line(CONFIG, day_frame("H", DAY), "c_3") == (
+        "No ranges are shown: none are saved for this day for the model Model C. The models with "
+        "saved ranges are: Model A; Model B, long.")
+
+
+@pytest.mark.parametrize("units", [1, 24])
+def test_a_forecast_that_is_no_value_of_its_ranges_is_said_to_come_from_a_separate_fit(units):
+    frame = range_frame()
+    frame.iloc[:units, 0] = 50.5
+
+    assert ranges_line(CONFIG, frame, "a_1") == f"{RANGES} {SEPARATE}"
+
+
+def test_a_forecast_from_the_fit_of_its_ranges_gets_no_sentence_on_separate_fits():
+    swapped = range_frame()
+    # The levels are sorted when they are saved, so the median of the model can be saved as the
+    # level beside it, and the forecast is then the value of another level.
+    swapped.iloc[3, 0] = 40.0
+    gap = range_frame()
+    gap.iloc[5, 0] = np.nan
+    gap.iloc[6, 1:] = np.nan
+    empty = range_frame() * np.nan
+
+    for frame in (swapped, gap, empty):
+        assert ranges_line(CONFIG, frame, "a_1") == RANGES
 
 
 # The unusual days.

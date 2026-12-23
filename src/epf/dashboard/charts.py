@@ -49,13 +49,14 @@ def forecast_figure(frame: pd.DataFrame, picked: pd.DatetimeIndex, title: str, m
         in EUR/MWh, the cheapest units in UTC, the title, the market time
         zone and the colour of the model.
     Output: a figure with one panel. The line is the column forecast when the
-        frame has it, else the median quantile column. Every pair of quantile
-        columns is a filled band, the widest below. The actual price is a
-        second line when the frame has the column actual with a value. Every
-        picked unit is one shaded column behind the bands and the lines. The
-        legend is one row under the time axis. The figure is not shown and
-        not saved. It is made through pyplot, so the caller closes it with
-        plt.close(figure) after showing it.
+        frame has it, else the median quantile column. The legend calls it
+        Forecast in both cases. Every pair of quantile columns is a filled
+        band, the widest below. The actual price is a second line when the
+        frame has the column actual with a value. Every picked unit is one
+        shaded column behind the bands and the lines. The legend is one row
+        under the time axis. The figure is not shown and not saved. It is
+        made through pyplot, so the caller closes it with plt.close(figure)
+        after showing it.
     Raises KeyError when the frame has neither a forecast nor a median
         column, or when a picked unit is no row of the frame. Both are
         looked up before the figure is made, so an error leaves no open
@@ -65,13 +66,12 @@ def forecast_figure(frame: pd.DataFrame, picked: pd.DatetimeIndex, title: str, m
     if len(unknown) > 0:
         raise KeyError(f"These picked units are no rows of the frame: {list(unknown)}.")
     start, end = day_bounds(frame.index[0].tz_convert(market_tz).date(), market_tz)
-    step = _unit_step(frame.index)
+    step = unit_step(frame.index)
     steps = _as_steps(frame, start, end, step)
     line = point_forecast(steps)
     figure, axes = _panels(1, 1, (WIDTH, HEIGHT))
     ax = axes[0, 0]
-    label = "Forecast" if line.name == FORECAST else "Median forecast"
-    ax.plot(steps.index, line, color=colour, linewidth=LINE_WIDTH, label=label)
+    ax.plot(steps.index, line, color=colour, linewidth=LINE_WIDTH, label="Forecast")
     if ACTUAL in steps and steps[ACTUAL].notna().any():
         ax.plot(steps.index, steps[ACTUAL], color=INK, linewidth=ACTUAL_WIDTH,
                 label="Actual price", zorder=ON_TOP)
@@ -111,7 +111,7 @@ def quantile_columns(frame: pd.DataFrame) -> dict[float, str]:
     return dict(sorted(by_level.items()))
 
 
-def _unit_step(index: pd.DatetimeIndex) -> timedelta:
+def unit_step(index: pd.DatetimeIndex) -> timedelta:
     """Return the length of one market time unit.
 
     Input: the units of one delivery day in UTC, sorted.

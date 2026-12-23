@@ -79,8 +79,10 @@ NEXT_DAY, SAVED_DAYS = 0, 1                                # the places of the t
 ABOUT_FORECAST, ABOUT_PAGE = "About this forecast", "About this page"   # the two expanders
 RELIABLE = "How reliable are the ranges?"                  # the heading of the coverage block
 NO_DATA = "no data in the window"                          # as status.csv holds it for no column
-RANK, TIME = "Rank", "Time, market time"                   # columns of the cheapest table
+RANK, TIME = "Rank", "Time, local time"                    # columns of the cheapest table
 PREDICTED, REAL = "Forecast, EUR/MWh", "Actual price, EUR/MWh"
+TILES_LINE = "The tiles show the forecast, not the actual price."
+SORT_LINE = "Click a column header to sort. Each time is the start of its hour."
 WIDGETS = {"zone": "selectbox", "table": "radio", "hours": "slider",   # key to kind of widget
            "split": "selectbox", "day": "date_input", "model": "selectbox"}
 
@@ -337,7 +339,10 @@ def test_the_foot_of_the_page_says_in_an_expander_that_the_page_only_reads_files
     page = run_page(monkeypatch, tmp_config(tmp_path))
 
     assert len(page.title) == 1
-    assert "only reads saved files" in CAPTION
+    assert CAPTION == (
+        "The price forecast of one zone for one delivery day, with its ranges and its cheapest "
+        "hours. The page only reads saved files: it downloads nothing and runs no model. Only the "
+        "map needs the internet.")
     assert folded(page.main, ABOUT_PAGE) == [CAPTION]
     # It stands under the two tabs and is the last element of the page.
     assert [node.type for node in page.main][-2:] == ["expander", "markdown"]
@@ -373,6 +378,8 @@ def test_the_time_step_picker_has_the_experiments_of_the_backtest(tmp_path, monk
     assert step.value == "H"
     assert step.options == ["Hourly", "15 minutes"]
     assert len(step.options) == len(EXPERIMENTS)
+    assert step.help == ("The hourly and the 15-minute forecast are made separately, so their "
+                         "prices can differ.")
 
 
 def test_the_slider_has_a_help_text_and_the_sidebar_explains_the_price_unit(
@@ -701,6 +708,21 @@ def test_the_tiles_of_saved_days_show_the_forecast_and_not_the_actual_price(
         ("Average of the day", "61.50", "EUR/MWh")]
 
 
+def test_a_small_line_right_above_the_tiles_of_saved_days_says_that_they_show_the_forecast(
+        tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    fill(config)
+
+    page = run_page(monkeypatch, config)
+
+    assert errors(page) == []
+    shown = [node for node in page.tabs[SAVED_DAYS] if hasattr(node, "value")]
+    first_tile = [node.type for node in shown].index("metric")
+    assert (shown[first_tile - 1].type, shown[first_tile - 1].value) == ("caption", TILES_LINE)
+    # Next day shows no actual price, so it needs no such line.
+    assert TILES_LINE not in [caption.value for caption in page.tabs[NEXT_DAY].caption]
+
+
 # The tab Next day.
 
 def test_next_day_shows_the_status_the_chart_the_cheapest_units_and_the_coverage(
@@ -729,13 +751,14 @@ def test_next_day_shows_the_status_the_chart_the_cheapest_units_and_the_coverage
     assert str(cheapest[TIME].dt.tz) == MARKET_TZ
     assert cheapest[TIME].iloc[0].tzname() == "CET"
     assert list(cheapest[PREDICTED]) == [100.0 + n for n in range(HOURS)]
-    assert [caption.value for caption in tab.caption] == ["Click a column header to sort."]
-    # The coverage block is the last thing in view, under the table.
+    assert [caption.value for caption in tab.caption] == [SORT_LINE]
+    # The coverage block and its note are the last things in view, under the table.
     nodes = nodes_in_view(tab)
     after_table = nodes[[node.type for node in nodes].index("dataframe") + 1:]
     texts = [node.value for node in after_table if hasattr(node, "value")]
-    assert len(texts) == 2 and RELIABLE in texts[0]
+    assert len(texts) == 3 and RELIABLE in texts[0]
     assert texts[1] == coverage_text(ZONE, "hours")
+    assert [texts[2]] == coverage_notes(tab)
 
 
 @pytest.mark.parametrize("experiment", list(EXPERIMENTS))
@@ -800,8 +823,8 @@ def test_a_forecast_that_is_not_for_tomorrow_says_how_old_it_is(
 
 
 @pytest.mark.parametrize("days_later, line", [
-    (-1, None), (0, "The newest run was for today."),
-    (1, "The newest run is old: its day was 1 day ago.")])
+    (-1, None), (0, "The newest saved run was for today."),
+    (1, "The newest saved run is old: its day was 1 day ago.")])
 def test_a_zone_without_a_forecast_in_a_run_that_is_not_for_tomorrow_says_how_old_the_run_is(
         tmp_path, monkeypatch, days_later, line):
     config = tmp_config(tmp_path)
@@ -923,8 +946,8 @@ def test_next_day_names_the_filled_prices_their_days_the_lag_and_the_assumption(
     assert errors(page) == []
     assert "96 missing past prices were filled, on 2 days." in in_view(tab)
     note = folded(tab)[0]
-    assert "96 filled prices," in note
-    assert "2026-11-20, 2026-12-19." in note
+    assert note.startswith("The model read 96 filled prices, on Friday 20 November 2026 and "
+                           "Saturday 19 December 2026. ")
     assert f"replaced by the price {LAG_DAYS} days before it." in note
     assert "assumption" in note and "as if it were a real price" in note
     assert "No forecast of the backtest was made this way." in note
@@ -946,7 +969,7 @@ def test_the_note_on_one_filled_price_names_one_price_one_day_and_the_lag_of_the
     assert LAG_DAYS != 3
     assert "1 missing past price was filled, on 1 day." in in_view(tab)
     note = folded(tab)[0]
-    assert note.startswith("The model read 1 filled price, on 2026-12-19. ")
+    assert note.startswith("The model read 1 filled price, on Saturday 19 December 2026. ")
     assert "replaced by the price 3 days before it." in note
     assert f"{LAG_DAYS} days" not in note
 
@@ -1065,9 +1088,9 @@ def test_next_day_says_under_the_coverage_line_which_input_of_the_day_was_empty(
 
 
 @pytest.mark.parametrize("fifth, named", [
-    (0, "the first group and the third group"),
-    (1, "the first group, the third group and the fifth group")])
-def test_the_note_names_every_input_with_a_count_above_0_in_one_note(
+    (0, "the first group, the third group and the fourth group"),
+    (1, "the first group, the third group, the fourth group and the fifth group")])
+def test_the_note_names_every_input_with_an_empty_value_or_without_data_in_one_note(
         tmp_path, monkeypatch, fifth, named):
     config = tmp_config(tmp_path)
     save_live(config, "H", LIVE_DAY,
@@ -1082,7 +1105,7 @@ def test_the_note_names_every_input_with_a_count_above_0_in_one_note(
     notes = coverage_notes(page.tabs[NEXT_DAY])
     assert len(notes) == 1
     assert f"was missing in {named}." in notes[0]
-    assert "second" not in notes[0] and "fourth" not in notes[0]
+    assert "second" not in notes[0]
 
 
 @pytest.mark.parametrize("other_cell, read", [(0, 0), ("", "0")], ids=["number", "text"])
@@ -1107,7 +1130,7 @@ def test_next_day_has_no_note_under_the_coverage_line_when_every_input_has_the_c
     assert coverage_notes(tab) == [] and len(tab.info) == 0
 
 
-def test_an_input_that_the_live_table_does_not_have_gets_no_note_under_the_coverage_line(
+def test_an_input_without_data_gets_a_note_under_the_coverage_line_unless_the_config_drops_it(
         tmp_path, monkeypatch):
     config = tmp_config(tmp_path)
     # One input of two columns. The first zone drops both, the second zone only one of them.
@@ -1123,15 +1146,21 @@ def test_an_input_that_the_live_table_does_not_have_gets_no_note_under_the_cover
     save_coverage(config)
     page = run_page(monkeypatch, config)
 
-    for zone, line in ((ZONE, "not used for this zone"), (OTHER_ZONE, "no data received")):
+    note = ("These numbers may not hold for this forecast: at least one value of its day was "
+            "missing in the second group. On the test days the model had its inputs wherever the "
+            "saved data holds them.")
+    not_used = ("not used for this zone, because some of the past years measured had too few "
+                "values of it")
+    for zone, line, notes in ((ZONE, not_used, []), (OTHER_ZONE, "no data received", [note])):
         page = pick(page, zone=zone)
 
         tab = page.tabs[NEXT_DAY]
         assert errors(page) == []
         assert folded(tab)[-1] == f"Second group: {line}"
         assert lines_with(tab, NO_DATA) == []
-        assert in_view(tab)[-1] == coverage_text(zone, "hours")
-        assert coverage_notes(tab) == [] and len(tab.info) == 0
+        shown = in_view(tab)
+        assert shown[shown.index(coverage_text(zone, "hours")) + 1:] == notes
+        assert [each.value for each in tab.info] == notes
 
 
 @pytest.mark.parametrize("missing", ["the coverage rows", "the interval name of the model"])
@@ -1376,11 +1405,13 @@ def test_the_top_of_the_slider_is_the_one_of_the_config(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("experiment, day, hours, sentence, caption, height", [
-    ("H", LIVE_DAY, 24, "the 24 hours", "Click a column header to sort.", "content"),
-    ("H", LONG_DAY, 1, "the 1 hour", "Click a column header to sort.", "content"),
+    ("H", LIVE_DAY, 24, "the 24 hours", SORT_LINE, "content"),
+    ("H", LONG_DAY, 1, "the 1 hour", SORT_LINE, "content"),
     ("Q", LIVE_DAY, 24, "the 96 quarter-hours",
-     "Click a column header to sort. Scroll inside the table to see all 96 rows.", "auto"),
-    ("Q", LIVE_DAY, 2, "the 8 quarter-hours", "Click a column header to sort.", "auto")])
+     "Click a column header to sort. Each time is the start of its quarter-hour. Scroll inside the "
+     "table to see all 96 rows.", "auto"),
+    ("Q", LIVE_DAY, 2, "the 8 quarter-hours",
+     "Click a column header to sort. Each time is the start of its quarter-hour.", "auto")])
 def test_the_hourly_table_shows_all_its_rows_and_a_long_15_minute_table_says_that_it_scrolls(
         tmp_path, monkeypatch, experiment, day, hours, sentence, caption, height):
     config = tmp_config(tmp_path)
@@ -1429,8 +1460,7 @@ def test_a_day_of_23_or_25_hours_gets_one_line_under_the_chart(
     tab = page.tabs[NEXT_DAY]
     assert [text for text in in_view(tab) if "clocks" in text] == ([line] if line else [])
     if line:
-        shown = [node for node in tab if hasattr(node, "value")]
-        assert shown[[node.type for node in shown].index("image") + 1].value == line
+        assert right_under_the_chart(tab) == line
 
 
 def test_a_day_of_24_hours_with_a_missing_row_is_not_taken_for_a_clock_change(
@@ -1509,6 +1539,7 @@ def test_a_forecast_without_a_value_and_a_frame_of_one_row_get_a_chart_without_m
         assert lines_with(tab, "No cheapest hours") == no_marks
         if kind == "no value":
             assert tiles(tab) == [] and len(no_value) == 1 and no_marks == []
+            assert TILES_LINE not in [caption.value for caption in tab.caption]
         else:
             assert len(no_marks) == 1
             assert [tile[0] for tile in tiles(tab)] == ["Cheapest hour", "Most expensive hour",
@@ -1599,6 +1630,32 @@ def test_saved_days_shows_the_actual_price_beside_the_forecast(tmp_path, monkeyp
     assert list(cheapest[REAL]) == [103.0 + n for n in range(HOURS)]
 
 
+def right_under_the_chart(tab) -> str:
+    """The text of the element that follows the chart of a tab."""
+    shown = [node for node in tab if hasattr(node, "value")]
+    return shown[[node.type for node in shown].index("image") + 1].value
+
+
+def test_on_a_clock_change_day_the_line_on_the_ranges_still_stands_first_under_the_chart(
+        tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    index = day_index("H", LONG_DAY, LONG_DAY)
+    save(config, LIVE_MODEL, "H", TEST, ZONE, point_frame(index))
+    # The forecast is 0.5 above the median and equals no level.
+    save(config, INTERVALS[LIVE_MODEL], "H", TEST, ZONE, quantile_frame(index, level=49.5))
+
+    page = pick(pick(run_page(monkeypatch, config), split=TEST), day=LONG_DAY)
+
+    assert errors(page) == []
+    tab = page.tabs[SAVED_DAYS]
+    assert right_under_the_chart(tab) == (
+        f"The ranges on the chart come from the saved forecasts of the model "
+        f"{model_name(CONFIG, LIVE_MODEL)}. The line and the ranges come from separate fits, so "
+        "the line can lie outside the 50% range.")
+    shown = in_view(tab)
+    assert "clocks go back" in shown[shown.index(right_under_the_chart(tab)) + 1]
+
+
 def test_saved_days_says_whether_bands_are_shown_and_gives_the_coverage_of_a_banded_model(
         tmp_path, monkeypatch):
     config = tmp_config(tmp_path)
@@ -1611,6 +1668,7 @@ def test_saved_days_says_whether_bands_are_shown_and_gives_the_coverage_of_a_ban
     assert lines_with(tab, "No ranges") == [
         f"No ranges are shown: none are saved for this day for the model "
         f"{model_name(CONFIG, PLAIN_MODEL)}. The models with saved ranges are: {names}."]
+    assert right_under_the_chart(tab) == lines_with(tab, "No ranges")[0]
     assert lines_with(tab, "test days") == [] and lines_with(tab, RELIABLE) == []
 
     page = pick(page, model=LIVE_MODEL)
@@ -1618,9 +1676,10 @@ def test_saved_days_says_whether_bands_are_shown_and_gives_the_coverage_of_a_ban
     tab = page.tabs[SAVED_DAYS]
     assert errors(page) == []
     assert lines_with(tab, "No ranges") == []
-    ranges, heading, coverage = in_view(tab)[-3:]
-    assert ranges == ("The ranges on the chart come from the saved forecasts of the model "
-                      f"{model_name(CONFIG, LIVE_MODEL)}.")
+    assert right_under_the_chart(tab) == ("The ranges on the chart come from the saved forecasts "
+                                          f"of the model {model_name(CONFIG, LIVE_MODEL)}.")
+    table, heading, coverage = in_view(tab)[-3:]
+    assert table.startswith("Ranked by price")
     # The day on screen is a validation day, and the line says that it speaks of the test days.
     assert RELIABLE in heading and coverage == coverage_text(ZONE, "hours")
     assert [line for line in lines(tab) if any(each in line for each in INTERVALS.values())] == []

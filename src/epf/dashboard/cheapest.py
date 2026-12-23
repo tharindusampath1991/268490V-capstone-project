@@ -72,7 +72,7 @@ def day_summary(forecast: pd.Series) -> DaySummary | None:
 def units_for_hours(step: timedelta, hours: int) -> int:
     """Return a number of hours in market time units.
 
-    Input: the length of one market time unit, as _unit_step of
+    Input: the length of one market time unit, as unit_step of
         epf.dashboard.charts finds it for the chart, and a number of hours.
     Output: hours times 1 for a step of one hour, hours times 4 for one of 15
         minutes.

@@ -16,6 +16,7 @@ from epf.config import REPO_ROOT, load_config
 from epf.dashboard.words import (
     counted,
     input_name,
+    joined,
     long_day,
     model_about,
     model_name,
@@ -107,6 +108,13 @@ def test_a_period_is_named_by_its_first_and_its_last_day_without_the_weekday():
     (0, "0 days"), (1, "1 day"), ("1", "1 day"), (2, "2 days"), ("96", "96 days")])
 def test_a_count_gets_the_noun_for_one_only_when_it_is_1(count, text):
     assert counted(count, "day") == text
+
+
+@pytest.mark.parametrize("parts, text", [
+    (["one"], "one"), (["one", "two"], "one and two"),
+    (["one", "two", "three"], "one, two and three")])
+def test_a_list_has_and_before_its_last_part(parts, text):
+    assert joined(parts) == text
 
 
 @pytest.mark.parametrize("value, text", [

@@ -1,27 +1,32 @@
-"""The rules of the dashboard page on the status of a run and on an unusual day.
+"""The rules of the dashboard page on the status of a run, on the ranges and on an unusual day.
 
 Input: the status row of one zone, as read_live of epf.dashboard.loaders
 returns it, a delivery day in market time, the frame of a delivery day with a
 UTC index and prices in EUR/MWh, or the config, which names the columns that a
-zone does not use. Output: the line that the page shows, or the answer that the
-page needs to write it. The other rows of a status file decide whether a value
-of a row is a number, True or False, or a text, so every value is compared as
-text. The clock is not read here: the page hands over the day of today. No
-function imports streamlit, reads a data file or writes a file.
+zone does not use and the models with saved ranges. Output: the line that the
+page shows, or the answer that the page needs to write it. The other rows of a
+status file decide whether a value of a row is a number, True or False, or a
+text, so every value is compared as text. The clock is not read here: the page
+hands over the day of today. No function imports streamlit, reads a data file or
+writes a file.
 """
 
 from datetime import date
 
 import pandas as pd
 
-from epf.dashboard.charts import _unit_step, point_forecast
+from epf.dashboard.charts import point_forecast, quantile_columns, unit_step
 from epf.dashboard.cheapest import units_for_hours
-from epf.dashboard.words import UNIT_WORDS, counted, shown_prices
+from epf.dashboard.words import UNIT_WORDS, counted, model_name, shown_prices
 from epf.data.clean import ENTSOE_NAMES, dropped_columns
 from epf.evaluation.backtest import ACTUAL
 from epf.live.tables import FIRST_COLUMNS, LAST_COLUMNS
 from epf.live.window import day_bounds
 
+NOT_USED = ("not used for this zone, because some of the past years measured had too few values "
+            "of it")
+SEPARATE_FITS = ("The line and the ranges come from separate fits, so the line can lie outside the "
+                 "50% range.")
 NEGATIVE_PRICE = "A negative price means that the seller pays the buyer to take the electricity."
 CLOCKS_FORWARD = ("The clocks go forward on this day, so it has 23 hours: there is no hour at "
                   "02:00.")
@@ -80,7 +85,8 @@ def age_line(day: date, today: date, has_forecast: bool) -> str | None:
     Input: the delivery day of the run and the day of today, both in market
         time, and whether the zone on screen has a forecast of that run.
     Output: the line. It speaks of the forecast when the zone has one, and
-        of the run when it has none.
+        of the run when it has none. A run that stopped on an error leaves no
+        folder, so the page knows the saved runs only, and the line says so.
     """
     age = (today - day).days
     if age < 0:
@@ -88,7 +94,7 @@ def age_line(day: date, today: date, has_forecast: bool) -> str | None:
     how_old = f"is old: its day was {counted(age, 'day')} ago."
     if has_forecast:
         return f"This forecast {how_old if age else 'is for today.'} No newer one exists."
-    return f"The newest run {how_old if age else 'was for today.'}"
+    return f"The newest saved run {how_old if age else 'was for today.'}"
 
 
 def status_groups(row: dict) -> list[str]:
@@ -110,14 +116,17 @@ def input_status(config: dict, row: dict, group: str, units: str) -> str:
     Output: the words. The value of the group is the count of the units
         without a value, or a text of the update job when the live table of
         the zone had no column of the group. Such an input is not used when
-        dropped_by_config says so. Else ENTSO-E returned none of the columns
-        that the config keeps, and no data was received.
+        dropped_by_config says so. NOT_USED gives the reason, the measured
+        coverage of docs/coverage_gate.md: at least two years of every
+        dropped column are below coverage_gate.forecast_min_share. Else
+        ENTSO-E returned none of the columns that the config keeps, and no
+        data was received.
     """
     value = str(row[group])
     if value.isdigit():
         return "complete" if int(value) == 0 else f"missing for {value} of {units}"
     if dropped_by_config(config, row["zone"], group):
-        return "not used for this zone"
+        return NOT_USED
     return "no data received"
 
 
@@ -137,15 +146,55 @@ def dropped_by_config(config: dict, zone_key: str, group: str) -> bool:
     return bool(columns) and dropped.issuperset(columns)
 
 
-def empty_groups(row: dict) -> list[str]:
+def empty_groups(config: dict, row: dict) -> list[str]:
     """Return the forecast groups with at least one empty value on the delivery day.
 
-    Input: the status row of read_live for a forecast that was made.
+    Input: the config and the status row of read_live for a forecast that was
+        made.
     Output: every group of status_groups with a count above 0, in the order
-        of the file. A group without a count is not among them.
+        of the file. A group without a count is among them too, because no
+        value of it was received, unless dropped_by_config says that the zone
+        does not use it.
     """
     return [group for group in status_groups(row)
-            if str(row[group]).isdigit() and int(row[group]) > 0]
+            if (int(row[group]) > 0 if str(row[group]).isdigit()
+                else not dropped_by_config(config, row["zone"], group))]
+
+
+def ranges_line(config: dict, frame: pd.DataFrame, model: str) -> str:
+    """Return the line on the ranges of a saved day.
+
+    Input: the config, the frame of the day that read_saved returned, and the
+        setting name of its model.
+    Output: the model that the ranges come from, with SEPARATE_FITS when
+        has_separate_fits says so. For a frame without ranges, the names of
+        the models that have saved ones.
+    """
+    name = model_name(config, model)
+    if quantile_columns(frame):
+        line = f"The ranges on the chart come from the saved forecasts of the model {name}."
+        return f"{line} {SEPARATE_FITS}" if has_separate_fits(frame) else line
+    # A model name can hold a comma, so the names are parted by semicolons.
+    banded = "; ".join(model_name(config, each) for each in config["dashboard"]["intervals"])
+    return (f"No ranges are shown: none are saved for this day for the model {name}. The models "
+            f"with saved ranges are: {banded}.")
+
+
+def has_separate_fits(frame: pd.DataFrame) -> bool:
+    """Say whether the forecast of a day comes from another fit than its ranges.
+
+    Input: a frame with quantile columns, in EUR/MWh.
+    Output: True when the forecast of one unit equals no quantile value of
+        that unit. A forecast from the fit of the ranges is their median. The
+        levels of a unit are sorted before they are saved, so this median can
+        stand at the level beside its own. A unit with an empty value does
+        not count.
+    """
+    columns = list(quantile_columns(frame).values())
+    forecast = point_forecast(frame)
+    complete = forecast.notna() & frame[columns].notna().all(axis=1)
+    from_ranges = frame[columns].eq(forecast, axis=0).any(axis=1)
+    return bool((complete & ~from_ranges).any())
 
 
 def clock_change_line(frame: pd.DataFrame, picked: pd.DatetimeIndex, experiment: str,
@@ -166,7 +215,7 @@ def clock_change_line(frame: pd.DataFrame, picked: pd.DatetimeIndex, experiment:
     if hours != 25:
         return None
     left_out = point_forecast(frame).count() - len(picked)
-    if len(picked) == 0 or not 0 < left_out <= units_for_hours(_unit_step(frame.index), 1):
+    if len(picked) == 0 or not 0 < left_out <= units_for_hours(unit_step(frame.index), 1):
         return CLOCKS_BACK
     most = "most expensive one is" if left_out == 1 else f"{left_out} most expensive ones are"
     return (f"{CLOCKS_BACK} The table holds {len(picked)} of the {len(frame)} "

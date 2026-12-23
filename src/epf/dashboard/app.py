@@ -16,9 +16,11 @@ the chart the tab Next day names the model and the time of the run, with a run
 after the gate closure, and adds one short line per limit: a forecast that is
 not for tomorrow, prices that the job filled. Both tabs show the bands of the
 saved quantiles, one line each when the day has a clock change or a price below 0,
-the cheapest hours of the forecast and the measured coverage of the bands. Under
-that coverage the tab Next day adds a note when an input of the delivery day was
-empty, and its expander holds the full status of the run.
+the cheapest hours of the forecast and the measured coverage of the bands. The tab
+Saved days also says above the tiles that they show the forecast, and right under
+the chart where its bands come from. Under the coverage the tab Next day adds a
+note when an input of the delivery day was empty, and its expander holds the full
+status of the run.
 
 Reads, through epf.dashboard.loaders: the live files under paths.live, the
 saved forecasts under paths.forecasts and the quantile results file under
@@ -27,10 +29,10 @@ scores nothing. It keeps nothing between two runs, so a new forecast of the
 update job is on screen after the next click. It holds the layout and no rule of
 its own: loaders.py reads, charts.py draws, cheapest.py picks the cheapest units
 and sums up the day, status.py reads the status row and gives the lines on the
-age of a run, on its inputs and on an unusual day, words.py names the models and
-the inputs and writes out days, periods, counts and prices, and zones.py names
-the zones and builds their map. The browser fetches the tiles of the map from
-CARTO, so the map needs the internet.
+age of a run, on its inputs, on the ranges and on an unusual day, words.py names
+the models and the inputs and writes out days, periods, counts, lists and prices,
+and zones.py names the zones and builds their map. The browser fetches the tiles
+of the map from CARTO, so the map needs the internet.
 
 Time zones: every frame has a UTC index. Every time on screen is market time,
 market.timezone of the config. The page converts for display only.
@@ -46,7 +48,7 @@ import streamlit as st
 from streamlit.delta_generator import DeltaGenerator
 
 from epf.config import load_config, ordered_zones
-from epf.dashboard.charts import _unit_step, forecast_figure, point_forecast, quantile_columns
+from epf.dashboard.charts import forecast_figure, point_forecast, unit_step
 from epf.dashboard.cheapest import cheapest_units, day_summary, units_for_hours
 from epf.dashboard.loaders import COVERAGE, coverage, live_days, read_live, read_saved, split_days
 from epf.dashboard.status import (
@@ -57,6 +59,7 @@ from epf.dashboard.status import (
     input_status,
     is_late,
     negative_line,
+    ranges_line,
     status_groups,
     status_lines,
 )
@@ -65,6 +68,7 @@ from epf.dashboard.words import (
     UNIT_WORDS,
     counted,
     input_name,
+    joined,
     long_day,
     model_about,
     model_name,
@@ -80,17 +84,19 @@ from epf.evaluation.comparison_plots import model_colours
 from epf.evaluation.firmness import REFERENCE
 
 TITLE = "Next-day electricity price forecast"
-CAPTION = ("The price forecast of one zone for one delivery day, with its bands and its cheapest "
-           "hours. The page only reads saved files: it downloads nothing and runs no model.")
+CAPTION = ("The price forecast of one zone for one delivery day, with its ranges and its cheapest "
+           "hours. The page only reads saved files: it downloads nothing and runs no model. Only "
+           "the map needs the internet.")
 TIME_STEPS = {"H": "Hourly", "Q": "15 minutes"}   # experiment name to its name on the page
 STEP_WORDS = {"H": "hourly", "Q": "15-minute"}   # experiment name to its word in a sentence
 TITLE_SEPARATOR = " · "
 TIME_FORMAT = "%H:%M %Z"   # %Z gives CET or CEST: a day of 25 hours has 02:00 twice
 NO_VALUE = "The forecast of this day holds no value."
+TILES_CAPTION = "The tiles show the forecast, not the actual price."
 COVERAGE_HEADING = "How reliable are the ranges?"
 ABOUT_FORECAST = "About this forecast"   # the label of the expander with the full status
 ABOUT_PAGE = "About this page"           # the label of the expander with CAPTION
-TIME_COLUMN = "Time, market time"
+TIME_COLUMN = "Time, local time"
 # A momentJS format of st.dataframe. z gives CET or CEST: a day of 25 hours has 02:00 twice.
 UNIT_FORMAT = "HH:mm z"
 PRICE_FORMAT = "%.2f"
@@ -101,6 +107,8 @@ TABLE_HEIGHTS = {"H": "content", "Q": "auto"}
 AUTO_ROWS = 10
 UNIT_CAPTION = (f"Prices are wholesale prices in {UNIT}. 100 {UNIT} is 10 cents per kWh, before "
                 "taxes and fees.")
+TIME_STEP_HELP = ("The hourly and the 15-minute forecast are made separately, so their prices can "
+                  "differ.")
 HOURS_HELP = ("How many of the cheapest hours of the day the table lists. The chart shades the "
               "same hours, but none when the slider is at its highest value. With a time step of "
               "15 minutes, one hour counts as four quarter-hours.")
@@ -159,7 +167,7 @@ def sidebar(config: dict) -> tuple[str, str, int]:
                             selection_mode="single-object", key=map_key, height=MAP_HEIGHT)
     st.sidebar.caption(MAP_CAPTION)
     experiment = st.sidebar.radio("Time step", list(TIME_STEPS), format_func=TIME_STEPS.get,
-                                  key="table")
+                                  key="table", help=TIME_STEP_HELP)
     hours = st.sidebar.slider("Cheapest hours", 1, settings["max_hours"],
                               settings["default_hours"], key="hours", help=HOURS_HELP)
     st.sidebar.caption(UNIT_CAPTION)
@@ -226,7 +234,7 @@ def show_next_day(config: dict, zone_key: str, experiment: str, hours: int) -> N
         st.markdown(line)
     show_forecast(config, frame, hours, zone_key, experiment, day, model)
     if show_coverage(config, model, experiment, zone_key):
-        show_empty_inputs(row)
+        show_empty_inputs(config, row)
     with st.expander(ABOUT_FORECAST):
         show_status(config, row, f"{len(frame)} {UNIT_WORDS[experiment]}s")
 
@@ -293,29 +301,28 @@ def show_fill(config: dict, row: dict) -> None:
     if units == "0":
         return
     lag_days = config["models"][REFERENCE]["lag_days"]
-    st.markdown(f"The model read {counted(units, 'filled price')}, on {', '.join(days)}. A filled "
+    written_out = joined([long_day(date.fromisoformat(day)) for day in days])
+    st.markdown(f"The model read {counted(units, 'filled price')}, on {written_out}. A filled "
                 f"price is an empty price that was replaced by the price {lag_days} days before "
                 "it. This is an assumption: the model read a filled price as if it were a real "
                 "price. No forecast of the backtest was made this way.")
 
 
-def show_empty_inputs(row: dict) -> None:
+def show_empty_inputs(config: dict, row: dict) -> None:
     """Write one note under the coverage when an input of the delivery day was empty.
 
-    Input: the status row of read_live for a forecast that was made. The
-        value of a forecast group is a count, as a number or as a text such
-        as "24", or the text of the update job for a group that has no
-        column in the live table.
-    Output: nothing. One note that names every group with a count above 0.
-        No note when no group has one. A group without a count is not
-        named, also when ENTSO-E returned no data of it. Its line in
-        show_status says which of the two cases of input_status it is.
+    Input: the config and the status row of read_live for a forecast that
+        was made. The value of a forecast group is a count, as a number or as
+        a text such as "24", or the text of the update job for a group that
+        has no column in the live table.
+    Output: nothing. One note that names every group of empty_groups: those
+        with a count above 0 and those of which no data was received. No note
+        when there is none. An input that the config drops is not named.
     """
-    empty = empty_groups(row)
+    empty = empty_groups(config, row)
     if not empty:
         return
-    *others, last = [f"the {input_name(group).lower()}" for group in empty]
-    names = f"{', '.join(others)} and {last}" if others else last
+    names = joined([f"the {input_name(group).lower()}" for group in empty])
     st.info("These numbers may not hold for this forecast: at least one value of its day was "
             f"missing in {names}. On the test days the model had its inputs wherever the saved "
             "data holds them.")
@@ -327,11 +334,12 @@ def show_saved_days(config: dict, zone_key: str, experiment: str, hours: int) ->
     Input: the config, the zone key, the experiment name and the hours to pick.
     Output: nothing. The text names the zone and the time step by their names
         on the page. The period, the delivery day and the model are picked in
-        the tab. One line stands in place of the chart when no forecast is
-        saved for the choice.
+        the tab. A small line above the tiles says that they show the
+        forecast. A forecast without any value has no tiles and no such line.
+        One line stands in place of the chart when no forecast is saved for
+        the choice.
     """
     zone, step = zone_labels(config)[zone_key], STEP_WORDS[experiment]
-    intervals = config["dashboard"]["intervals"]
     split, day, model = saved_day_pickers(config)
     frame = read_saved(config, model, experiment, split, zone_key, day)
     if frame is None:
@@ -340,16 +348,12 @@ def show_saved_days(config: dict, zone_key: str, experiment: str, hours: int) ->
                 f"step, from the model {model_name(config, model)}.")
         return
     show_headline(config, zone_key, experiment, day)
-    show_summary(config, point_forecast(frame), experiment)
-    show_forecast(config, frame, hours, zone_key, experiment, day, model)
-    if quantile_columns(frame):
-        st.markdown("The ranges on the chart come from the saved forecasts of the model "
-                    f"{model_name(config, model)}.")
-    else:
-        # A model name can hold a comma, so the names are parted by semicolons.
-        names = "; ".join(model_name(config, banded) for banded in intervals)
-        st.markdown("No ranges are shown: none are saved for this day for the model "
-                    f"{model_name(config, model)}. The models with saved ranges are: {names}.")
+    forecast = point_forecast(frame)
+    if forecast.notna().any():
+        st.caption(TILES_CAPTION)
+    show_summary(config, forecast, experiment)
+    show_forecast(config, frame, hours, zone_key, experiment, day, model,
+                  ranges=ranges_line(config, frame, model))
     show_coverage(config, model, experiment, zone_key)
 
 
@@ -425,33 +429,36 @@ def show_tile(column: DeltaGenerator, label: str, value: str, note: str) -> None
 
 
 def show_forecast(config: dict, frame: pd.DataFrame, hours: int, zone_key: str, experiment: str,
-                  day: date, model: str) -> None:
-    """Show the chart of one delivery day, the lines of an unusual day and the cheapest units.
+                  day: date, model: str, ranges: str | None = None) -> None:
+    """Show the chart of one delivery day, the lines under it and the cheapest units.
 
     Input: the config, a frame of a loader with a UTC index and prices in
         EUR/MWh, the hours to pick, the zone key, the experiment name, the
-        delivery day in market time and the model, which gets its colour of
-        the report figures.
-    Output: nothing. The chart shades the picked units, and none when the
-        slider is at its top, dashboard.max_hours, where the shading would
-        cover about the whole day. The table ranks the picked units at every
-        value of the slider. The figure is closed after it is shown. A frame
-        of fewer than two rows has no step between two units, so nothing is
-        picked from it, and a note says so. A forecast without any value
-        gets no such note, because show_summary has said that it holds none.
+        delivery day in market time, the model, which gets its colour of the
+        report figures, and the line on the ranges, or None for no such line.
+    Output: nothing. The line on the ranges stands directly under the chart,
+        and the lines of an unusual day follow it. The chart shades the
+        picked units, and none when the slider is at its top,
+        dashboard.max_hours, where the shading would cover about the whole
+        day. The table ranks the picked units at every value of the slider.
+        The figure is closed after it is shown. A frame of fewer than two
+        rows has no step between two units, so nothing is picked from it, and
+        a note says so. A forecast without any value gets no such note,
+        because show_summary has said that it holds none.
     """
     market_tz = config["market"]["timezone"]
     forecast = point_forecast(frame)
     picked = frame.index[:0]
     if len(frame) >= 2:
-        picked = cheapest_units(forecast, units_for_hours(_unit_step(frame.index), hours))
+        picked = cheapest_units(forecast, units_for_hours(unit_step(frame.index), hours))
     shaded = picked if hours < config["dashboard"]["max_hours"] else picked[:0]
     colour = model_colours(config["backtest"]["test_models"], REFERENCE)[model]
     title = TITLE_SEPARATOR.join([zone_labels(config)[zone_key], long_day(day)])
     figure = forecast_figure(frame, shaded, title, market_tz, colour)
     st.pyplot(figure)
     plt.close(figure)
-    for line in [clock_change_line(frame, picked, experiment, market_tz), negative_line(frame)]:
+    for line in [ranges, clock_change_line(frame, picked, experiment, market_tz),
+                 negative_line(frame)]:
         if line:
             st.markdown(line)
     if len(picked) > 0:
@@ -474,10 +481,12 @@ def show_cheapest(frame: pd.DataFrame, picked: pd.DatetimeIndex, experiment: str
         of the unit in market time, shown as HH:mm with CET or CEST. The
         grid of st.dataframe sorts it by the wall-clock text, so on a day of
         25 hours a sort by time puts 02:00 CET before 02:00 CEST. The price
-        columns hold numbers. The hourly table shows every row. The
-        15-minute table scrolls when it has more than AUTO_ROWS rows, and
-        the caption then says so.
+        columns hold numbers. The caption says that a time is the start of
+        its unit. The hourly table shows every row. The 15-minute table
+        scrolls when it has more than AUTO_ROWS rows, and the caption then
+        says so.
     """
+    unit = UNIT_WORDS[experiment]
     ranked = point_forecast(frame)[picked].sort_values(kind="stable")
     table = pd.DataFrame({"Rank": range(1, len(ranked) + 1),
                           TIME_COLUMN: ranked.index.tz_convert(market_tz),
@@ -488,8 +497,8 @@ def show_cheapest(frame: pd.DataFrame, picked: pd.DatetimeIndex, experiment: str
     scroll = (f" Scroll inside the table to see all {len(table)} rows."
               if height == "auto" and len(table) > AUTO_ROWS else "")
     st.markdown(f"Ranked by price, the cheapest first: the "
-                f"{counted(len(table), UNIT_WORDS[experiment])} with the lowest forecast.")
-    st.caption(SORT_CAPTION + scroll)
+                f"{counted(len(table), unit)} with the lowest forecast.")
+    st.caption(f"{SORT_CAPTION} Each time is the start of its {unit}.{scroll}")
     columns = {name: st.column_config.NumberColumn(format=PRICE_FORMAT)
                for name in table.columns[2:]}
     columns[TIME_COLUMN] = st.column_config.DatetimeColumn(format=UNIT_FORMAT, timezone=market_tz)

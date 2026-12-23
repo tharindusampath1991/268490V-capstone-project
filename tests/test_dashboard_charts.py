@@ -254,7 +254,7 @@ def test_a_unit_without_a_price_leaves_a_gap_of_its_own_width(gap):
     figure = forecast_figure(frame, NO_UNITS, TITLE, MARKET_TZ, COLOUR)
 
     kept = whole.drop(whole.index[5])
-    assert flat_parts(lines(figure)["Median forecast"]) == expected_parts(kept[MEDIAN])
+    assert flat_parts(lines(figure)["Forecast"]) == expected_parts(kept[MEDIAN])
     # The band breaks in two, and the unit before the gap keeps its width.
     first, second = bands(figure)[WIDE].get_paths()
     assert in_market_time([first.vertices[:, 0].max(), second.vertices[:, 0].min()]) == [
@@ -270,7 +270,6 @@ def test_the_line_is_the_point_forecast_when_the_frame_has_one():
     assert flat_parts(line) == expected_parts(frame[FORECAST])
     assert flat_parts(line) != expected_parts(frame[MEDIAN])
     assert to_hex(line.get_color()) == COLOUR
-    assert "Median forecast" not in lines(figure)
 
 
 def test_the_line_is_the_median_when_the_frame_has_no_point_forecast():
@@ -278,8 +277,8 @@ def test_the_line_is_the_median_when_the_frame_has_no_point_forecast():
 
     figure = forecast_figure(frame, NO_UNITS, TITLE, MARKET_TZ, COLOUR)
 
-    assert list(lines(figure)) == ["Median forecast"]
-    line = lines(figure)["Median forecast"]
+    assert list(lines(figure)) == ["Forecast"]
+    line = lines(figure)["Forecast"]
     assert flat_parts(line) == expected_parts(frame[MEDIAN])
     assert to_hex(line.get_color()) == COLOUR
     assert len(bands(figure)) == 2
@@ -468,12 +467,12 @@ def test_the_legend_names_the_line_the_bands_the_actual_price_and_the_cheapest_u
     assert legend_texts(figure) == ["Forecast", ACTUAL_LABEL, WIDE, NARROW, CHEAPEST_LABEL]
 
 
-def test_the_legend_of_a_live_forecast_names_the_median_and_the_bands_only():
+def test_the_legend_of_a_live_forecast_names_the_forecast_and_the_bands_only():
     frame = quantile_frame(day_units(SUMMER_DAY))
 
     figure = forecast_figure(frame, NO_UNITS, TITLE, MARKET_TZ, COLOUR)
 
-    assert legend_texts(figure) == ["Median forecast", WIDE, NARROW]
+    assert legend_texts(figure) == ["Forecast", WIDE, NARROW]
 
 
 @pytest.mark.parametrize("make_frame", [full_frame, quantile_frame, point_frame])
