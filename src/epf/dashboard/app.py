@@ -15,7 +15,7 @@ expensive unit of the forecast and the average of the day. Between the tiles and
 the chart the tab Next day names the model and the time of the run, with a run
 after the gate closure, and adds one short line per limit: a forecast that is
 not for tomorrow, prices that the job filled. Both tabs show the bands of the
-saved quantiles, one line when the day has a clock change or a price below 0,
+saved quantiles, one line each when the day has a clock change or a price below 0,
 the cheapest hours of the forecast and the measured coverage of the bands. Under
 that coverage the tab Next day adds a note when an input of the delivery day was
 empty, and its expander holds the full status of the run.
@@ -80,10 +80,11 @@ TABLE_HEIGHTS = {"H": "content", "Q": "auto"}
 AUTO_ROWS = 10
 UNIT_CAPTION = (f"Prices are wholesale prices in {UNIT}. 100 {UNIT} is 10 cents per kWh, before "
                 "taxes and fees.")
-HOURS_HELP = ("How many of the cheapest hours of the day the table lists and the chart marks. With "
-              "a time step of 15 minutes, one hour counts as four quarter-hours.")
-PERIOD_HELP = ("The settings of the models were chosen on the days of the first period. The days "
-               "of the second period were kept aside to check the models.")
+HOURS_HELP = ("How many of the cheapest hours of the day the table lists. The chart shades the "
+              "same hours, but none when the slider is at its highest value. With a time step of "
+              "15 minutes, one hour counts as four quarter-hours.")
+PERIOD_HELP = ("Where a model had several settings, one was chosen on the days of the first "
+               "period. The days of the second period were kept aside to check the models.")
 NEGATIVE_PRICE = "A negative price means that the seller pays the buyer to take the electricity."
 CLOCKS_FORWARD = ("The clocks go forward on this day, so it has 23 hours: there is no hour at "
                   "02:00.")
@@ -167,16 +168,17 @@ def show_next_day(config: dict, zone_key: str, experiment: str, hours: int) -> N
 
     Input: the config, the zone key, the experiment name and the hours to pick.
     Output: nothing. From top to bottom: the headline, the tiles, the model,
-        the short lines of status_lines, the chart, the cheapest units, the
-        measured coverage and the expander with the full status. One line
-        stands in place of all this when no run was made yet or the run has
-        no row of the zone. A zone without a forecast gets the headline, the
-        model and one line that says why. A zone that the status marks as
-        not made gets the reason of its row. A zone that it marks as made,
-        without a forecast file, gets the line that the file is missing.
-        read_live reads made as True or False. When the coverage is written,
-        the note of show_empty_inputs follows it. Without the coverage there
-        is no such note.
+        the short lines of status_lines, the chart, the lines on a clock
+        change and on a price below 0, the cheapest units, the measured
+        coverage and the expander with the full status. One line stands in
+        place of all this when no run was made yet or the run has no row of
+        the zone. A zone without a forecast gets the headline, the model and
+        one line that says why. A zone that the status marks as not made
+        gets the reason of its row. A zone that it marks as made, without a
+        forecast file, gets the line that the file is missing. read_live
+        reads made as True or False. When the coverage is written, the note
+        of show_empty_inputs follows it. Without the coverage there is no
+        such note.
     """
     zone, step = zone_labels(config)[zone_key], STEP_WORDS[experiment]
     days = live_days(config, experiment)
@@ -503,20 +505,23 @@ def show_forecast(config: dict, frame: pd.DataFrame, hours: int, zone_key: str, 
         EUR/MWh, the hours to pick, the zone key, the experiment name, the
         delivery day in market time and the model, which gets its colour of
         the report figures.
-    Output: nothing. The figure is closed after it is shown. A frame of
-        fewer than two rows has no step between two units, so nothing is
+    Output: nothing. The chart shades the picked units, and none when the
+        slider is at its top, dashboard.max_hours, where the shading would
+        cover about the whole day. The table ranks the picked units at every
+        value of the slider. The figure is closed after it is shown. A frame
+        of fewer than two rows has no step between two units, so nothing is
         picked from it, and a note says so. A forecast without any value
         gets no such note, because show_summary has said that it holds none.
     """
     market_tz = config["market"]["timezone"]
-    zone, step = zone_labels(config)[zone_key], TIME_STEPS[experiment]
     forecast = point_forecast(frame)
     picked = frame.index[:0]
     if len(frame) >= 2:
         picked = cheapest_units(forecast, units_for_hours(frame.index, hours))
+    shaded = picked if hours < config["dashboard"]["max_hours"] else picked[:0]
     colour = model_colours(config["backtest"]["test_models"], REFERENCE)[model]
-    title = TITLE_SEPARATOR.join([zone, step, str(day), model])
-    figure = forecast_figure(frame, picked, title, market_tz, colour)
+    title = TITLE_SEPARATOR.join([zone_labels(config)[zone_key], long_day(day)])
+    figure = forecast_figure(frame, shaded, title, market_tz, colour)
     st.pyplot(figure)
     plt.close(figure)
     for line in [clock_change_line(frame, picked, experiment, market_tz), negative_line(frame)]:
@@ -559,12 +564,14 @@ def negative_line(frame: pd.DataFrame) -> str | None:
 
     Input: the frame of the day, with prices in EUR/MWh.
     Output: the line. It names the forecast, the actual price or both, and
-        says what a negative price means. The bands do not count.
+        says what a negative price means. The bands do not count, and neither
+        does a price just below 0 that the page shows as 0.00.
     """
     prices = {"forecast": point_forecast(frame)}
     if ACTUAL in frame:
         prices["actual price"] = frame[ACTUAL]
-    below = [name for name, values in prices.items() if (values < 0).any()]
+    below = [name for name, values in prices.items()
+             if any(price < 0 for price in shown_prices(values))]
     if not below:
         return None
     verb = "falls" if len(below) == 1 else "fall"

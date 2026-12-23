@@ -297,6 +297,19 @@ def files_under(folder: Path) -> dict[Path, bytes]:
     return {path: path.read_bytes() for path in folder.rglob("*") if path.is_file()}
 
 
+def note_charts(monkeypatch) -> list[tuple[str, pd.DatetimeIndex]]:
+    """Note the title and the picked units, in UTC, of every chart that the page draws from now."""
+    draw, charts_drawn = charts.forecast_figure, []
+
+    def noting(frame, picked, title, *args, **options):
+        """Stand in for forecast_figure: note two of its inputs, then draw the figure."""
+        charts_drawn.append((title, picked))
+        return draw(frame, picked, title, *args, **options)
+
+    monkeypatch.setattr("epf.dashboard.charts.forecast_figure", noting)
+    return charts_drawn
+
+
 def table_of(block) -> pd.DataFrame:
     """The one table of a tab: its cheapest market time units."""
     assert len(block.dataframe) == 1
@@ -367,8 +380,9 @@ def test_the_slider_has_a_help_text_and_the_sidebar_explains_the_price_unit(
 
     slider = page.sidebar.slider(key="hours")
     assert slider.label == "Cheapest hours"
-    assert slider.help == ("How many of the cheapest hours of the day the table lists and the "
-                           "chart marks. With a time step of 15 minutes, one hour counts as four "
+    assert slider.help == ("How many of the cheapest hours of the day the table lists. The chart "
+                           "shades the same hours, but none when the slider is at its highest "
+                           "value. With a time step of 15 minutes, one hour counts as four "
                            "quarter-hours.")
     assert page.sidebar.caption[-1].value == (
         "Prices are wholesale prices in EUR/MWh. 100 EUR/MWh is 10 cents per kWh, before taxes "
@@ -484,24 +498,18 @@ def test_the_page_shows_the_names_of_zone_and_table_and_no_zone_code_or_table_le
         tmp_path, monkeypatch, experiment):
     config = tmp_config(tmp_path)
     fill(config)
-    draw, titles = charts.forecast_figure, []
-
-    def noting(frame, picked, title, *args, **options):
-        """Stand in for forecast_figure: note the title, then draw the figure."""
-        titles.append(title)
-        return draw(frame, picked, title, *args, **options)
-
-    monkeypatch.setattr("epf.dashboard.charts.forecast_figure", noting)
+    charts_drawn = note_charts(monkeypatch)
     page = run_page(monkeypatch, config)
 
     for zone in ZONES:
-        titles.clear()
+        charts_drawn.clear()
         page = pick(page, zone=zone, table=experiment)
 
         assert errors(page) == [], zone
-        assert len(titles) == 2, zone                       # one chart on each tab
-        assert all(title.startswith(f"{name(zone)} · {TIME_STEPS[experiment]} · ")
-                   for title in titles), zone
+        # One chart on each tab. Its title is the zone and the day, without the model.
+        titles = [title for title, _ in charts_drawn]
+        assert titles == [f"{name(zone)} · Tuesday 22 December 2026",
+                          f"{name(zone)} · Tuesday 23 June 2026"], zone
         assert len(headlines(page)) == 2 and len(tiles(page)) == 6, zone
         shown = [*lines(page), *titles, *(" ".join(line) for line in headlines(page)),
                  *(" ".join(tile) for tile in tiles(page))]
@@ -570,6 +578,14 @@ def test_on_next_day_at_most_three_short_lines_stand_between_the_tiles_and_the_c
     assert lines(tab)[-len(folded(tab)):] == folded(tab)
 
 
+def pipeline_words(text: str) -> list[str]:
+    """The words of the pipeline that a text holds."""
+    words = ("load_forecast", "wind_forecast", "solar_forecast", *INTERVALS.values(), NO_DATA,
+             "market time units", "ontext", "handed to the model", "frozen tables", "gate closure",
+             "backtest", "quantile")
+    return [word for word in words if word in text]
+
+
 def test_outside_the_expanders_next_day_shows_no_word_of_the_pipeline(tmp_path, monkeypatch):
     config = tmp_config(tmp_path)
     groups = {"load_forecast": 0, "wind_forecast": 24, "solar_forecast": NO_DATA}
@@ -583,12 +599,24 @@ def test_outside_the_expanders_next_day_shows_no_word_of_the_pipeline(tmp_path, 
     assert errors(page) == []
     tab = page.tabs[NEXT_DAY]
     shown = "\n".join(in_view(tab))
-    for word in (*groups, *INTERVALS.values(), NO_DATA, "market time units", "ontext",
-                 "handed to the model", "frozen tables", "gate closure", "backtest", "quantile"):
-        assert word not in shown, word
+    assert pipeline_words(shown) == []
     # The setting name of the model stands once, in small type beside the plain name.
     assert shown.count(LIVE_MODEL) == 1
     assert f"{model_name(config, LIVE_MODEL)} :small[`{LIVE_MODEL}`]" in shown
+
+
+@pytest.mark.parametrize("model", [LIVE_MODEL, PLAIN_MODEL])
+def test_saved_days_shows_no_word_of_the_pipeline(tmp_path, monkeypatch, model):
+    config = tmp_config(tmp_path)
+    fill(config)
+
+    page = pick(run_page(monkeypatch, config), model=model)
+
+    assert errors(page) == []
+    tab = page.tabs[SAVED_DAYS]
+    assert len(tab.image) == 1
+    captions = [caption.value for caption in tab.caption]
+    assert pipeline_words("\n".join([*in_view(tab), *captions])) == []
 
 
 def test_the_tiles_of_the_day_of_25_hours_keep_the_two_hours_at_two_apart(tmp_path, monkeypatch):
@@ -1259,6 +1287,41 @@ def test_the_slider_sets_the_hours_and_an_hour_is_four_units_on_the_15_minute_ti
     assert table_of(page.tabs[NEXT_DAY])[TIME].iloc[-1].strftime("%H:%M %Z") == last
 
 
+@pytest.mark.parametrize("day", [LIVE_DAY, LONG_DAY, SHORT_DAY])
+@pytest.mark.parametrize("experiment", list(EXPERIMENTS))
+def test_the_chart_shades_the_hours_of_the_table_and_none_with_the_slider_at_its_top(
+        tmp_path, monkeypatch, experiment, day):
+    config = tmp_config(tmp_path)
+    save_live(config, experiment, day, [status_row(ZONE)], {ZONE: live_frame(experiment, day)})
+    charts_drawn = note_charts(monkeypatch)
+    page = pick(run_page(monkeypatch, config), table=experiment)
+    top = CONFIG["dashboard"]["max_hours"]
+
+    for hours in (4, top - 1, top):
+        charts_drawn.clear()
+        page = pick(page, hours=hours)
+
+        assert errors(page) == []
+        listed = table_of(page.tabs[NEXT_DAY])[TIME]
+        units = len(day_index(experiment, day, day))
+        assert len(listed) == min(hours * UNITS_PER_HOUR[experiment], units)
+        [(_, shaded)] = charts_drawn
+        assert list(shaded) == ([] if hours == top else sorted(listed)), hours
+
+
+def test_the_top_of_the_slider_is_the_one_of_the_config(tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    config["dashboard"] = {**CONFIG["dashboard"], "default_hours": 3, "max_hours": 9}
+    save_live(config, "H", LIVE_DAY, [status_row(ZONE)], {ZONE: live_frame("H", LIVE_DAY)})
+    charts_drawn = note_charts(monkeypatch)
+
+    page = pick(run_page(monkeypatch, config), hours=9)
+
+    assert errors(page) == []
+    assert [len(shaded) for _, shaded in charts_drawn] == [3, 0]
+    assert len(table_of(page.tabs[NEXT_DAY])) == 9
+
+
 @pytest.mark.parametrize("experiment, day, hours, sentence, caption, height", [
     ("H", LIVE_DAY, 24, "the 24 hours", "Click a column header to sort.", "content"),
     ("H", LONG_DAY, 1, "the 1 hour", "Click a column header to sort.", "content"),
@@ -1332,7 +1395,7 @@ def test_a_day_of_24_hours_with_a_missing_row_is_not_taken_for_a_clock_change(
 @pytest.mark.parametrize("forecast, actual, subject", [
     (-1.0, 5.0, "The forecast falls"), (5.0, -1.0, "The actual price falls"),
     (-1.0, -1.0, "The forecast and the actual price fall"), (0.0, 0.0, None),
-    (np.nan, np.nan, None)])
+    (-0.004, -0.004, None), (-0.004, -0.006, "The actual price falls"), (np.nan, np.nan, None)])
 def test_a_day_with_a_price_below_0_says_what_a_negative_price_means(
         tmp_path, monkeypatch, forecast, actual, subject):
     config = tmp_config(tmp_path)
@@ -1414,9 +1477,9 @@ def test_saved_days_has_pickers_for_the_period_the_day_and_the_model(tmp_path, m
     assert CONFIG["dashboard"]["history_splits"] == [VALIDATION, TEST]
     assert period.options == ["23 June 2026 to 21 August 2026",
                               "22 August 2026 to 19 November 2026"]
-    assert period.help == ("The settings of the models were chosen on the days of the first "
-                           "period. The days of the second period were kept aside to check the "
-                           "models.")
+    assert period.help == ("Where a model had several settings, one was chosen on the days of the "
+                           "first period. The days of the second period were kept aside to check "
+                           "the models.")
     days = split_days(CONFIG, VALIDATION)
     assert (day.min, day.max) == (days[0], days[-1])
     assert model.options == [model_name(CONFIG, each) for each in MODELS] and len(MODELS) == 8

@@ -7,6 +7,7 @@ time axis is checked in market time, Europe/Berlin.
 
 import re
 from datetime import date, timedelta
+from io import BytesIO
 
 import matplotlib
 
@@ -18,16 +19,19 @@ import numpy as np
 import pandas as pd
 import pytest
 from matplotlib.collections import PolyCollection
-from matplotlib.colors import to_hex
+from matplotlib.colors import to_hex, to_rgb
 from matplotlib.figure import Figure
 
 from epf.config import REPO_ROOT, load_config
 from epf.dashboard.charts import forecast_figure, point_forecast
 from epf.data.market_time import hourly_index, quarter_hour_index
-from epf.eda.price_plots import INK, UNIT
+from epf.eda.price_plots import GRID, INK, SURFACE, UNIT
 from epf.evaluation.backtest import ACTUAL, FORECAST
+from epf.evaluation.comparison_plots import model_colours
+from epf.evaluation.firmness import REFERENCE
 
 MARKET_TZ = "Europe/Berlin"
+MODELS = load_config()["backtest"]["test_models"]
 COLOUR = "#eda100"
 TITLE = "A zone, 1 July 2026"
 QUANTILE_COLUMNS = ["quantile_0.05", "quantile_0.25", "quantile_0.5", "quantile_0.75",
@@ -38,8 +42,13 @@ WINTER_DAY = date(2026, 12, 22)
 SHORT_DAY = date(2026, 3, 29)    # 23 hours in market time
 LONG_DAY = date(2026, 10, 25)    # 25 hours in market time
 NO_UNITS = pd.DatetimeIndex([], tz="UTC")
-WIDE, NARROW = "90% interval", "50% interval"
-ACTUAL_LABEL, CHEAPEST_LABEL = "Actual price", "Cheapest units"
+WIDE, NARROW = "90% range", "50% range"
+ACTUAL_LABEL, CHEAPEST_LABEL = "Actual price", "Cheapest times"
+STREAMLIT_SAVE = {"dpi": 200, "bbox_inches": "tight"}   # how st.pyplot saves a figure
+HOURS_OF_DAY = {SHORT_DAY: 23, SUMMER_DAY: 24, WINTER_DAY: 24, LONG_DAY: 25}
+EVERY_DAY = [(day, make_index, hours * per_hour)       # each day on both time steps, with its units
+             for make_index, per_hour in ((hourly_index, 1), (quarter_hour_index, 4))
+             for day, hours in HOURS_OF_DAY.items()]
 
 
 @pytest.fixture(autouse=True)
@@ -95,14 +104,54 @@ def bands(figure: Figure) -> dict[str, PolyCollection]:
 
 
 def lines(figure: Figure) -> dict[str, plt.Line2D]:
-    """Label to line of the panel. The markers of the cheapest units are a line without a stroke."""
+    """Label to line of the panel."""
     return {line.get_label(): line for line in panel(figure).lines}
+
+
+def flat_parts(line: plt.Line2D) -> list[tuple[float, float, float]]:
+    """The flat parts of a step line, one per unit: its start, its end and its price.
+
+    The line holds two points per unit, at the start and at the end of the unit. A unit
+    without a price is left out. Times are matplotlib date numbers.
+    """
+    times, prices = line.get_xdata(orig=False), line.get_ydata()
+    assert np.array_equal(prices[::2], prices[1::2], equal_nan=True)
+    return [(start, end, price) for start, end, price in zip(times[::2], times[1::2], prices[::2])
+            if not np.isnan(price)]
+
+
+def expected_parts(prices: pd.Series, minutes: int = 60) -> list[tuple[float, float, float]]:
+    """What flat_parts should give for prices on a UTC index, with units of so many minutes."""
+    ends = prices.index + timedelta(minutes=minutes)
+    return list(zip(mdates.date2num(prices.index), mdates.date2num(ends), prices))
+
+
+def shaded_columns(figure: Figure) -> list[tuple[float, float]]:
+    """The start and the end of every shaded column, as matplotlib date numbers."""
+    return [(column.get_x(), column.get_x() + column.get_width())
+            for column in panel(figure).patches]
+
+
+def expected_columns(picked: pd.DatetimeIndex, minutes: int = 60) -> np.ndarray:
+    """What shaded_columns should give, about: a width is a difference of two date numbers."""
+    ends = picked + timedelta(minutes=minutes)
+    return np.column_stack([mdates.date2num(picked), mdates.date2num(ends)])
 
 
 def band_range(band: PolyCollection) -> tuple[float, float]:
     """The lowest and the highest price that a band reaches."""
     [path] = band.get_paths()
     return path.vertices[:, 1].min(), path.vertices[:, 1].max()
+
+
+def band_corners(band: PolyCollection) -> set[tuple[float, float]]:
+    """Every corner of the outline of a band: a matplotlib date number and a price."""
+    return {tuple(corner) for path in band.get_paths() for corner in path.vertices.tolist()}
+
+
+def in_market_time(places) -> list[str]:
+    """Matplotlib date numbers as day, hour and minute in market time, such as 01 07:00."""
+    return [f"{place:%d %H:%M}" for place in mdates.num2date(places, MARKET_TZ)]
 
 
 def legend_texts(figure: Figure) -> list[str]:
@@ -153,12 +202,64 @@ def test_the_bands_and_their_width_come_from_the_levels_in_the_column_names():
     figure = forecast_figure(frame, NO_UNITS, TITLE, MARKET_TZ, COLOUR)
 
     drawn = bands(figure)
-    assert list(drawn) == ["80% interval"]
-    assert band_range(drawn["80% interval"]) == pytest.approx(
+    assert list(drawn) == ["80% range"]
+    assert band_range(drawn["80% range"]) == pytest.approx(
         (frame["quantile_0.1"].min(), frame["quantile_0.9"].max()))
 
 
+@pytest.mark.parametrize("day, make_index, units", EVERY_DAY)
+def test_a_band_covers_every_unit_over_its_whole_width(day, make_index, units):
+    frame = quantile_frame(day_units(day, make_index))
+
+    figure = forecast_figure(frame, NO_UNITS, TITLE, MARKET_TZ, COLOUR)
+
+    for label, low, high in ((WIDE, "quantile_0.05", "quantile_0.95"),
+                             (NARROW, "quantile_0.25", "quantile_0.75")):
+        corners = band_corners(bands(figure)[label])
+        minutes = 60 if make_index is hourly_index else 15
+        for name in (low, high):
+            parts = expected_parts(frame[name], minutes)
+            assert len(parts) == units
+            missing = [part for part in parts
+                       if not {(part[0], part[2]), (part[1], part[2])} <= corners]
+            assert missing == [], (label, name)
+        assert max(time for time, _ in corners) == mdates.date2num(moment(day + timedelta(days=1)))
+
+
 # The line of the forecast.
+
+@pytest.mark.parametrize("day, make_index, units", EVERY_DAY)
+def test_the_two_lines_are_steps_that_give_every_unit_its_width_up_to_the_end_of_the_day(
+        day, make_index, units):
+    frame = point_frame(day_units(day, make_index))
+
+    figure = forecast_figure(frame, NO_UNITS, TITLE, MARKET_TZ, COLOUR)
+
+    minutes = 60 if make_index is hourly_index else 15
+    for label, column in (("Forecast", FORECAST), (ACTUAL_LABEL, ACTUAL)):
+        parts = flat_parts(lines(figure)[label])
+        assert len(parts) == units
+        assert parts == expected_parts(frame[column], minutes)
+        assert parts[0][0] == mdates.date2num(moment(day))
+        assert parts[-1][1] == mdates.date2num(moment(day + timedelta(days=1)))
+
+
+@pytest.mark.parametrize("gap", ["no row", "no value"])
+def test_a_unit_without_a_price_leaves_a_gap_of_its_own_width(gap):
+    whole = quantile_frame(day_units(SUMMER_DAY))
+    frame = whole.drop(whole.index[5])
+    if gap == "no value":
+        frame = frame.reindex(whole.index)
+
+    figure = forecast_figure(frame, NO_UNITS, TITLE, MARKET_TZ, COLOUR)
+
+    kept = whole.drop(whole.index[5])
+    assert flat_parts(lines(figure)["Median forecast"]) == expected_parts(kept[MEDIAN])
+    # The band breaks in two, and the unit before the gap keeps its width.
+    first, second = bands(figure)[WIDE].get_paths()
+    assert in_market_time([first.vertices[:, 0].max(), second.vertices[:, 0].min()]) == [
+        "01 05:00", "01 06:00"]
+
 
 def test_the_line_is_the_point_forecast_when_the_frame_has_one():
     frame = full_frame(day_units(SUMMER_DAY))
@@ -166,8 +267,8 @@ def test_the_line_is_the_point_forecast_when_the_frame_has_one():
     figure = forecast_figure(frame, NO_UNITS, TITLE, MARKET_TZ, COLOUR)
 
     line = lines(figure)["Forecast"]
-    assert np.array_equal(line.get_ydata(), frame[FORECAST].to_numpy())
-    assert not np.array_equal(line.get_ydata(), frame[MEDIAN].to_numpy())
+    assert flat_parts(line) == expected_parts(frame[FORECAST])
+    assert flat_parts(line) != expected_parts(frame[MEDIAN])
     assert to_hex(line.get_color()) == COLOUR
     assert "Median forecast" not in lines(figure)
 
@@ -179,7 +280,7 @@ def test_the_line_is_the_median_when_the_frame_has_no_point_forecast():
 
     assert list(lines(figure)) == ["Median forecast"]
     line = lines(figure)["Median forecast"]
-    assert np.array_equal(line.get_ydata(), frame[MEDIAN].to_numpy())
+    assert flat_parts(line) == expected_parts(frame[MEDIAN])
     assert to_hex(line.get_color()) == COLOUR
     assert len(bands(figure)) == 2
 
@@ -201,7 +302,7 @@ def test_the_actual_price_is_a_second_line_in_ink_on_top():
 
     assert list(lines(figure)) == ["Forecast", ACTUAL_LABEL]
     actual = lines(figure)[ACTUAL_LABEL]
-    assert np.array_equal(actual.get_ydata(), frame[ACTUAL].to_numpy())
+    assert flat_parts(actual) == expected_parts(frame[ACTUAL])
     assert to_hex(actual.get_color()) == INK
     assert actual.get_zorder() > lines(figure)["Forecast"].get_zorder()
 
@@ -224,97 +325,131 @@ def test_an_actual_column_without_a_value_draws_no_line():
     assert ACTUAL_LABEL not in legend_texts(figure)
 
 
-def test_an_actual_column_with_one_value_draws_the_line():
+def test_an_actual_column_with_one_value_draws_the_line_over_its_unit():
     frame = point_frame(day_units(SUMMER_DAY))
     frame.iloc[1:, frame.columns.get_loc(ACTUAL)] = np.nan
 
     figure = forecast_figure(frame, NO_UNITS, TITLE, MARKET_TZ, COLOUR)
 
     assert list(lines(figure)) == ["Forecast", ACTUAL_LABEL]
+    assert flat_parts(lines(figure)[ACTUAL_LABEL]) == expected_parts(frame[ACTUAL].iloc[:1])
 
 
 # The cheapest units.
 
-def test_every_picked_unit_gets_one_marker_on_the_line():
+@pytest.mark.parametrize("make_index, places, minutes", [
+    (hourly_index, [2, 3, 14, 23], 60), (quarter_hour_index, [*range(12), 40, 41, 50, 95], 15)])
+def test_every_picked_unit_gets_one_shaded_column_of_its_own_width(make_index, places, minutes):
+    frame = full_frame(day_units(SUMMER_DAY, make_index))
+    picked = frame.index[places]
+
+    figure = forecast_figure(frame, picked, TITLE, MARKET_TZ, COLOUR)
+
+    columns = shaded_columns(figure)
+    assert len(columns) == len(places) == 4 * 60 // minutes
+    assert np.array(columns) == pytest.approx(expected_columns(picked, minutes), abs=1e-9)
+    # A column is as high as the panel, whatever the prices are.
+    for column in panel(figure).patches:
+        assert (column.get_y(), column.get_height()) == (0, 1)
+        assert column.get_transform() != panel(figure).transData
+    # The legend names the columns once, and the lines carry no marker.
+    assert legend_texts(figure).count(CHEAPEST_LABEL) == 1
+    assert list(lines(figure)) == ["Forecast", ACTUAL_LABEL]
+    assert {line.get_marker() for line in panel(figure).lines} == {"None"}
+
+
+def test_the_shaded_columns_lie_behind_the_bands_and_the_lines_and_are_no_price_colour():
     frame = full_frame(day_units(SUMMER_DAY))
-    picked = frame.index[[2, 3, 14, 23]]
 
-    figure = forecast_figure(frame, picked, TITLE, MARKET_TZ, COLOUR)
+    figure = forecast_figure(frame, frame.index[:4], TITLE, MARKET_TZ, COLOUR)
 
-    assert list(lines(figure)) == ["Forecast", ACTUAL_LABEL, CHEAPEST_LABEL]
-    markers = lines(figure)[CHEAPEST_LABEL]
-    assert len(markers.get_xdata()) == 4
-    assert np.array_equal(markers.get_xdata(orig=False), mdates.date2num(picked))
-    assert np.array_equal(markers.get_ydata(), frame.loc[picked, FORECAST].to_numpy())
-    assert markers.get_marker() == "o" and markers.get_linestyle() == "None"
-    # The other lines carry no marker, so the markers on the panel are the picked units.
-    assert [line.get_marker() for line in panel(figure).lines[:2]] == ["None", "None"]
+    ax = panel(figure)
+    front = min(artist.get_zorder() for artist in (*ax.collections, *ax.lines))
+    assert {column.get_zorder() < front for column in ax.patches} == {True}
+    colours = {to_hex(column.get_facecolor()) for column in ax.patches}
+    assert len(colours) == 1
+    assert colours.isdisjoint({*model_colours(MODELS, REFERENCE).values(), INK, SURFACE, GRID})
 
 
-def test_the_markers_stand_on_the_median_when_the_frame_has_no_point_forecast():
-    frame = quantile_frame(day_units(SUMMER_DAY, quarter_hour_index))
-    picked = frame.index[[0, 1, 2, 3, 40, 41, 42, 43]]
-
-    figure = forecast_figure(frame, picked, TITLE, MARKET_TZ, COLOUR)
-
-    markers = lines(figure)[CHEAPEST_LABEL]
-    assert len(markers.get_xdata()) == 8
-    assert np.array_equal(markers.get_ydata(), frame.loc[picked, MEDIAN].to_numpy())
-
-
-def test_no_picked_unit_draws_no_marker():
+def test_no_picked_unit_shades_nothing():
     figure = forecast_figure(full_frame(day_units(SUMMER_DAY)), NO_UNITS, TITLE, MARKET_TZ, COLOUR)
 
-    assert list(lines(figure)) == ["Forecast", ACTUAL_LABEL]
+    assert shaded_columns(figure) == []
     assert CHEAPEST_LABEL not in legend_texts(figure)
 
 
-def test_the_two_units_at_two_on_the_day_of_25_hours_get_a_marker_each():
+def test_the_two_units_at_two_on_the_day_of_25_hours_get_a_column_each():
     frame = point_frame(day_units(LONG_DAY))
     picked = pd.DatetimeIndex(["2026-10-25 00:00", "2026-10-25 01:00"], tz="UTC")
 
     figure = forecast_figure(frame, picked, TITLE, MARKET_TZ, COLOUR)
 
-    markers = lines(figure)[CHEAPEST_LABEL]
     assert picked.tz_convert(MARKET_TZ).hour.tolist() == [2, 2]
-    assert len(frame) == 25 and len(lines(figure)["Forecast"].get_xdata()) == 25
-    assert markers.get_xdata(orig=False).tolist() == mdates.date2num(picked).tolist()
-    assert markers.get_xdata(orig=False)[0] != markers.get_xdata(orig=False)[1]
+    first, second = shaded_columns(figure)
+    assert [first, second] == pytest.approx(expected_columns(picked), abs=1e-9)
 
 
 # The axes, the title and the legend.
 
-@pytest.mark.parametrize("day, make_index, units", [
-    (SUMMER_DAY, hourly_index, 24), (WINTER_DAY, hourly_index, 24),
-    (SHORT_DAY, hourly_index, 23), (LONG_DAY, hourly_index, 25),
-    (SUMMER_DAY, quarter_hour_index, 96),
-])
-def test_the_tick_labels_are_market_time(day, make_index, units):
+@pytest.mark.parametrize("day, make_index, units", EVERY_DAY)
+def test_the_time_axis_runs_from_00_00_to_24_00_in_market_time(day, make_index, units):
     frame = point_frame(day_units(day, make_index))
 
     figure = forecast_figure(frame, NO_UNITS, TITLE, MARKET_TZ, COLOUR)
     figure.canvas.draw()
 
     ax = panel(figure)
-    assert len(lines(figure)["Forecast"].get_xdata()) == units
-    places = ax.get_xticks()
+    start, end = moment(day), moment(day + timedelta(days=1))
+    assert len(frame) == units
+    assert ax.get_xlim() == (mdates.date2num(start), mdates.date2num(end))
     labels = [label.get_text() for label in ax.get_xticklabels()]
-    in_market_time = [moment_.strftime("%H:%M") for moment_ in mdates.num2date(places, MARKET_TZ)]
-    assert labels == in_market_time
-    # The first tick is the start of the delivery day: 00:00 market time, 22:00 or 23:00 UTC.
-    assert labels[0] == "00:00"
-    assert places[0] == mdates.date2num(moment(day))
-    assert len(labels) >= 6
-    assert MARKET_TZ in ax.get_xlabel()
+    assert labels == ["00:00", "03:00", "06:00", "09:00", "12:00", "15:00", "18:00", "21:00",
+                      "24:00"]
+    places = ax.get_xticks()
+    assert in_market_time(places[:-1]) == [f"{day:%d} {label}" for label in labels[:-1]]
+    assert places[-1] == mdates.date2num(end)
 
 
-def test_the_time_axis_runs_from_the_first_to_the_last_unit_of_the_day():
-    frame = point_frame(day_units(SHORT_DAY))
+@pytest.mark.parametrize("day, clocks", [
+    (SUMMER_DAY, "CEST"), (WINTER_DAY, "CET"), (SHORT_DAY, "CET and CEST"),
+    (LONG_DAY, "CEST and CET")])
+def test_the_x_label_names_the_time_zone_of_the_day_shown(day, clocks):
+    for make_index in (hourly_index, quarter_hour_index):
+        figure = forecast_figure(point_frame(day_units(day, make_index)), NO_UNITS, TITLE,
+                                 MARKET_TZ, COLOUR)
+
+        assert panel(figure).get_xlabel() == f"Hour of day (local time, {clocks})"
+
+
+def test_the_x_label_follows_the_market_time_zone_of_the_caller():
+    day = pd.date_range("2026-07-01", periods=24, freq="h", tz="Europe/Helsinki").tz_convert("UTC")
+
+    figure = forecast_figure(point_frame(day), NO_UNITS, TITLE, "Europe/Helsinki", COLOUR)
+
+    assert panel(figure).get_xlabel() == "Hour of day (local time, EEST)"
+
+
+@pytest.mark.parametrize("place", [0, 7])
+def test_a_frame_of_one_row_draws_one_hour_on_the_axis_of_its_whole_day(place):
+    frame = full_frame(day_units(SUMMER_DAY)).iloc[[place]]
 
     figure = forecast_figure(frame, NO_UNITS, TITLE, MARKET_TZ, COLOUR)
+    figure.canvas.draw()
 
-    low, high = panel(figure).get_xlim()
-    assert (low, high) == tuple(mdates.date2num(frame.index[[0, -1]]))
+    assert flat_parts(lines(figure)["Forecast"]) == expected_parts(frame[FORECAST])
+    assert in_market_time(panel(figure).get_xlim()) == ["01 00:00", "02 00:00"]
+
+
+def test_a_forecast_without_a_value_draws_an_empty_panel_with_the_axis_of_the_day():
+    for frame in (full_frame(day_units(SUMMER_DAY)), quantile_frame(day_units(SUMMER_DAY))):
+        frame[:] = np.nan
+
+        figure = forecast_figure(frame, NO_UNITS, TITLE, MARKET_TZ, COLOUR)
+        figure.canvas.draw()
+
+        [line] = panel(figure).lines
+        assert flat_parts(line) == []
+        assert in_market_time(panel(figure).get_xlim()) == ["01 00:00", "02 00:00"]
 
 
 def test_the_price_axis_names_the_unit_and_the_title_is_the_one_given():
@@ -330,8 +465,7 @@ def test_the_legend_names_the_line_the_bands_the_actual_price_and_the_cheapest_u
 
     figure = forecast_figure(frame, frame.index[:4], TITLE, MARKET_TZ, COLOUR)
 
-    assert sorted(legend_texts(figure)) == sorted(["Forecast", WIDE, NARROW, ACTUAL_LABEL,
-                                                   CHEAPEST_LABEL])
+    assert legend_texts(figure) == ["Forecast", ACTUAL_LABEL, WIDE, NARROW, CHEAPEST_LABEL]
 
 
 def test_the_legend_of_a_live_forecast_names_the_median_and_the_bands_only():
@@ -339,7 +473,30 @@ def test_the_legend_of_a_live_forecast_names_the_median_and_the_bands_only():
 
     figure = forecast_figure(frame, NO_UNITS, TITLE, MARKET_TZ, COLOUR)
 
-    assert sorted(legend_texts(figure)) == sorted(["Median forecast", WIDE, NARROW])
+    assert legend_texts(figure) == ["Median forecast", WIDE, NARROW]
+
+
+@pytest.mark.parametrize("make_frame", [full_frame, quantile_frame, point_frame])
+def test_the_legend_is_one_row_under_the_x_label_and_inside_the_saved_image(make_frame):
+    frame = make_frame(day_units(LONG_DAY))
+    figure = forecast_figure(frame, frame.index[:4], TITLE, MARKET_TZ, COLOUR)
+
+    figure.set_dpi(STREAMLIT_SAVE["dpi"])
+    figure.canvas.draw()
+    [legend] = figure.legends
+    texts = [text.get_window_extent() for text in legend.get_texts()]
+    assert max(text.y0 for text in texts) < min(text.y1 for text in texts)      # one row
+    assert legend.get_window_extent().y1 <= panel(figure).xaxis.label.get_window_extent().y0
+    assert figure.bbox.x0 < legend.get_window_extent().x0
+    assert legend.get_window_extent().x1 < figure.bbox.x1
+
+    file = BytesIO()
+    figure.savefig(file, **STREAMLIT_SAVE)
+    file.seek(0)
+    image = plt.imread(file)[:, :, :3]
+    # Nothing touches an edge of the image, so nothing is cut off there.
+    for edge in (image[:5], image[-5:], image[:, :5], image[:, -5:]):
+        assert np.allclose(edge, to_rgb(SURFACE), atol=0.01)
 
 
 # The figure itself.
@@ -437,10 +594,7 @@ def test_the_line_of_the_chart_is_the_point_forecast():
     for frame in (full_frame(day_units(SUMMER_DAY)), quantile_frame(day_units(SUMMER_DAY))):
         figure = forecast_figure(frame, frame.index[:3], TITLE, MARKET_TZ, COLOUR)
 
-        series = point_forecast(frame)
-        line, *_, markers = panel(figure).lines
-        assert np.array_equal(line.get_ydata(), series.to_numpy())
-        assert np.array_equal(markers.get_ydata(), series.iloc[:3].to_numpy())
+        assert flat_parts(panel(figure).lines[0]) == expected_parts(point_forecast(frame))
 
 
 # The code.
