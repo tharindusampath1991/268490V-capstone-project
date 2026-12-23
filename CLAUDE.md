@@ -9,7 +9,7 @@ Scope, forecast protocol, models, plan: @docs/PROJECT_CONTEXT.md
 - Never fabricate data, metrics or outputs. Report only what a command actually printed. If a run fails, say so.
 - The leakage rule (PROJECT_CONTEXT §5) applies to every feature and model input. If unsure, leave it out and flag it.
 - Time-based splits only. Tune on validation. The test set is touched only by the final backtest.
-- Never commit raw data, `.env`, tokens or model caches. The two LoRA adapters of `chronos2_ft_84` under `data/finetuned/` are committed by the owner's decision (DECISIONS entry 147). The token is read from `ENTSOE_API_TOKEN` in `.env`. Never print it. ENTSO-E request URLs contain it, so never print or log a raw request error either.
+- Never commit `.env`, tokens or model caches. The data folder as it stood on 23 Dec 2026 is committed by the owner's decision, in commit `45b2e5e` (DECISIONS entry 168), and so are the two LoRA adapters of `chronos2_ft_84` under `data/finetuned/` (entry 147). Git still ignores `data/`, so commit no new file under it without asking. Three things under `data/` are never committed: the Energy-Charts prices of ES, SE1, SE2 and SE3 under `data/raw/energy_charts/prices/`, `data/local/price_crosscheck_restricted.md`, and the Student Guide under `data/guides/`. The first two are for private and internal use only (entry 12), and the guide is the university's document. The token is read from `ENTSOE_API_TOKEN` in `.env`. Never print it. ENTSO-E request URLs contain it, so never print or log a raw request error either.
 - All seven zones are core zones: DE-LU, FR, ES and the Swedish zones SE1–SE4. Every analysis, model and results table covers all seven. No zone is cut first.
 - One setting per model, chosen on the validation days of all seven zones. No tuning and no feature for one zone only.
 - The seven zones are shown alike. Nothing marks or describes SE1–SE4 as added later (DECISIONS entry 81).
@@ -30,7 +30,7 @@ Scope, forecast protocol, models, plan: @docs/PROJECT_CONTEXT.md
 - Config in `config/config.yaml`. No hard-coded dates, zones or paths. Adding a zone is a config entry only. Seeds set through one helper.
 - UTC internally. Europe/Berlin only to define delivery days and for display.
 - Pipeline code in `src/epf/`, runnable from the CLI. Notebooks for EDA only.
-- Data in `data/raw/` and `data/processed/` as Parquet, both gitignored.
+- Data in `data/raw/` and `data/processed/` as Parquet. Git ignores `data/`, and the files of commit `45b2e5e` are tracked all the same (DECISIONS entry 168). A command that writes one of them again can change a tracked file, so look at `git status` after it.
 - Every experiment appends config and metrics to `reports/results/`. Figures are saved by scripts to `reports/figures/`.
 - Tests with pytest: clock-change days, resolution switch, leakage cutoff.
 

@@ -34,7 +34,7 @@ The steps below go from a new clone to the comparison file, and then to the dail
 | 7 | `.venv\Scripts\python -m epf.data.download_forecasts` | Step 5 and the network | 4 hours | [Data downloads](#data-downloads) |
 | 8 | `.venv\Scripts\python -m epf.data.download_actual_load` | Step 5 and the network | 75 minutes | [Data downloads](#data-downloads) |
 | 9 | `.venv\Scripts\python -m epf.data.download_weather` | Step 3 and the network | 4.5 hours | [Data downloads](#data-downloads) |
-| 10 | `.venv\Scripts\python -m epf.data.build_dataset` | Steps 6 to 9 | 4 seconds | [Build the data](#build-the-data) |
+| 10 | `.venv\Scripts\python -m epf.data.build_dataset` | The raw files, from the clone or from steps 6 to 9 | 4 seconds | [Build the data](#build-the-data) |
 | 11 | `.venv\Scripts\python -m epf.evaluation.backtest --model naive --split validation` | Step 10 | 12 seconds | [Backtest](#backtest) |
 | 12 | The command of step 11 with `--model mstl_182` | Step 10 | 3 hours 10 minutes | [Statistical baseline](#statistical-baseline) |
 | 13 | The command of step 11 with `--model lgbm_load_826_slow` | Step 10 | 11 minutes | [LightGBM](#lightgbm) |
@@ -46,7 +46,9 @@ The steps below go from a new clone to the comparison file, and then to the dail
 | 19 | `.venv\Scripts\python -m streamlit run src/epf/dashboard/app.py` | Step 3. The zone map needs the network for its tiles | 1.8 to 3.8 seconds to start. It runs until it is stopped | [Dashboard](#dashboard) |
 
 - The times are from the laptop named under "Environment". The install of step 3 found most packages in the cache of pip. A first install downloads them and takes longer.
-- A clone holds the results rows under `reports/results/` and all figures, and no data. Steps 16 and 17 read only these rows. So steps 1 to 4, 16 and 17 run without a token, without a download and without a model run. Step 19 needs none of the three either. Without live files and without saved forecasts each tab of the page shows one line that no forecast exists.
+- A clone holds the results rows under `reports/results/` and all figures. Since commit `45b2e5e` of 2026-12-23 it also holds the data folder of that day: the raw downloads, the built tables, the saved forecasts and the live files (see "Data sources"). Steps 16 and 17 read only the results rows. So steps 1 to 4, 16 and 17 run without a token, without a download and without a model run. Step 19 needs none of the three either. Without live files and without saved forecasts each tab of the page shows one line that no forecast exists.
+- With the raw files in the clone, step 10 does not need steps 5 to 9. The download steps stay on the path for a reader who wants to fetch the data again. Steps 11 to 15 write the committed forecast files again and add rows to the results files.
+- On 2026-12-23 two clones of commit `45b2e5e` were made from the local repo folder. Each of their 990 files under `data/` has the sha256 of the file in the repo folder. In the first, step 4 printed `2036 passed in 180.82s (0:03:00)`. In the second, step 10 printed `Validation passed.` after about 11 seconds, and `git status` listed no changed file after it. Both ran with the venv of the repo folder and the code of the clone. No clone from GitHub, no download and no model run was made.
 - The comparison file also shows the 90 test days. Their rows are committed. Each was made once, by the command of steps 11 to 15 with `--split test` (see "Backtest").
 - Steps 11 to 15 add rows to `backtest_core.csv`, and steps 16 and 17 use the newest row of a model. After such a run, run step 17 again. Until then two tests of step 4 fail (see "Model comparison").
 - Run the download steps one at a time. A download made today can differ from the raw files behind the committed results, because ENTSO-E can add a value later. Step 10 then ends with an error (see "Build the data" and DECISIONS entry 34).
@@ -93,7 +95,22 @@ The ENTSO-E Transparency Platform API is free but needs registration and a secur
 | Open-Meteo | Archived weather forecast runs of ECMWF IFS HRES, from 14 March 2024 (Single Runs API) | Free for non-commercial use, no key, CC BY 4.0. Weather data by [Open-Meteo.com](https://open-meteo.com/) |
 | Python `holidays` | Public holidays per country | Open source |
 
-Raw data is never committed. Only the scripts that download and prepare it are. The daily update downloads its live data again on each run, to `data/live/`, which git ignores. Live data is never committed either.
+Since commit `45b2e5e` of 2026-12-23 the repo holds the data folder as it stood on the laptop on that day: 990 files under `data/`, about 222 MiB (DECISIONS entry 168).
+
+| Folder | What it holds | Files |
+|---|---|---|
+| `data/raw/` | The downloads from ENTSO-E and Open-Meteo, and the Energy-Charts prices of DE-LU, FR and SE4, with the three cache manifests | 272 |
+| `data/processed/` | The modelling tables of the build | 21 |
+| `data/features/` | The copy of the LightGBM feature frames | 14 |
+| `data/forecasts/` | The saved forecasts of the backtest and of the interval commands | 560 |
+| `data/finetuned/` | The two LoRA adapters of `chronos2_ft_84` | 6 |
+| `data/finetune_trial/` | The checkpoints of the timing trial and of the smoke fit | 9 |
+| `data/live/` | The raw downloads of the last daily update run, made on 2026-12-22, and the live forecasts for delivery days 2026-12-22 and 2026-12-23 | 53 |
+| `data/local/` | Scripts and logs of the statistical baseline work of 2026-11-25 | 55 |
+
+- Three things are not in the repo. The Energy-Charts prices of ES, SE1, SE2 and SE3 and the cross-check report of these four zones are for private and internal use only. The Student Guide of the module is the university's document.
+- Git still ignores `data/`. The files were added once by hand, so a file that a later run adds there is not committed. A run that writes a committed file again can show it as changed in `git status`.
+- The data comes from the sources of the table above, under their terms. Whether the terms of ENTSO-E allow these raw downloads to be published was not checked.
 
 ## Data downloads
 
@@ -108,7 +125,7 @@ Run these from the repo root once the token is in place. On Linux or macOS, use 
 | Price cross-check against Energy-Charts | `.venv\Scripts\python -m epf.data.crosscheck_prices` | about 30 minutes, after the price download |
 | Coverage gate report | `.venv\Scripts\python scripts/check_coverage.py` | about 4 hours on an empty cache. It downloads the price and forecast files that are not saved yet, so it needs the token. Writes `docs/coverage_gate.md` |
 
-- Raw files are saved under `data/raw/`, one Parquet file per dataset, zone and year. Git ignores this folder.
+- Raw files are saved under `data/raw/`, one Parquet file per dataset, zone and year. The files of 2026-12-23 are committed (see "Data sources"), and git ignores a new file in this folder.
 - Each command prints counts of missing and repeated values. It changes no value.
 - A finished year is read from disk on the next run. A run that stops can be started again and resumes from the saved files.
 - Run one ENTSO-E command at a time. They share one cache manifest.
@@ -188,7 +205,7 @@ Once the tables are built, this scores the seasonal naive forecast on the 60 val
 - The command prints its checks per zone and experiment and stops with an error when one fails.
 - Results go to `reports/results/`, which is committed. Its three CSV files cover all seven zones. `backtest_core.csv` holds one row per run, zone and experiment. Each row has the metrics, the config entry of the model, the seed, the run time, the peak memory and the hardware. The `features` section of the config is not in the row. `daily_core.csv` holds the losses per delivery day. `quantile_core.csv` holds the scores of the quantile forecasts (see "LightGBM" below). A fourth file, `comparison_core.md`, is written by the comparison command from `backtest_core.csv` (see "Model comparison" below).
 - A run adds rows to `backtest_core.csv`, so a second run shows as a second set of rows.
-- Forecasts per market time unit are saved under `data/forecasts/`, which git ignores.
+- Forecasts per market time unit are saved under `data/forecasts/`. The files of 2026-12-23 are committed (see "Data sources"), so a new run of a model writes committed files again.
 - `--split test` scores the 90 test days. It works only for a model listed under `backtest.test_models` or `backtest.new_test_models` in the config. `backtest.test_models` lists the naive forecast, `mstl_182`, the statistical baseline, `lgbm_load_826_slow`, the LightGBM model, and the two zero-shot settings `chronos2_84` and `timesfm25_84` (DECISIONS entries 50, 58, 67, 90 and 101). Each of these five test runs was done once, between 24 and 27 Nov 2026. `backtest.new_test_models` lists the six names that the test-day runs of 19 Dec 2026 needed (DECISIONS entries 121 and 132). Of these, `chronos2_fcst_84`, Chronos-2 with covariates, and `lgbm_price_826_slow`, the price-only twin of the LightGBM model, were each scored on the test days once on 19 Dec 2026 (DECISIONS entries 133 and 134). None of these test runs is run again.
 
 MAE and RMSE are in EUR/MWh. Price levels differ several-fold between zones, so zones are compared on relative MAE only.
@@ -252,7 +269,7 @@ The LightGBM model reads the features below. The backtest builds them in memory 
 - All seven zones have the same columns. SE1 to SE4 have no solar forecast, so their solar features are empty.
 - Nothing is filled and no row is dropped. A feature is empty where its source is empty.
 - Weather forecasts exist from delivery day 2024-03-15 only, so the weather features are empty before that day.
-- The command prints the rows and the empty cells per feature and zone. It takes about 4 minutes and saves a copy under `data/features/`, which git ignores. The backtest never reads these files.
+- The command prints the rows and the empty cells per feature and zone. It takes about 4 minutes and saves a copy under `data/features/`. The copy of 2026-12-23 is committed (see "Data sources"). The backtest never reads these files.
 
 The numbers behind the choice of the features and the checks of the built frames are in [docs/MODEL_NOTES.md](docs/MODEL_NOTES.md), "LightGBM features". The reasons are in DECISIONS entries 69 to 80.
 
@@ -484,7 +501,7 @@ Two figures show these numbers and one week of forecasts:
 ```
 
 - It only reads, and it writes two PNG files to `reports/figures/`. It takes about 3 seconds.
-- The second figure reads the forecast files under `data/forecasts/`, which git ignores. So the test runs of the five models must have been made on the machine first. Both PNG files are committed.
+- The second figure reads the forecast files under `data/forecasts/`. They are committed since `45b2e5e` (see "Data sources"). In a clone of an older commit the test runs of the models must have been made on the machine first. Both PNG files are committed.
 
 ![Relative MAE by zone and model, four panels](reports/figures/results_relative_mae.png)
 
@@ -530,7 +547,7 @@ One command forecasts the next delivery day of all seven zones from live data. I
 - The delivery day D is tomorrow by the clock of the market time zone, Europe/Berlin.
 - The model is `chronos2_fcst_84`, the frozen Chronos-2 setting with covariates. The config names it under `live.model`. It gives quantile forecasts at the levels 0.05, 0.25, 0.50, 0.75 and 0.95 (`backtest.quantile_levels`), on the hourly table and on the 15-minute table. Nothing is fitted.
 - For every zone the command downloads a window of 84 days before D from ENTSO-E. That is the context of the model. It asks for the day-ahead prices before D, and for the load forecast and the wind and solar forecast through the end of D. Each run downloads the whole window again. No actual load and no weather is downloaded.
-- It writes under `data/live/` only, which git ignores. `raw/` holds the downloads of the run, one Parquet file per dataset and zone. `forecasts/chronos2_fcst_84/{H|Q}/{D}/` holds the sorted quantile forecasts, one Parquet file per zone, and `status.csv` with one row per zone.
+- It writes under `data/live/` only. The raw downloads of the last run of 2026-12-22 and the forecasts for delivery days 2026-12-22 and 2026-12-23 are committed (see "Data sources"). So a new run changes committed raw files, and git ignores its forecast files of a new delivery day. `raw/` holds the downloads of the run, one Parquet file per dataset and zone. `forecasts/chronos2_fcst_84/{H|Q}/{D}/` holds the sorted quantile forecasts, one Parquet file per zone, and `status.csv` with one row per zone.
 - A second run for the same D replaces the downloads, `status.csv` and every forecast file that it makes. The command deletes no file. So the forecast file of an earlier run stays when its zone gets no forecast now, and the status row of the zone says that no forecast was made.
 - It writes no folder of the frozen data and adds no row to `reports/results/`. The live forecast is not scored, and it is no result of the comparison.
 
@@ -589,7 +606,7 @@ The page has two tabs:
 - "Next day" shows the newest forecast of the daily update for the picked zone and table. Above the chart stand the delivery day, the model, the time of the run, the length and the start of the price context, and for each input the number of market time units of the delivery day without a value. A run after the gate closure gets a warning.
 - When the model read filled prices, "Next day" shows an info text. It gives the count of these prices and their days, and it says that a filled price is an empty price replaced by the price 7 days before it, that this is an assumption, and that no forecast of the backtest was made this way. A `status.csv` without the two fill columns, as a run before the fill wrote it, gets no info text.
 - A zone without a forecast gets one line with the reason of its status row, in place of the chart. Before the first run of the daily update the tab shows one line that no live forecast exists yet.
-- "Saved days" shows a saved forecast of the backtest beside the actual price. Three pickers choose the split, validation or test, the delivery day and one of the eight models under `backtest.test_models`. The forecast files lie under `data/forecasts/`, which git ignores, so a clone has them only after the backtest runs. Without the file the tab shows one line that no saved forecast exists.
+- "Saved days" shows a saved forecast of the backtest beside the actual price. Three pickers choose the split, validation or test, the delivery day and one of the eight models under `backtest.test_models`. The forecast files lie under `data/forecasts/` and are committed since `45b2e5e` (see "Data sources"), so a clone has them. Without the file the tab shows one line that no saved forecast exists.
 
 Both tabs show the same three things for every zone:
 

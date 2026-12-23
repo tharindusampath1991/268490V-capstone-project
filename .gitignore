@@ -7,6 +7,10 @@
 # Anchored to the repo root so src/epf/data/ stays tracked.
 # /data/* and not /data/, since git cannot re-include a file of an ignored folder: the two
 # LoRA adapters of chronos2_ft_84 are committed by the owner's decision (DECISIONS entry 147).
+# The data folder as it stood on 2026-12-23 is committed too, in commit 45b2e5e (entry 168).
+# Its files were added with "git add -f", so these rules still ignore every new file under
+# data/. Three things stay out of git: the Energy-Charts prices of ES, SE_1, SE_2 and SE_3,
+# data/local/price_crosscheck_restricted.md and data/guides/.
 /data/*
 !/data/finetuned/
 /data/finetuned/*
