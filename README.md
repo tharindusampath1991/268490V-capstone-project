@@ -2,7 +2,7 @@
 
 CS5998 Capstone, MSc Data Science & AI, University of Moratuwa. A A T Sampath (268490V).
 
-Status: Milestone 2 is submitted. The work for the final submission, Milestone 3, is in progress. On 21 Dec 2026 the repo holds, for all seven zones: the data pipeline, the backtest, eight models scored on the validation and the test days, their comparison, a daily update job and a dashboard. Chronos-2 with covariates, the LoRA fine-tune of Chronos-2, the significance test, the error slices and the widened intervals have no section of their own in this file yet. Their results are in [docs/MODEL_NOTES.md](docs/MODEL_NOTES.md), and [reports/results/comparison_core.md](reports/results/comparison_core.md) sets the eight models side by side. The final report is not written yet. The pipeline commands are added to this file as they come to exist.
+Status: Milestone 2 is submitted. The work for the final submission, Milestone 3, is in progress. On 21 Dec 2026 the repo holds, for all seven zones: the data pipeline, the backtest, eight models scored on the validation and the test days, their comparison, a daily update job and a dashboard. Chronos-2 with covariates, the LoRA fine-tune of Chronos-2, the significance test, the error slices and the widened intervals have no section of their own in this file yet. Their results are in [docs/MODEL_NOTES.md](docs/MODEL_NOTES.md), and [reports/results/comparison_core.md](reports/results/comparison_core.md) sets the eight models side by side. The final report is written and built. Its folder is not committed. The pipeline commands are added to this file as they come to exist.
 
 ## What this project does
 
@@ -600,7 +600,7 @@ A Streamlit page shows the forecasts on screen:
 - The page names each zone by its country. A zone that shares its country with another zone also gets its first two cities, such as "Sweden – Stockholm, Gothenburg". The names come from `country` and `cities` in the zone entries of the config. No zone code and no table letter appears on the page (DECISIONS entry 166).
 - Each model has a plain name and one sentence on what it is, from `dashboard.model_names` in the config. For example `chronos2_fcst_84` is "Chronos-2 with load, wind and solar forecasts". The setting name stands in small type beside or under the plain name, so a reader can find the model in the tables of this repo (DECISIONS entry 169).
 - Under the zone picker a map shows the main cities of all seven zones. It centres on the picked zone and names its cities, and a click on a city picks its zone. The browser fetches the map tiles, their style, sprites and fonts from CARTO, basemaps.cartocdn.com, so the map needs the internet. These were the only outside requests seen in the first browser check of 22 Dec 2026. No full capture of the network was made. The server of the page makes none, and it still sends no usage data. Without the internet the map has no tiles. What it shows then was not checked.
-- Every time on screen is market time, Europe/Berlin. The page calls it local time and writes CET or CEST beside it.
+- Every time on screen is market time, Europe/Berlin. The page calls it local time. The tiles, the time of the run and the table write CET or CEST beside the time, and the chart names it under its time axis.
 
 The page has two tabs:
 
@@ -623,7 +623,7 @@ Both tabs show the same four things for every zone, in this order:
 - At commit `03b2af2` the page was started on a test port, while run 3 of the daily update was running. The server answered after 3.8 seconds, counted from the start of the command. Its log held one address line, with `localhost`, and no network address, and `netstat` showed the listener on 127.0.0.1 only.
 - No browser opened the page in these two starts, so they loaded the shell of the page only. The tabs are run by the page tests.
 - On 22 Dec 2026 the page was opened twice in Chrome on a test port, to check the names, the map and the table. `AppTest` cannot click the map, so `tests/test_dashboard_zones.py` tests the names, the map and the zone of a clicked city without the page (DECISIONS entry 166).
-- On 23 Dec 2026 the page was reworked in plain words and viewed on a test port at commit `7fd1a8b`. This was done with headless Chrome driven by a script, not by a person. It covered all seven zones on both tabs, and both themes. After the last changes of the day, in `5346b72`, only a part was viewed again. A day of 23 hours, a zone without a forecast, the note on an empty input and a forecast older than today were never seen on real files. Only tests cover them (DECISIONS entry 169).
+- On 23 Dec 2026 the page was reworked in plain words and viewed on a test port at commit `7fd1a8b`. This was done with headless Chrome driven by a script, not by a person. It covered all seven zones on both tabs, and both themes. The 15-minute time step of "Saved days" was seen for one zone only, DE_LU. After the later changes of the page, in `5346b72`, only a part was viewed again, and the last changes of its texts, in `13da570`, were seen in no browser. A day of 23 hours, a zone without a forecast, the note on an empty input and a forecast older than today were never seen on real files. Only tests cover them (DECISIONS entry 169). The owner has not looked at the new page yet, and the pictures are not in the repo.
 
 ## Architecture
 
