@@ -9,3 +9,8 @@ address = "localhost"
 [browser]
 # No usage data is sent to Streamlit.
 gatherUsageStats = false
+
+[client]
+# The top bar keeps the options for a reader, such as print, and hides the developer options:
+# the Deploy button, rerun and clear cache.
+toolbarMode = "viewer"

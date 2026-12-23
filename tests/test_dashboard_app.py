@@ -35,9 +35,9 @@ from streamlit.testing.v1 import AppTest
 
 from epf.config import REPO_ROOT, load_config, ordered_zones
 from epf.dashboard import charts
-from epf.dashboard.app import CAPTION, TABLE_WORDS, TABLES, market_today, price_text
+from epf.dashboard.app import CAPTION, STEP_WORDS, TIME_STEPS, market_today, price_text
 from epf.dashboard.loaders import read_live, split_days
-from epf.dashboard.words import long_day, model_name
+from epf.dashboard.words import long_day, model_about, model_name
 from epf.dashboard.zones import zone_labels
 from epf.data.market_time import hourly_index, quarter_hour_index
 from epf.data.splits import TEST, VALIDATION
@@ -57,11 +57,10 @@ ZONES = [zone.key for zone in ordered_zones(CONFIG)]
 ZONE, OTHER_ZONE, THIRD_ZONE = ZONES[:3]
 LABELS = zone_labels(CONFIG)                               # zone key to its name on the page
 CODES = [str(zone[key]) for zone in CONFIG["zones"] for key in ("key", "energy_charts")]
-LIVE_MODEL = CONFIG["live"]["model"]
+LIVE_MODEL = CONFIG["live"]["model"]                       # the model picker opens with it
 INTERVALS = CONFIG["dashboard"]["intervals"]
 MODELS = CONFIG["backtest"]["test_models"]
-FIRST_MODEL = MODELS[0]                                    # the model picker opens with it
-BANDED = next(model for model in MODELS if model in INTERVALS)
+PLAIN_MODEL = next(model for model in MODELS if model not in INTERVALS)   # no saved quantiles
 QUANTILE_COLUMNS = [f"quantile_{level:g}" for level in CONFIG["backtest"]["quantile_levels"]]
 MAKE_INDEX = {"H": hourly_index, "Q": quarter_hour_index}
 UNITS_PER_HOUR = {"H": 1, "Q": 4}
@@ -70,6 +69,7 @@ HOURS = CONFIG["dashboard"]["default_hours"]
 SAVED_DAY = split_days(CONFIG, VALIDATION)[0]              # the day picker opens with it
 LIVE_DAY = date(2026, 12, 22)
 LONG_DAY = date(2026, 10, 25)                              # 25 hours in market time
+SHORT_DAY = date(2026, 3, 29)                              # 23 hours in market time
 REASON = ("13 whole days of prices stand after the newest empty price that could not be filled, "
           "and 14 are needed.")
 FILLED_DAYS = "2026-11-20 2026-12-19"                      # as status.csv names two days
@@ -81,7 +81,7 @@ NO_DATA = "no data in the window"                          # as status.csv holds
 RANK, TIME = "Rank", "Time, market time"                   # columns of the cheapest table
 PREDICTED, REAL = "Forecast, EUR/MWh", "Actual price, EUR/MWh"
 WIDGETS = {"zone": "selectbox", "table": "radio", "hours": "slider",   # key to kind of widget
-           "split": "selectbox", "day": "selectbox", "model": "selectbox"}
+           "split": "selectbox", "day": "date_input", "model": "selectbox"}
 
 
 @pytest.fixture(autouse=True)
@@ -274,8 +274,9 @@ def zone_level(zone: str) -> float:
 def fill(config: dict) -> None:
     """Write a live day and a saved day for every zone on both tables, and the coverage rows.
 
-    The saved day is the first validation day, for the first model of the model
-    picker and for a model with saved quantiles. Every zone has its own price level.
+    The saved day is the first validation day, for the model that the model picker
+    opens with, which has saved quantiles, and for a model without them. Every zone
+    has its own price level.
     """
     for experiment in MAKE_INDEX:
         save_live(config, experiment, LIVE_DAY,
@@ -284,9 +285,9 @@ def fill(config: dict) -> None:
         index = day_index(experiment, SAVED_DAY, SAVED_DAY + timedelta(days=1))
         for zone in ZONES:
             points = point_frame(index, zone_level(zone))
-            save(config, FIRST_MODEL, experiment, VALIDATION, zone, points)
-            save(config, BANDED, experiment, VALIDATION, zone, points)
-            save(config, INTERVALS[BANDED], experiment, VALIDATION, zone,
+            save(config, PLAIN_MODEL, experiment, VALIDATION, zone, points)
+            save(config, LIVE_MODEL, experiment, VALIDATION, zone, points)
+            save(config, INTERVALS[LIVE_MODEL], experiment, VALIDATION, zone,
                  quantile_frame(index, zone_level(zone)))
     save_coverage(config)
 
@@ -310,8 +311,8 @@ def test_with_empty_folders_the_page_says_that_no_live_forecast_exists_yet(tmp_p
     assert errors(page) == []
     assert [tab.label for tab in page.tabs] == ["Next day", "Saved days"]
     next_day, saved_days = page.tabs[NEXT_DAY], page.tabs[SAVED_DAYS]
-    assert len(lines_with(next_day, "No live forecast exists yet", f"{TABLE_WORDS['H']} table",
-                          "python -m epf.live.update")) == 1
+    assert lines(next_day) == ["No next-day forecast exists yet for the hourly time step. "
+                               "`python -m epf.live.update` makes one."]
     assert len(lines_with(saved_days, "No saved forecast exists")) == 1
     assert len(page.image) == 0 and len(page.dataframe) == 0
     assert list(tmp_path.rglob("*")) == []
@@ -327,7 +328,7 @@ def test_the_foot_of_the_page_says_in_an_expander_that_the_page_only_reads_files
     # It stands under the two tabs and is the last element of the page.
     assert [node.type for node in page.main][-2:] == ["expander", "markdown"]
     assert [expander.label for tab in page.tabs for expander in tab.expander] == []
-    assert CAPTION not in in_view(page.main) and len(page.main.caption) == 0
+    assert CAPTION not in [*in_view(page.main), *(each.value for each in page.main.caption)]
 
 
 # The sidebar.
@@ -350,13 +351,28 @@ def test_the_zone_picker_names_one_zone_per_option_in_the_order_of_ordered_zones
     assert page.selectbox(key="zone").value == in_order[0]
 
 
-def test_the_table_picker_has_the_experiments_of_the_backtest(tmp_path, monkeypatch):
+def test_the_time_step_picker_has_the_experiments_of_the_backtest(tmp_path, monkeypatch):
     page = run_page(monkeypatch, tmp_config(tmp_path))
 
-    table = page.sidebar.radio(key="table")
-    assert table.value == "H"
-    assert table.options == ["Hourly", "15 minutes"]
-    assert len(table.options) == len(EXPERIMENTS)
+    step = page.sidebar.radio(key="table")
+    assert step.label == "Time step"
+    assert step.value == "H"
+    assert step.options == ["Hourly", "15 minutes"]
+    assert len(step.options) == len(EXPERIMENTS)
+
+
+def test_the_slider_has_a_help_text_and_the_sidebar_explains_the_price_unit(
+        tmp_path, monkeypatch):
+    page = run_page(monkeypatch, tmp_config(tmp_path))
+
+    slider = page.sidebar.slider(key="hours")
+    assert slider.label == "Cheapest hours"
+    assert slider.help == ("How many of the cheapest hours of the day the table lists and the "
+                           "chart marks. With a time step of 15 minutes, one hour counts as four "
+                           "quarter-hours.")
+    assert page.sidebar.caption[-1].value == (
+        "Prices are wholesale prices in EUR/MWh. 100 EUR/MWh is 10 cents per kWh, before taxes "
+        "and fees.")
 
 
 def test_the_hours_slider_runs_from_1_to_max_hours_and_opens_at_default_hours(
@@ -388,8 +404,8 @@ def test_the_sidebar_has_one_zone_map_with_its_caption_on_the_picked_zone(tmp_pa
     assert zone_map.key == f"zone_map_{ZONE}"
     assert [layer["id"] for layer in json.loads(zone_map.proto.json)["layers"]] == [
         "zone-cities", "zone-city-names"]
-    assert [caption.value for caption in page.sidebar.caption] == [
-        "Click a city to pick its zone. Map tiles © CARTO, © OpenStreetMap."]
+    assert page.sidebar.caption[0].value == (
+        "Click a city to pick its zone. Map tiles © CARTO, © OpenStreetMap.")
     zone = next(zone for zone in ordered_zones(CONFIG) if zone.key == ZONE)
     north, east = map_view(page)
     assert min(city["latitude"] for city in zone.cities) <= north
@@ -484,7 +500,7 @@ def test_the_page_shows_the_names_of_zone_and_table_and_no_zone_code_or_table_le
 
         assert errors(page) == [], zone
         assert len(titles) == 2, zone                       # one chart on each tab
-        assert all(title.startswith(f"{name(zone)} · {TABLES[experiment]} · ")
+        assert all(title.startswith(f"{name(zone)} · {TIME_STEPS[experiment]} · ")
                    for title in titles), zone
         assert len(headlines(page)) == 2 and len(tiles(page)) == 6, zone
         shown = [*lines(page), *titles, *(" ".join(line) for line in headlines(page)),
@@ -530,7 +546,7 @@ def test_the_headline_and_the_tiles_stand_above_the_chart_on_both_tabs(tmp_path,
         assert answer == ["subheader", "metric", "metric", "metric", "image"]
 
 
-def test_on_next_day_the_chart_follows_the_headline_the_tiles_the_model_and_three_short_lines(
+def test_on_next_day_at_most_three_short_lines_stand_between_the_tiles_and_the_chart(
         tmp_path, monkeypatch):
     config = tmp_config(tmp_path)
     # The longest head: a late run, filled prices and a delivery day that is today.
@@ -546,9 +562,9 @@ def test_on_next_day_the_chart_follows_the_headline_the_tiles_the_model_and_thre
     shown = [node for node in nodes_in_view(tab) if hasattr(node, "value")]
     assert [node.type for node in shown] == [
         "subheader", "markdown", "metric", "metric", "metric",      # the two lines, the tiles
-        "markdown", "markdown", "markdown", "markdown", "image",    # the model, three short lines
+        "markdown", "markdown", "markdown", "image",    # the model, the age, the filled prices
         "markdown", "caption", "dataframe", "markdown", "markdown"]    # the table, the coverage
-    assert [len(node.value) < 80 for node in shown[6:9]] == [True, True, True]
+    assert [len(node.value) < 80 for node in shown[6:8]] == [True, True]
     # The expander stands last.
     assert [expander.label for expander in tab.expander] == [ABOUT_FORECAST]
     assert lines(tab)[-len(folded(tab)):] == folded(tab)
@@ -566,8 +582,7 @@ def test_outside_the_expanders_next_day_shows_no_word_of_the_pipeline(tmp_path, 
 
     assert errors(page) == []
     tab = page.tabs[NEXT_DAY]
-    # The sentence of the table on the cheapest hours still counts market time units.
-    shown = "\n".join(line for line in in_view(tab) if not line.startswith("Cheapest hours: "))
+    shown = "\n".join(in_view(tab))
     for word in (*groups, *INTERVALS.values(), NO_DATA, "market time units", "ontext",
                  "handed to the model", "frozen tables", "gate closure", "backtest", "quantile"):
         assert word not in shown, word
@@ -585,7 +600,7 @@ def test_the_tiles_of_the_day_of_25_hours_keep_the_two_hours_at_two_apart(tmp_pa
     saved = point_frame(day_index("H", LONG_DAY, LONG_DAY))
     saved.iloc[2] = 900.0
     saved.iloc[3] = -80.0
-    save(config, FIRST_MODEL, "H", TEST, ZONE, saved)
+    save(config, LIVE_MODEL, "H", TEST, ZONE, saved)
     assert len(live) == len(saved) == 25
     # The other 23 units rise by 1 per unit from 50, without the units 2 and 3.
     mean = (sum(50 + n for n in range(25) if n not in (2, 3)) + 900 - 80) / 25
@@ -612,6 +627,27 @@ def test_a_price_just_below_0_is_never_shown_as_minus_0(value, text):
     assert price_text(value) == text
 
 
+def test_the_table_holds_prices_of_two_decimals_and_no_minus_0(tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    saved = point_frame(day_index("H", SAVED_DAY, SAVED_DAY))
+    saved.iloc[0] = [-0.004, np.nan]                       # the forecast and the actual price
+    saved.iloc[1] = [80.804, -0.003]
+    saved.iloc[2] = [80.8, 71.494]
+    save(config, LIVE_MODEL, "H", VALIDATION, ZONE, saved)
+
+    page = run_page(monkeypatch, config)
+
+    assert errors(page) == []
+    shown = table_of(page.tabs[SAVED_DAYS])
+    assert shown[PREDICTED].iloc[0] == 0.0 and not np.signbit(shown[PREDICTED].iloc[0])
+    assert np.isnan(shown[REAL].iloc[0])
+    # 80.80 is the lower price of the two, but both show as 80.80.
+    assert list(shown[PREDICTED].iloc[-2:]) == [80.8, 80.8]
+    assert list(shown[REAL].iloc[-2:]) == [71.49, 0.0] and not np.signbit(shown[REAL].iloc[-1])
+    columns = json.loads(page.tabs[SAVED_DAYS].dataframe[0].proto.columns)
+    assert [columns[each]["type_config"]["format"] for each in (PREDICTED, REAL)] == ["%.2f"] * 2
+
+
 def test_the_three_tiles_of_a_day_just_below_0_show_0_without_a_minus(tmp_path, monkeypatch):
     config = tmp_config(tmp_path)
     live = live_frame("H", LIVE_DAY)
@@ -632,7 +668,7 @@ def test_the_tiles_of_saved_days_show_the_forecast_and_not_the_actual_price(
     config = tmp_config(tmp_path)
     saved = point_frame(day_index("H", SAVED_DAY, SAVED_DAY))
     saved[ACTUAL] = saved[ACTUAL].to_numpy()[::-1] * 10    # other hours and other prices
-    save(config, FIRST_MODEL, "H", VALIDATION, ZONE, saved)
+    save(config, LIVE_MODEL, "H", VALIDATION, ZONE, saved)
 
     page = run_page(monkeypatch, config)
 
@@ -768,7 +804,10 @@ def test_a_run_after_the_gate_closure_is_named(tmp_path, monkeypatch):
     assert errors(page) == []
     tab = page.tabs[NEXT_DAY]
     assert CONFIG["live"]["gate_closure_hour"] != 11
-    assert "Made after the 11:00 deadline of the auction." in in_view(tab)
+    # The model line ends with the deadline, and no other line in view repeats it.
+    assert [line for line in in_view(tab) if "deadline" in line] == [
+        f"Model: {model_name(CONFIG, LIVE_MODEL)} :small[`{LIVE_MODEL}`]. "
+        "Made on 21 Dec at 10:30 CET, after the 11:00 deadline of the auction."]
     assert folded(tab)[0] == (
         "This run was made after the gate closure of 11:00 market time on the day before "
         "delivery. No price of the delivery day was saved or handed to the model.")
@@ -811,7 +850,8 @@ def test_a_run_after_the_gate_closure_is_named_when_the_status_holds_it_as_text(
     assert errors(page) == []
     tab = page.tabs[NEXT_DAY]
     hour = CONFIG["live"]["gate_closure_hour"]
-    assert f"Made after the {hour}:00 deadline of the auction." in in_view(tab)
+    assert len([line for line in in_view(tab)
+                if line.endswith(f" CET, after the {hour}:00 deadline of the auction.")]) == 1
     assert f"after the gate closure of {hour}:00 market time" in folded(tab)[0]
     assert len(tab.image) == 1
 
@@ -890,8 +930,8 @@ def test_a_status_file_without_the_fill_columns_shows_the_forecast_and_no_note(
     row = status_row(ZONE, load_forecast=0, wind_forecast=2, solar_forecast=24)
     save_live(config, "H", LIVE_DAY, [{name: row[name] for name in columns}],
               {ZONE: live_frame("H", LIVE_DAY)})
-    save(config, FIRST_MODEL, "H", VALIDATION, ZONE, point_frame(day_index("H", SAVED_DAY,
-                                                                           SAVED_DAY)))
+    save(config, LIVE_MODEL, "H", VALIDATION, ZONE, point_frame(day_index("H", SAVED_DAY,
+                                                                          SAVED_DAY)))
     assert list(read_live(config, "H", LIVE_DAY, ZONE)[1]) == columns
 
     page = run_page(monkeypatch, config)
@@ -974,11 +1014,15 @@ def test_next_day_says_under_the_coverage_line_which_input_of_the_day_was_empty(
     assert coverage_notes(page.tabs[SAVED_DAYS]) == []
 
 
-def test_the_note_names_every_input_with_a_count_above_0_in_one_note(tmp_path, monkeypatch):
+@pytest.mark.parametrize("fifth, named", [
+    (0, "the first group and the third group"),
+    (1, "the first group, the third group and the fifth group")])
+def test_the_note_names_every_input_with_a_count_above_0_in_one_note(
+        tmp_path, monkeypatch, fifth, named):
     config = tmp_config(tmp_path)
     save_live(config, "H", LIVE_DAY,
               [status_row(ZONE, first_group=24, second_group=0, third_group=2,
-                          fourth_group=NO_DATA)],
+                          fourth_group=NO_DATA, fifth_group=fifth)],
               {ZONE: live_frame("H", LIVE_DAY)})
     save_coverage(config)
 
@@ -987,7 +1031,7 @@ def test_the_note_names_every_input_with_a_count_above_0_in_one_note(tmp_path, m
     assert errors(page) == []
     notes = coverage_notes(page.tabs[NEXT_DAY])
     assert len(notes) == 1
-    assert "was missing in the first group and the third group." in notes[0]
+    assert f"was missing in {named}." in notes[0]
     assert "second" not in notes[0] and "fourth" not in notes[0]
 
 
@@ -1136,8 +1180,8 @@ def test_a_zone_without_a_status_row_and_a_made_zone_without_a_file_get_one_line
 
     tab = page.tabs[NEXT_DAY]
     assert errors(page) == []
-    assert len(lines_with(tab, "No live forecast exists", name(THIRD_ZONE), "on the hourly table",
-                          str(LIVE_DAY))) == 1
+    assert lines(tab) == [f"No forecast exists for {name(THIRD_ZONE)} on Tuesday 22 December 2026, "
+                          "on the hourly time step."]
     assert len(tab.image) == 0
 
     page = pick(page, zone=OTHER_ZONE)                                 # made, and no file
@@ -1147,11 +1191,11 @@ def test_a_zone_without_a_status_row_and_a_made_zone_without_a_file_get_one_line
     assert len(lines_with(tab, name(OTHER_ZONE), "file is missing")) == 1
     assert len(tab.image) == 0
 
-    page = pick(page, zone=ZONE, table="Q")                            # no live day on this table
+    page = pick(page, zone=ZONE, table="Q")                        # no live day on this time step
 
     assert errors(page) == []
-    assert len(lines_with(page.tabs[NEXT_DAY], "No live forecast exists yet",
-                          "for the 15-minute table")) == 1
+    assert len(lines_with(page.tabs[NEXT_DAY], "No next-day forecast exists yet",
+                          f"for the {STEP_WORDS['Q']} time step.")) == 1
 
 
 def test_the_two_hours_at_two_of_the_day_of_25_hours_stand_apart_in_the_table(
@@ -1201,7 +1245,7 @@ def test_on_the_day_of_25_hours_the_ranks_run_from_1_and_the_times_keep_cet_and_
 # The cheapest hours.
 
 @pytest.mark.parametrize("experiment", list(EXPERIMENTS))
-def test_the_slider_sets_the_hours_and_an_hour_is_four_units_on_the_15_minute_table(
+def test_the_slider_sets_the_hours_and_an_hour_is_four_units_on_the_15_minute_time_step(
         tmp_path, monkeypatch, experiment):
     config = tmp_config(tmp_path)
     fill(config)
@@ -1213,6 +1257,113 @@ def test_the_slider_sets_the_hours_and_an_hour_is_four_units_on_the_15_minute_ta
         assert len(table_of(tab)) == 2 * UNITS_PER_HOUR[experiment]
     last = {"H": "01:00 CET", "Q": "01:45 CET"}[experiment]
     assert table_of(page.tabs[NEXT_DAY])[TIME].iloc[-1].strftime("%H:%M %Z") == last
+
+
+@pytest.mark.parametrize("experiment, day, hours, sentence, caption, height", [
+    ("H", LIVE_DAY, 24, "the 24 hours", "Click a column header to sort.", "content"),
+    ("H", LONG_DAY, 1, "the 1 hour", "Click a column header to sort.", "content"),
+    ("Q", LIVE_DAY, 24, "the 96 quarter-hours",
+     "Click a column header to sort. Scroll inside the table to see all 96 rows.", "auto"),
+    ("Q", LIVE_DAY, 2, "the 8 quarter-hours", "Click a column header to sort.", "auto")])
+def test_the_hourly_table_shows_all_its_rows_and_a_long_15_minute_table_says_that_it_scrolls(
+        tmp_path, monkeypatch, experiment, day, hours, sentence, caption, height):
+    config = tmp_config(tmp_path)
+    save_live(config, experiment, day, [status_row(ZONE)], {ZONE: live_frame(experiment, day)})
+    show, heights = streamlit.dataframe, []
+
+    def noting(table, **options):
+        """Stand in for st.dataframe: note the height, then show the table."""
+        heights.append(options["height"])
+        return show(table, **options)
+
+    monkeypatch.setattr("streamlit.dataframe", noting)
+
+    page = pick(run_page(monkeypatch, config), table=experiment, hours=hours)
+
+    assert errors(page) == []
+    tab = page.tabs[NEXT_DAY]
+    assert f"Ranked by price, the cheapest first: {sentence} with the lowest forecast." in in_view(
+        tab)
+    assert [each.value for each in tab.caption] == [caption]
+    assert heights[-1] == height
+
+
+# The lines on an unusual day: the clock change and a price below 0.
+
+@pytest.mark.parametrize("experiment, day, hours, line", [
+    ("H", SHORT_DAY, 24, "The clocks go forward on this day, so it has 23 hours: there is no hour "
+                         "at 02:00."),
+    ("H", LONG_DAY, 24, "The clocks go back on this day, so it has 25 hours: the hour at 02:00 "
+                        "comes twice, first in CEST and then in CET. The table holds 24 of the 25 "
+                        "hours: the most expensive one is not in it."),
+    ("Q", LONG_DAY, 24, "The clocks go back on this day, so it has 25 hours: the hour at 02:00 "
+                        "comes twice, first in CEST and then in CET. The table holds 96 of the "
+                        "100 quarter-hours: the 4 most expensive ones are not in it."),
+    ("H", LONG_DAY, 23, "The clocks go back on this day, so it has 25 hours: the hour at 02:00 "
+                        "comes twice, first in CEST and then in CET."),
+    ("H", LIVE_DAY, 24, None)])
+def test_a_day_of_23_or_25_hours_gets_one_line_under_the_chart(
+        tmp_path, monkeypatch, experiment, day, hours, line):
+    config = tmp_config(tmp_path)
+    save_live(config, experiment, day, [status_row(ZONE)], {ZONE: live_frame(experiment, day)})
+
+    page = pick(run_page(monkeypatch, config), table=experiment, hours=hours)
+
+    assert errors(page) == []
+    tab = page.tabs[NEXT_DAY]
+    assert [text for text in in_view(tab) if "clocks" in text] == ([line] if line else [])
+    if line:
+        shown = [node for node in tab if hasattr(node, "value")]
+        assert shown[[node.type for node in shown].index("image") + 1].value == line
+
+
+def test_a_day_of_24_hours_with_a_missing_row_is_not_taken_for_a_clock_change(
+        tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    save_live(config, "H", LIVE_DAY, [status_row(ZONE)],
+              {ZONE: live_frame("H", LIVE_DAY).drop(day_index("H", LIVE_DAY, LIVE_DAY)[5])})
+
+    page = run_page(monkeypatch, config)
+
+    assert errors(page) == []
+    assert lines_with(page.tabs[NEXT_DAY], "clocks") == []
+
+
+@pytest.mark.parametrize("forecast, actual, subject", [
+    (-1.0, 5.0, "The forecast falls"), (5.0, -1.0, "The actual price falls"),
+    (-1.0, -1.0, "The forecast and the actual price fall"), (0.0, 0.0, None),
+    (np.nan, np.nan, None)])
+def test_a_day_with_a_price_below_0_says_what_a_negative_price_means(
+        tmp_path, monkeypatch, forecast, actual, subject):
+    config = tmp_config(tmp_path)
+    saved = point_frame(day_index("H", SAVED_DAY, SAVED_DAY))
+    saved.iloc[4] = [forecast, actual]
+    save(config, LIVE_MODEL, "H", VALIDATION, ZONE, saved)
+
+    page = run_page(monkeypatch, config)
+
+    assert errors(page) == []
+    assert lines_with(page.tabs[SAVED_DAYS], "negative price") == ([] if subject is None else [
+        f"{subject} below 0 on this day. A negative price means that the seller pays the buyer to "
+        "take the electricity."])
+
+
+def test_next_day_names_a_forecast_below_0_and_not_a_range_that_reaches_below_0(
+        tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    low = live_frame("H", LIVE_DAY, level=5.0)             # the lowest range starts at -15
+    save_live(config, "H", LIVE_DAY, [status_row(ZONE), status_row(OTHER_ZONE)],
+              {ZONE: low, OTHER_ZONE: low - 6.0})
+
+    page = run_page(monkeypatch, config)
+
+    assert errors(page) == []
+    assert low.min().min() < 0 and lines_with(page.tabs[NEXT_DAY], "below 0") == []
+
+    page = pick(page, zone=OTHER_ZONE)
+
+    assert errors(page) == []
+    assert len(lines_with(page.tabs[NEXT_DAY], "The forecast falls below 0 on this day.")) == 1
 
 
 @pytest.mark.parametrize("kind", ["no value", "one row"])
@@ -1227,7 +1378,7 @@ def test_a_forecast_without_a_value_and_a_frame_of_one_row_get_a_chart_without_m
     else:
         live, saved = live.iloc[:1], saved.iloc[:1]
     save_live(config, "H", LIVE_DAY, [status_row(ZONE)], {ZONE: live})
-    save(config, FIRST_MODEL, "H", VALIDATION, ZONE, saved)
+    save(config, LIVE_MODEL, "H", VALIDATION, ZONE, saved)
 
     page = run_page(monkeypatch, config)
 
@@ -1250,19 +1401,67 @@ def test_a_forecast_without_a_value_and_a_frame_of_one_row_get_a_chart_without_m
 
 # The tab Saved days.
 
-def test_saved_days_has_pickers_for_the_split_the_day_and_the_model(tmp_path, monkeypatch):
+def test_saved_days_has_pickers_for_the_period_the_day_and_the_model(tmp_path, monkeypatch):
     config = tmp_config(tmp_path)
     fill(config)
 
     page = run_page(monkeypatch, config)
 
     tab = page.tabs[SAVED_DAYS]
-    split, day, model = (tab.selectbox(key=key) for key in ("split", "day", "model"))
-    assert split.options == CONFIG["dashboard"]["history_splits"] == [VALIDATION, TEST]
-    assert day.options == [str(each) for each in split_days(CONFIG, VALIDATION)]
-    assert model.options == MODELS and len(MODELS) == 8
-    assert (split.value, day.value, model.value) == (VALIDATION, SAVED_DAY, FIRST_MODEL)
+    period, day, model = (getattr(tab, WIDGETS[key])(key=key) for key in ("split", "day", "model"))
+    assert (period.label, day.label, model.label) == ("Period", "Delivery day", "Model")
+    # The pickers show dates and plain names, and hold the split and the setting name.
+    assert CONFIG["dashboard"]["history_splits"] == [VALIDATION, TEST]
+    assert period.options == ["23 June 2026 to 21 August 2026",
+                              "22 August 2026 to 19 November 2026"]
+    assert period.help == ("The settings of the models were chosen on the days of the first "
+                           "period. The days of the second period were kept aside to check the "
+                           "models.")
+    days = split_days(CONFIG, VALIDATION)
+    assert (day.min, day.max) == (days[0], days[-1])
+    assert model.options == [model_name(CONFIG, each) for each in MODELS] and len(MODELS) == 8
+    assert (period.value, day.value, model.value) == (VALIDATION, SAVED_DAY, LIVE_MODEL)
     assert len(page.tabs[NEXT_DAY].selectbox) == 0
+
+
+def test_a_new_period_moves_the_day_picker_to_its_first_day_and_the_picked_day_stays(
+        tmp_path, monkeypatch):
+    config = tmp_config(tmp_path)
+    days = split_days(CONFIG, TEST)
+    save(config, LIVE_MODEL, "H", TEST, ZONE, point_frame(day_index("H", days[0], days[-1])))
+    page = pick(run_page(monkeypatch, config), day=SAVED_DAY + timedelta(days=5))
+
+    page = pick(page, split=TEST)
+
+    assert errors(page) == []
+    day = page.date_input(key="day")
+    assert (day.value, day.min, day.max) == (days[0], days[0], days[-1])
+    assert headlines(page.tabs[SAVED_DAYS]) == [(name(ZONE), "Saturday 22 August 2026 · Hourly")]
+
+    page = pick(pick(page, day=LONG_DAY), hours=5)
+
+    assert errors(page) == []
+    assert page.date_input(key="day").value == LONG_DAY
+    assert headlines(page.tabs[SAVED_DAYS]) == [(name(ZONE), "Sunday 25 October 2026 · Hourly")]
+
+    page = pick(page, split=VALIDATION)
+
+    assert errors(page) == []
+    assert page.date_input(key="day").value == SAVED_DAY
+
+
+def test_the_model_picker_has_the_setting_name_and_the_about_line_under_it_and_keeps_its_model(
+        tmp_path, monkeypatch):
+    page = run_page(monkeypatch, tmp_config(tmp_path))
+
+    for model in MODELS:
+        page = pick(pick(page, model=model), hours=3 + MODELS.index(model))
+
+        assert errors(page) == [], model
+        tab = page.tabs[SAVED_DAYS]
+        assert tab.selectbox(key="model").value == model
+        assert [caption.value for caption in tab.caption] == [
+            f"`{model}` · {model_about(CONFIG, model)}"]
 
 
 def test_saved_days_shows_the_actual_price_beside_the_forecast(tmp_path, monkeypatch):
@@ -1287,24 +1486,23 @@ def test_saved_days_says_whether_bands_are_shown_and_gives_the_coverage_of_a_ban
     config = tmp_config(tmp_path)
     fill(config)
 
-    page = run_page(monkeypatch, config)                       # the first model has no bands
+    page = pick(run_page(monkeypatch, config), model=PLAIN_MODEL)
 
     tab = page.tabs[SAVED_DAYS]
-    assert FIRST_MODEL not in INTERVALS
     names = "; ".join(model_name(CONFIG, model) for model in INTERVALS)
     assert lines_with(tab, "No ranges") == [
         f"No ranges are shown: none are saved for this day for the model "
-        f"{model_name(CONFIG, FIRST_MODEL)}. The models with saved ranges are: {names}."]
+        f"{model_name(CONFIG, PLAIN_MODEL)}. The models with saved ranges are: {names}."]
     assert lines_with(tab, "test days") == [] and lines_with(tab, RELIABLE) == []
 
-    page = pick(page, model=BANDED)
+    page = pick(page, model=LIVE_MODEL)
 
     tab = page.tabs[SAVED_DAYS]
     assert errors(page) == []
     assert lines_with(tab, "No ranges") == []
     ranges, heading, coverage = in_view(tab)[-3:]
     assert ranges == ("The ranges on the chart come from the saved forecasts of the model "
-                      f"{model_name(CONFIG, BANDED)}.")
+                      f"{model_name(CONFIG, LIVE_MODEL)}.")
     # The day on screen is a validation day, and the line says that it speaks of the test days.
     assert RELIABLE in heading and coverage == coverage_text(ZONE, "hours")
     assert [line for line in lines(tab) if any(each in line for each in INTERVALS.values())] == []
@@ -1314,15 +1512,17 @@ def test_saved_days_says_whether_bands_are_shown_and_gives_the_coverage_of_a_ban
 def test_a_banded_model_whose_quantile_file_is_missing_is_drawn_without_bands_and_says_so(
         tmp_path, monkeypatch):
     config = tmp_config(tmp_path)
-    save(config, BANDED, "H", VALIDATION, ZONE, point_frame(day_index("H", SAVED_DAY, SAVED_DAY)))
+    save(config, LIVE_MODEL, "H", VALIDATION, ZONE, point_frame(day_index("H", SAVED_DAY,
+                                                                          SAVED_DAY)))
 
-    page = pick(run_page(monkeypatch, config), model=BANDED)
+    page = run_page(monkeypatch, config)
 
     tab = page.tabs[SAVED_DAYS]
     assert errors(page) == []
-    assert BANDED in INTERVALS
+    assert LIVE_MODEL in INTERVALS
     assert len(tab.image) == 1 and len(tab.dataframe) == 1
-    assert len(lines_with(tab, "No ranges", f"for the model {model_name(CONFIG, BANDED)}.")) == 1
+    assert len(lines_with(tab, "No ranges",
+                          f"for the model {model_name(CONFIG, LIVE_MODEL)}.")) == 1
 
 
 def test_a_choice_without_a_saved_forecast_gets_one_line_and_no_chart(tmp_path, monkeypatch):
@@ -1333,12 +1533,10 @@ def test_a_choice_without_a_saved_forecast_gets_one_line_and_no_chart(tmp_path, 
     page = pick(page, split=TEST)                              # no file of the test days
 
     tab = page.tabs[SAVED_DAYS]
-    first_test_day = split_days(CONFIG, TEST)[0]
     assert errors(page) == []
-    # The day picker left the validation day and opens with the first day of the new split.
-    assert tab.selectbox(key="day").value == first_test_day
-    assert len(lines_with(tab, "No saved forecast exists", model_name(CONFIG, FIRST_MODEL),
-                          name(ZONE), "on the hourly table", str(first_test_day))) == 1
+    assert lines(tab) == [f"No saved forecast exists for {name(ZONE)} on Saturday 22 August 2026, "
+                          "on the hourly time step, from the model "
+                          f"{model_name(CONFIG, LIVE_MODEL)}."]
     assert len(tab.image) == 0 and len(tab.dataframe) == 0
 
     page = pick(pick(page, split=VALIDATION), day=SAVED_DAY + timedelta(days=5))   # not in the file
@@ -1366,7 +1564,7 @@ def test_no_figure_stays_open_after_a_run(tmp_path, monkeypatch):
     assert len(page.image) == 2
     assert plt.get_fignums() == []
 
-    page = pick(page, zone=OTHER_ZONE, table="Q", model=BANDED)
+    page = pick(page, zone=OTHER_ZONE, table="Q", model=PLAIN_MODEL)
 
     assert len(page.image) == 2
     assert plt.get_fignums() == []
@@ -1414,7 +1612,7 @@ def test_the_page_writes_no_file(tmp_path, monkeypatch):
     before = files_under(tmp_path)
 
     page = run_page(monkeypatch, config)
-    page = pick(page, zone=OTHER_ZONE, table="Q", hours=6, model=BANDED)
+    page = pick(page, zone=OTHER_ZONE, table="Q", hours=6, model=PLAIN_MODEL)
     page = pick(page, split=TEST, zone=THIRD_ZONE, table="H")
 
     assert errors(page) == []
@@ -1440,7 +1638,7 @@ def test_main_uses_the_config_it_is_given_and_does_not_load_one(tmp_path, monkey
 
     assert errors(page) == []
     assert page.slider(key="hours").max == 9
-    assert len(lines_with(page.tabs[NEXT_DAY], "No live forecast exists yet")) == 1
+    assert len(lines_with(page.tabs[NEXT_DAY], "No next-day forecast exists yet")) == 1
     assert list(tmp_path.rglob("*")) == []
 
 
@@ -1465,11 +1663,12 @@ def test_the_page_takes_the_status_columns_from_the_live_tables_and_not_from_the
     assert sources.get("update") != "epf.live"                 # from epf.live import update
 
 
-def test_the_streamlit_config_serves_localhost_asks_no_email_and_sends_no_usage_data():
+def test_the_streamlit_config_serves_localhost_sends_no_data_and_hides_the_developer_options():
     settings = tomllib.loads(STREAMLIT_CONFIG.read_text(encoding="utf-8"))
 
     assert settings == {"server": {"showEmailPrompt": False, "address": "localhost"},
-                        "browser": {"gatherUsageStats": False}}
+                        "browser": {"gatherUsageStats": False},
+                        "client": {"toolbarMode": "viewer"}}
 
 
 def test_the_page_code_names_no_zone_and_keeps_no_cache():
