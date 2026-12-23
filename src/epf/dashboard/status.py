@@ -151,14 +151,25 @@ def empty_groups(config: dict, row: dict) -> list[str]:
 
     Input: the config and the status row of read_live for a forecast that was
         made.
-    Output: every group of status_groups with a count above 0, in the order
-        of the file. A group without a count is among them too, because no
-        value of it was received, unless dropped_by_config says that the zone
-        does not use it.
+    Output: every group of status_groups for which has_empty_value holds, in
+        the order of the file.
     """
-    return [group for group in status_groups(row)
-            if (int(row[group]) > 0 if str(row[group]).isdigit()
-                else not dropped_by_config(config, row["zone"], group))]
+    return [group for group in status_groups(row) if has_empty_value(config, row, group)]
+
+
+def has_empty_value(config: dict, row: dict, group: str) -> bool:
+    """Say whether a forecast group has at least one empty value on the delivery day.
+
+    Input: the config, the status row of read_live, which names its zone, and
+        a forecast group of the row.
+    Output: True when the count of the group is above 0. True too for a group
+        without a count, because no value of it was received, unless
+        dropped_by_config says that the zone does not use it.
+    """
+    value = str(row[group])
+    if value.isdigit():
+        return int(value) > 0
+    return not dropped_by_config(config, row["zone"], group)
 
 
 def ranges_line(config: dict, frame: pd.DataFrame, model: str) -> str:

@@ -12,15 +12,15 @@ python -m epf.live.update. The tab Saved days shows a saved forecast of the
 backtest beside the actual price, for a day and a model picked there. Above the
 chart both tabs show a headline and three tiles: the cheapest and the most
 expensive unit of the forecast and the average of the day. Between the tiles and
-the chart the tab Next day names the model and the time of the run, with a run
-after the gate closure, and adds one short line per limit: a forecast that is
-not for tomorrow, prices that the job filled. Both tabs show the bands of the
-saved quantiles, one line each when the day has a clock change or a price below 0,
-the cheapest hours of the forecast and the measured coverage of the bands. The tab
-Saved days also says above the tiles that they show the forecast, and right under
-the chart where its bands come from. Under the coverage the tab Next day adds a
-note when an input of the delivery day was empty, and its expander holds the full
-status of the run.
+the chart the tab Next day names the model and the time of the run, says there
+when the run missed the gate closure, and adds one short line when the forecast
+is not for tomorrow and one when the job filled prices. Both tabs show the bands
+of the saved quantiles, one line each when the day has a clock change or a price
+below 0, the cheapest hours of the forecast and the measured coverage of the
+bands. The tab Saved days also says above the tiles that they show the forecast,
+and right under the chart where its bands come from. Under the coverage the tab
+Next day adds a note when an input of the delivery day was empty, and its
+expander holds the full status of the run.
 
 Reads, through epf.dashboard.loaders: the live files under paths.live, the
 saved forecasts under paths.forecasts and the quantile results file under
@@ -277,7 +277,7 @@ def show_status(config: dict, row: dict, units: str) -> None:
     """
     if is_late(row):
         st.markdown("This run was made after the gate closure of "
-                    f"{config['live']['gate_closure_hour']}:00 market time on the day before "
+                    f"{config['live']['gate_closure_hour']}:00 local time on the day before "
                     "delivery. No price of the delivery day was saved or handed to the model.")
     show_fill(config, row)
     start = pd.Timestamp(row["context_start"]).date()
@@ -527,7 +527,7 @@ def show_coverage(config: dict, model: str, experiment: str, zone_key: str) -> b
     st.markdown(f"**{COVERAGE_HEADING}**")
     st.markdown(f"Measured for {zone_labels(config)[zone_key]} on the "
                 f"{len(split_days(config, TEST))} test days, past days that were kept aside to "
-                f"check the models: the real price was {inside}.")
+                f"check the models: the actual price was {inside}.")
     return True
 
 

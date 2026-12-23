@@ -248,13 +248,13 @@ dashboard:
       about: "Gradient-boosted trees on past prices and the calendar."
     chronos2_84:
       name: "Chronos-2, prices only"
-      about: "Foundation model, not trained on these prices. Reads the last 84 days of prices."
+      about: "Foundation model, used as published, with no training in this project. Reads the last 84 days of prices."
     timesfm25_84:
       name: "TimesFM 2.5, prices only"
-      about: "Foundation model, not trained on these prices. Reads the last 84 days of prices."
+      about: "Foundation model, used as published, with no training in this project. Reads the last 84 days of prices."
     chronos2_fcst_84:
       name: "Chronos-2 with load, wind and solar forecasts"
-      about: "Foundation model that also reads the calendar and the day-ahead forecasts."
+      about: "Foundation model that reads past prices, the calendar and the day-ahead forecasts."
     chronos2_ft_84:
       name: "Chronos-2, fine-tuned, prices only"
       about: "Chronos-2 after a short training on the prices of the seven zones."

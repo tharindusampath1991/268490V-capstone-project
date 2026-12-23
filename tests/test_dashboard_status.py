@@ -22,6 +22,7 @@ from epf.dashboard.status import (
     clock_change_line,
     empty_groups,
     filled_prices,
+    has_empty_value,
     input_status,
     is_late,
     negative_line,
@@ -199,9 +200,18 @@ def test_the_reason_of_an_unused_input_is_true_of_every_column_that_the_config_d
                                     for year in years]
 
     for mark in gate["drop_columns"]:
-        few = [share for share in shares[mark["zone"], mark["column"]]
-               if share < gate["forecast_min_share"]]
-        assert len(few) >= 2, mark                              # "some of the past years"
+        years = shares[mark["zone"], mark["column"]]
+        few = [share for share in years if share < gate["forecast_min_share"]]
+        assert 2 <= len(few) < len(years), mark                 # "some of the past years"
+
+
+@pytest.mark.parametrize("zone, value, empty", [
+    ("A", 2, True), ("A", 0, False), ("A", "24", True), ("A", "0", False),
+    ("A", NO_DATA, False),                          # the config drops the wind of this zone
+    ("C", NO_DATA, True)])                          # it drops none
+def test_an_input_has_an_empty_value_by_its_count_or_without_one_when_the_config_keeps_it(
+        zone, value, empty):
+    assert has_empty_value(CONFIG, status_row(zone=zone, wind=value), "wind") is empty
 
 
 @pytest.mark.parametrize("zone, wind, sun, groups", [
@@ -312,9 +322,10 @@ def test_a_live_forecast_has_no_actual_price_and_its_ranges_do_not_count_as_belo
 
 # The code.
 
-def test_the_status_code_names_no_zone_and_no_column_and_does_not_import_streamlit():
+def test_the_status_code_names_no_model_no_zone_and_no_column_and_does_not_import_streamlit():
     config = load_config()
-    names = [str(zone[key]) for zone in config["zones"] for key in ("key", "energy_charts")]
+    names = list(config["models"])
+    names += [str(zone[key]) for zone in config["zones"] for key in ("key", "energy_charts")]
     names += [zone["country"] for zone in config["zones"]]
     names += [mark["column"] for mark in config["coverage_gate"]["drop_columns"]]
     names += [*config["backtest"]["day_ahead_columns"], *config["features"]["forecasts"]]

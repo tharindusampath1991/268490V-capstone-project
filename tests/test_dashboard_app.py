@@ -193,7 +193,7 @@ def coverage_text(zone: str, units: str, half: str = "45.9%", most: str = "87.1%
     """The line of the coverage block. The two shares are those of save_coverage at first."""
     days = len(split_days(CONFIG, TEST))
     return (f"Measured for {name(zone)} on the {days} test days, past days that were kept aside "
-            f"to check the models: the real price was inside the 50% range in {half} of the "
+            f"to check the models: the actual price was inside the 50% range in {half} of the "
             f"{units} and inside the 90% range in {most} of the {units}.")
 
 
@@ -882,7 +882,7 @@ def test_a_run_after_the_gate_closure_is_named(tmp_path, monkeypatch):
         f"Model: {model_name(CONFIG, LIVE_MODEL)} :small[`{LIVE_MODEL}`]. "
         "Made on 21 Dec at 10:30 CET, after the 11:00 deadline of the auction."]
     assert folded(tab)[0] == (
-        "This run was made after the gate closure of 11:00 market time on the day before "
+        "This run was made after the gate closure of 11:00 local time on the day before "
         "delivery. No price of the delivery day was saved or handed to the model.")
     assert len(tab.image) == 1
 
@@ -925,7 +925,7 @@ def test_a_run_after_the_gate_closure_is_named_when_the_status_holds_it_as_text(
     hour = CONFIG["live"]["gate_closure_hour"]
     assert len([line for line in in_view(tab)
                 if line.endswith(f" CET, after the {hour}:00 deadline of the auction.")]) == 1
-    assert f"after the gate closure of {hour}:00 market time" in folded(tab)[0]
+    assert f"after the gate closure of {hour}:00 local time" in folded(tab)[0]
     assert len(tab.image) == 1
 
 
