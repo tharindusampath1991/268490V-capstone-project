@@ -231,6 +231,33 @@ dashboard:
     chronos2_84: chronos2_84_quantiles
     chronos2_fcst_84: chronos2_fcst_84_quantiles
     lgbm_load_826_slow: lgbm_load_826_slow_quantiles_widened
+  # Model: its plain name on the page and one sentence about it. Every model under
+  # backtest.test_models and live.model needs an entry.
+  model_names:
+    naive:
+      name: "Same time last week"
+      about: "The price of the same time seven days before. The reference of the comparison."
+    mstl_182:
+      name: "Statistical model (MSTL)"
+      about: "Daily and weekly pattern of the last 182 days of prices."
+    lgbm_load_826_slow:
+      name: "LightGBM with load, wind and solar forecasts"
+      about: "Gradient-boosted trees on past prices, the calendar and the day-ahead forecasts."
+    lgbm_price_826_slow:
+      name: "LightGBM, prices only"
+      about: "The same trees on past prices and the calendar."
+    chronos2_84:
+      name: "Chronos-2, prices only"
+      about: "Foundation model, not trained on these prices. Reads the last 84 days of prices."
+    timesfm25_84:
+      name: "TimesFM 2.5, prices only"
+      about: "Foundation model, not trained on these prices. Reads the last 84 days of prices."
+    chronos2_fcst_84:
+      name: "Chronos-2 with load, wind and solar forecasts"
+      about: "Foundation model that also reads the calendar and the day-ahead forecasts."
+    chronos2_ft_84:
+      name: "Chronos-2, fine-tuned, prices only"
+      about: "Chronos-2 after a short training on the prices of the seven zones."
 
 # Zero-shot foundation models (PROJECT_CONTEXT section 6). One section per family. Every
 # entry of that family under models reads it, and it is copied into the results rows of

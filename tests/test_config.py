@@ -547,8 +547,21 @@ def test_project_config_holds_the_hours_and_the_splits_of_the_dashboard():
     assert dashboard["history_splits"] == ["validation", "test"]
 
 
+def test_project_config_names_every_model_that_the_dashboard_shows():
+    config = load_config()
+    entries = config["dashboard"]["model_names"]
+    shown = {*config["backtest"]["test_models"], config["live"]["model"]}
+
+    assert set(entries) == shown
+    for model, entry in entries.items():
+        assert set(entry) == {"name", "about"}, model
+        assert entry["name"].strip() and entry["about"].strip(), model
+    # Two models with one name could not be told apart in the picker of the page.
+    assert len({entry["name"] for entry in entries.values()}) == len(entries)
+
+
 @pytest.mark.parametrize("section, keys", [
     ("live", {"model", "min_context_days", "gate_closure_hour"}),
-    ("dashboard", {"default_hours", "max_hours", "history_splits", "intervals"})])
+    ("dashboard", {"default_hours", "max_hours", "history_splits", "intervals", "model_names"})])
 def test_project_config_holds_no_other_key_in_the_live_and_the_dashboard_section(section, keys):
     assert set(load_config()[section]) == keys
