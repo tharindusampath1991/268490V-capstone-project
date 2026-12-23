@@ -242,10 +242,10 @@ dashboard:
       about: "Daily and weekly pattern of the last 182 days of prices."
     lgbm_load_826_slow:
       name: "LightGBM with load, wind and solar forecasts"
-      about: "Gradient-boosted trees on past prices, the calendar and the day-ahead forecasts."
+      about: "Gradient-boosted trees on past prices, the calendar, the day-ahead forecasts and the actual load of two days before."
     lgbm_price_826_slow:
       name: "LightGBM, prices only"
-      about: "The same trees on past prices and the calendar."
+      about: "Gradient-boosted trees on past prices and the calendar."
     chronos2_84:
       name: "Chronos-2, prices only"
       about: "Foundation model, not trained on these prices. Reads the last 84 days of prices."
