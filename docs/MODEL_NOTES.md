@@ -3480,7 +3480,7 @@ For both:
 
 ## Chronos-2 with covariates and the price-only twin
 
-Wrapped, compared, frozen and scored on the validation and the test days on 19 Dec 2026 (DECISIONS entries 124 to 128, 133 and 134). The owner picked the candidates, the rule, the twin and the two test-day runs in entry 120 (D8, D9 and D10). The other parts of these entries are proposed and wait for the owner. The model is `src/epf/models/chronos2_cov.py`, the family `chronos2_cov`. It is the Chronos-2 of `chronos2_84`, with the calendar and other inputs beside the prices. Nothing is fitted on the prices of the project. The price-only twin `lgbm_price_826_slow` is `lgbm_load_826_slow` with the groups `price` and `calendar` only. It runs through `src/epf/models/lgbm.py`. After the validation runs `reports/results/backtest_core.csv` held 392 rows and `daily_core.csv` 25620. After the test runs they hold 420 and 28140.
+Wrapped, compared, frozen and scored on the validation and the test days on 19 Dec 2026 (DECISIONS entries 124 to 128, 133 and 134). The owner picked the candidates, the rule, the twin and the two test-day runs in entry 120 (D8, D9 and D10). The other parts of these entries were proposed, and the owner approved them on 2026-12-20 (entry 137). The model is `src/epf/models/chronos2_cov.py`, the family `chronos2_cov`. It is the Chronos-2 of `chronos2_84`, with the calendar and other inputs beside the prices. Nothing is fitted on the prices of the project. The price-only twin `lgbm_price_826_slow` is `lgbm_load_826_slow` with the groups `price` and `calendar` only. It runs through `src/epf/models/lgbm.py`. After the validation runs `reports/results/backtest_core.csv` held 392 rows and `daily_core.csv` 25620. After the test runs they hold 420 and 28140.
 
 The frozen setting and the twin were each scored on the test days once, after the owner said yes (section 9). The two covariate candidates that lost were not. SE_1 and SE_2 are near-duplicates (DECISIONS entry 48), so the seven zones are not seven independent results.
 
@@ -4124,9 +4124,9 @@ The owner answered "No leak found, go on" (entry 133). What the audit could not 
 
 ## Prediction intervals
 
-Built and scored on 19 Dec 2026 (DECISIONS entries 129 to 131 and 135). Four methods give a 50% and a 90% interval of the price for all seven zones on experiments H and Q. Two new commands serve them. `python -m epf.evaluation.zero_shot_quantiles` gives the quantiles of the Chronos-2 settings (entry 129). `python -m epf.evaluation.widening` widens the LightGBM intervals by split conformal prediction (entry 131). No model was fitted for this section. The owner picked the methods, their data and one scoring on the test days in entry 120 (D11). The other parts of these entries are proposed and wait for the owner. The rows are in `reports/results/quantile_core.csv`. It held 14 rows before the day, 56 after the validation runs and 112 after the test runs. The widening of each zone is in `reports/results/widening_core.csv`, 28 rows.
+Built and scored on 19 Dec 2026 (DECISIONS entries 129 to 131 and 135). Four methods give a 50% and a 90% interval of the price for all seven zones on experiments H and Q. Two new commands serve them. `python -m epf.evaluation.zero_shot_quantiles` gives the quantiles of the Chronos-2 settings (entry 129). `python -m epf.evaluation.widening` widens the LightGBM intervals by split conformal prediction (entry 131). No model was fitted for this section. The owner picked the methods, their data and one scoring on the test days in entry 120 (D11). The other parts of these entries were proposed, and the owner approved them on 2026-12-20 (entry 137). The rows are in `reports/results/quantile_core.csv`. It held 14 rows before the day, 56 after the validation runs and 112 after the test runs. The widening of each zone is in `reports/results/widening_core.csv`, 28 rows.
 
-Each method was scored on the test days once, after the owner said yes (section 4). The LoRA timing trial of the same day stands in section 6 (entry 123). SE_1 and SE_2 are near-duplicates (DECISIONS entry 48).
+Each method was scored on the test days once (section 4). For three of the four the owner had said yes before the run (entry 120, D11). The fourth, the LightGBM quantiles of run 11, was scored on the builder's reading of D11, which the owner approved after the run, on 2026-12-20 (entry 137). The LoRA timing trial of the same day stands in section 6 (entry 123). SE_1 and SE_2 are near-duplicates (DECISIONS entry 48).
 
 ### In short
 
@@ -4139,7 +4139,7 @@ Each method was scored on the test days once, after the owner said yes (section 
 - The targets are 0.50 and 0.90. The first three methods are below both targets in the mean on both experiments. The zones of `chronos2_fcst_84_quantiles` fall on both sides of the target. DE_LU, FR and ES are below both targets on both experiments.
 - The widening lifted the test coverage of LightGBM in every zone at both widths on both experiments. It lifted the pooled coverage, but not to the targets. Run 12 printed the pooled coverage before and after the widening: H 50% 0.3321 -> 0.4085, H 90% 0.6794 -> 0.8094, Q 50% 0.3117 -> 0.4164 and Q 90% 0.6639 -> 0.8238. On the validation days its coverage is in-sample and close to the target by construction (entry 131).
 - On the test days `chronos2_fcst_84_quantiles` has the lowest mean pinball of the four methods in all seven zones on H and in six on Q. No gap of the mean pinball has an interval, so this does not show that one method is better.
-- The LoRA timing trial measured 121.66 seconds per step on H at batch 256 and 52.69 seconds on Q at batch 32. 1000 steps of each would take 48.43 hours, against a night of 10 hours. So the trial stopped, and no fine-tune was started. D13 of `docs/M3_PLAN.md` §7 waits for the owner.
+- The LoRA timing trial measured 121.66 seconds per step on H at batch 256 and 52.69 seconds on Q at batch 32. 1000 steps of each would take 48.43 hours, against a night of 10 hours. So the trial stopped, and no fine-tune was started. D13 of `docs/M3_PLAN.md` §7 waited for the owner on 19 Dec, and the owner answered it on 2026-12-20 (entry 137).
 
 ### 1. The four methods
 
@@ -4279,7 +4279,7 @@ What the tables show:
 | 13 | `python -m epf.evaluation.zero_shot_quantiles --model chronos2_84 --split test` | 2026-12-19T14:56:24Z | `77a261a` at 15:04:06Z |
 | 14 | `python -m epf.evaluation.zero_shot_quantiles --model chronos2_fcst_84 --split test` | 2026-12-19T15:04:37Z | `799c634` at 15:38:50Z |
 
-The owner approved one scoring of the Chronos-2 quantiles and the widened LightGBM intervals on the test days (entry 120, D11). Run 11 scored the LightGBM quantile forecasts of the test days, which the widened intervals are built from. The words of D11 do not name run 11. Entry 135 records it as the builder's reading of D11.
+The owner approved one scoring of the Chronos-2 quantiles and the widened LightGBM intervals on the test days (entry 120, D11). Run 11 scored the LightGBM quantile forecasts of the test days, which the widened intervals are built from. The words of D11 do not name run 11. Entry 135 records it as the builder's reading of D11. The owner approved that reading on 2026-12-20, after the run (entry 137).
 
 The tables come from the same read-only script as in section 3. Its cells were compared with the output of the interval script of the day: 336 cells, none differ.
 
@@ -4511,7 +4511,7 @@ The LoRA timing trial, from entry 123:
 
 ## Chronos-2 LoRA fine-tune
 
-Fitted, scored on the validation and the test days and brought into the comparison on 20 Dec 2026, in UTC (DECISIONS entries 137 to 146). The owner picked the one setting, the two fits, the test-day run and the eight models of the comparison in entry 137 (D13 to D16). The other parts of entries 142 to 146 are proposed and wait for the owner. The setting is `chronos2_ft_84`, the family `chronos2_ft` in `src/epf/models/chronos2_ft.py` (entry 138). Its two adapters were fitted by `python -m epf.models.finetune` (entry 139). It is the Chronos-2 of `chronos2_84` with a LoRA adapter per experiment, fitted on the train prices of the seven zones. Like `chronos2_84` it reads the price history only.
+Fitted, scored on the validation and the test days and brought into the comparison on 20 Dec 2026, in UTC (DECISIONS entries 137 to 146). The owner picked the one setting, the two fits, the test-day run and the eight models of the comparison in entry 137 (D13 to D16). The other parts of entries 142 to 146 were proposed, and the owner approved them on 2026-12-21 (entry 148). The setting is `chronos2_ft_84`, the family `chronos2_ft` in `src/epf/models/chronos2_ft.py` (entry 138). Its two adapters were fitted by `python -m epf.models.finetune` (entry 139). It is the Chronos-2 of `chronos2_84` with a LoRA adapter per experiment, fitted on the train prices of the seven zones. Like `chronos2_84` it reads the price history only.
 
 The training cost is in `reports/results/finetune_core.csv`, one row per experiment. The forecast rows are in `reports/results/backtest_core.csv` and `daily_core.csv`. With the header, these two files had 421 and 28141 lines before the validation run, 435 and 28981 after it, and 449 and 30241 after the test run (`wc -l` of the two files and of the copies `backtest_core_before_val.csv`, `daily_core_before_val.csv`, `backtest_core_before_test.csv` and `daily_core_before_test.csv`).
 

@@ -1,5 +1,7 @@
 # Project instructions — CS5998 Capstone (268490V)
 
+Out of date since 18 Dec 2026. These were the instructions of the Claude Project, which is no longer used. Planning and review are done in Claude Code in the repo since that day (`docs/PROJECT_CONTEXT.md` §8, "Tooling").
+
 ## Role
 Planning, review and report partner on my individual MSc capstone: "Forecasting Next Day Electricity Prices in Europe with Time Series Foundation Models". Implementation happens in Claude Code inside the repo. I own every decision and must defend it in a viva.
 

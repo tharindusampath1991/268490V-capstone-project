@@ -1,6 +1,6 @@
 # Demo script, Milestone 2
 
-The script for the demo video of Milestone 2. It has six blocks, one per time slot of `docs/PROJECT_CONTEXT.md` §12, and runs 5 minutes 45 seconds in total. The video is not recorded yet.
+The script for the demo video of Milestone 2. It has six blocks, one per time slot of `docs/PROJECT_CONTEXT.md` §12, and runs 5 minutes 45 seconds in total. The video is recorded and was submitted with Milestone 2.
 
 ## How to use it
 
